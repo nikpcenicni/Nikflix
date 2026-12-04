@@ -19,6 +19,21 @@
 # Issuer/Certificate for the admission webhook's serving certificate -
 # cert-manager (see ../apps/cert-manager.yaml) must already be running for
 # this to work. ballast.yaml documents this dependency.
+#
+# Exception: the operator's 128Mi memory limit was too low here. The operator
+# caches every Pod in the cluster, and it was OOMKilled in a loop (~6,900
+# restarts). Its mutating webhook fails closed, so while it was down no
+# enrolled pod (qbittorrent, seerr) could be created. Raised to 512Mi.
+resources:
+  limits:
+    cpu: 500m
+    memory: 512Mi
+    ephemeral-storage: 256Mi
+  requests:
+    cpu: 10m
+    memory: 128Mi
+    ephemeral-storage: 64Mi
+
 valkey:
   # local-path is this cluster's only/default StorageClass (same as
   # kube-prometheus-stack-values.yaml's storageSpec and
