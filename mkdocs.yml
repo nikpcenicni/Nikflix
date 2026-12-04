@@ -100,6 +100,10 @@ nav:
   - Current stack:
       - current/index.md
       - Hardware: current/hardware.md
+      - Racks:
+          - hardware/README.md
+          - Rack 1 - Compute: hardware/rack-1-compute.md
+          - Rack 2 - NAS: hardware/rack-2-nas.md
       - Platform: current/platform.md
       - Security: current/security.md
       - Apps: current/apps.md

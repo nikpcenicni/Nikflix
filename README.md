@@ -98,8 +98,9 @@ network on a different switch:
 | `192.168.50.105` | Interim NAS (NFS for the media stack) |
 
 The [networking reference](https://pcenicni.dev/Nikflix/reference/networking/)
-has the full IP plan and the DNS setup. Switch ports and cabling are
-recorded in [`docs/reference/port-map.md`](docs/reference/port-map.md).
+has the full IP plan and the DNS setup. Rack layouts, switch ports, and
+cabling are recorded per rack in [`docs/hardware/`](docs/hardware/README.md).
+VLAN assignments are in [`docs/reference/port-map.md`](docs/reference/port-map.md).
 
 ## Secrets
 
