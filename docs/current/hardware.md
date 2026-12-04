@@ -2,6 +2,10 @@
 
 <p class="lead">The physical equipment and what each piece does.</p>
 
+The lab has three 10-inch racks. Each rack has its own page with its
+elevation, switch port maps, patch panels, and cable schedule: see
+[Racks](../hardware/README.md).
+
 ## Compute
 
 | Host | Role | CPU / RAM | NICs | Status |

@@ -10,6 +10,12 @@ and on which VLAN. This file is the source of truth for physical cabling.
 Edit it in git (or with the edit button on this page) whenever a cable
 moves.</p>
 
+!!! note "Rack cabling"
+    The cabling inside each rack is in the rack pages:
+    [Rack 1 - Compute](../hardware/rack-1-compute.md) and
+    [Rack 2 - NAS](../hardware/rack-2-nas.md). Rack 1 holds the Switch Pro
+    XG 8 PoE, the Flex 2.5GbE PoE, and two Flex 2.5GbE switches.
+
 ## How to use this page
 
 - **Pre-filled rows** come from the repo: the Ansible inventory and
