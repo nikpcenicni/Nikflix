@@ -132,10 +132,10 @@ the board in slot N to `r1-services` port N.
 | 2 | Pi-hole (primary) | Raspberry Pi 5 | 4 GB | `192.168.1.127` | 2 | In place |
 | 3 | Pi-hole (secondary) | Raspberry Pi 5 | 2 GB | TBD (VLAN 1) | 3 | Planned |
 | 4 | Pi-hole (secondary) | Raspberry Pi 5 | 2 GB | TBD (VLAN 1) | 4 | Planned |
-| 5 | k3s server: reverse proxy and DMZ | Raspberry Pi 5 | 4 GB | TBD (VLAN 60) | 5 | Planned |
-| 6 | k3s server: reverse proxy and DMZ | Raspberry Pi 5 | 4 GB | TBD (VLAN 60) | 6 | Planned |
-| 7 | k3s server: reverse proxy and DMZ | Raspberry Pi 5 | 4 GB | TBD (VLAN 60) | 7 | Planned |
-| 8 | k3s agent: reverse proxy and DMZ | Raspberry Pi 5 | 4 GB | TBD (VLAN 60) | 8 | Planned |
+| 5 | k3s server: DMZ services, reverse proxy | Raspberry Pi 5 | 4 GB | TBD (VLAN 60) | 5 | Planned |
+| 6 | k3s server: DMZ services, reverse proxy | Raspberry Pi 5 | 4 GB | TBD (VLAN 60) | 6 | Planned |
+| 7 | k3s server: DMZ services, reverse proxy | Raspberry Pi 5 | 4 GB | TBD (VLAN 60) | 7 | Planned |
+| 8 | k3s agent, edge node: reverse proxy only | Raspberry Pi 5 | 4 GB | TBD (VLAN 60) | 8 | Planned |
 
 **Pi-hole secondaries (slots 3–4).** These are backups for LAN DNS. Use
 the same board and PoE HAT as the primary, so that the OS image, the
@@ -153,7 +153,14 @@ Proxy Manager on `mercury`. See
 - **Storage:** a high-endurance microSD card in each board. No NVMe.
 - **Roles:** three k3s servers (slots 5–7) with embedded etcd, and one
   agent (slot 8). etcd needs an odd number of voting members. Three
-  servers continue to operate if one fails.
+  servers continue to operate if one fails. The servers also run the
+  DMZ services.
+- **Edge node (slot 8):** the agent is the edge node. It has the label
+  `node-role.kubernetes.io/edge=true` and the taint
+  `edge=true:NoSchedule`, so that only the reverse proxy runs on it.
+  Internet traffic thus has its own node, apart from the DMZ services.
+  See [Reverse proxy](../reference/networking.md#reverse-proxy) for the
+  proxy layout.
 
 !!! note "etcd on SD cards"
     etcd writes to disk all the time. On SD cards, writes are slow and
