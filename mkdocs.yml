@@ -133,6 +133,7 @@ nav:
       - Maintenance: operations/maintenance.md
       - Media stack settings: operations/media-stack.md
       - authentik user migration: operations/authentik-user-migration.md
+      - Help desk requests: operations/helpdesk-requests.md
       - Cilium migration: operations/cilium-migration.md
   - Reference:
       - reference/index.md
