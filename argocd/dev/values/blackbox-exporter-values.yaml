@@ -138,6 +138,12 @@ serviceMonitor:
     additionalMetricsRelabels:
       service: bazarr
       tier: app
+  - name: bazarr-anime
+    url: http://bazarr-anime.media.svc.cluster.local:6767/
+    module: http_up
+    additionalMetricsRelabels:
+      service: bazarr-anime
+      tier: app
   - name: profilarr
     url: http://profilarr.media.svc.cluster.local:6868/
     module: http_up

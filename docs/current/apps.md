@@ -60,6 +60,7 @@ on `local-path`. Media and downloads are NFS from `192.168.50.105`.
 | qbittorrent | Torrents, through a gluetun PIA VPN sidecar | `qbittorrent.` | forward-auth |
 | sabnzbd | Usenet | `sabnzbd.` | forward-auth |
 | bazarr | Subtitles | `bazarr.` | forward-auth |
+| bazarr-anime | Subtitles for anime | `bazarr-anime.` | forward-auth |
 | profilarr | Quality profiles | `profilarr.` | forward-auth |
 
 Jellyfin runs on the Mac Mini, outside the cluster.

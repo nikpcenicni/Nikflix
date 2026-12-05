@@ -1,0 +1,30 @@
+# Bazarr (anime) - a second Bazarr, for the anime Sonarr/Radarr instances
+# (sonarr-anime, radarr-anime). One Bazarr connects to only one Sonarr and
+# one Radarr, so the anime libraries need their own. Values in
+# ../values/bazarr-anime-values.yaml. See ../../README.md's "Media stack".
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: bazarr-anime
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://bjw-s-labs.github.io/helm-charts
+      chart: app-template
+      targetRevision: 5.0.1
+      helm:
+        valueFiles:
+          - $values/argocd/dev/values/bazarr-anime-values.yaml
+    - repoURL: https://github.com/nikpcenicni/Nikflix.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: media
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
