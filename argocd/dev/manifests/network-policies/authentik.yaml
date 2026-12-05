@@ -95,3 +95,55 @@ spec:
           protocol: TCP
         - port: 25
           protocol: TCP
+---
+# Homepage widgets and siteMonitor checks call this namespace's Services.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-homepage-ingress
+  namespace: authentik
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: homepage
+---
+# Calls to *.lab.pcenicni.dev (e.g. OIDC against auth.lab.pcenicni.dev).
+# CoreDNS points those names at Traefik's LoadBalancer IP, and Cilium's
+# socket load balancer rewrites the connection to the Traefik pod itself
+# (port 8443, not 443) before policy is checked - so a plain "port 443"
+# egress rule does not cover it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-traefik-egress
+  namespace: authentik
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+---
+# authentik-worker checks its built-in "Local Kubernetes Cluster" service
+# connection against the API server (seen as a drop under Cilium).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-kube-apiserver-egress
+  namespace: authentik
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 192.168.10.0/24
+      ports:
+        - port: 6443
+          protocol: TCP

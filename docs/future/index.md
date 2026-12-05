@@ -12,7 +12,6 @@ The full production design is in
 | Kubernetes | `dev-noble`: 6 small VMs, 2 per node | Production: 3 control plane on old nodes, 4 workers on new nodes |
 | Persistent storage | `local-path` (node-local, not replicated) | Longhorn on a dedicated SSD per node, replicated over VLAN 10 (2.5GbE) |
 | Backups | App exports by hand | Longhorn snapshots to S3 (Garage or SeaweedFS) on the NAS |
-| NetworkPolicy | Written, not applied | Fixed, tested, and enforced by Cilium |
 | NAS | Interim OMV on VLAN 50 | Target NAS (MS-03, Rack 2) on VLAN 10 (NFS for Talos, SMB for the Mac Mini) |
 | DNS automation | Pi-hole wildcard by hand | external-dns, scoped to externally exposed apps |
 | External access | WireGuard only | Jellyfin at `nikflix.ca` through a DMZ reverse proxy; authentik at `auth.pcenicni.dev` and `auth.nikflix.ca` |
@@ -38,11 +37,10 @@ Cilium 1.20 replaced Flannel and kube-proxy on 2026-12-04. See the
 [runbook](../operations/cilium-migration.md).
 </div>
 
-<div class="step wip" markdown>
-### Enforce NetworkPolicies <span class="pill wip">Next</span> { data-toc-label="Enforce NetworkPolicies" }
-The committed policies broke ArgoCD and the webhooks under Cilium. Fix
-each namespace, test it with `cilium-dbg monitor --type drop`, then turn
-auto-sync back on for `network-policies`.
+<div class="step ok" markdown>
+### Enforce NetworkPolicies <span class="pill ok">Done</span> { data-toc-label="Enforce NetworkPolicies" }
+Fixed for Cilium, tested one namespace at a time, and enforced with
+automated sync since 2026-12-04.
 </div>
 
 <div class="step wip" markdown>

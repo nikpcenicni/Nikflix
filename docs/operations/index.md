@@ -37,5 +37,4 @@ kubectl get certificates -A | grep -v True
 ```
 
 All nodes are present and quorate. The last two commands print only the
-header line when everything is fine (`network-policies` stays
-`OutOfSync` until its policies are fixed).
+header line when everything is fine.

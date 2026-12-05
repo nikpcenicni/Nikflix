@@ -41,12 +41,13 @@ spec:
   podSelector: {}
   policyTypes: [Ingress]
   ingress:
-    - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: kube-system
-      ports:
-        - port: 9443
+    # From any source, port only. The caller is kube-apiserver, which runs
+    # in the host network namespace of a control-plane node - it is not a
+    # pod in kube-system, so a namespaceSelector never matches it. The
+    # webhook itself is TLS-authenticated. Named port: the webhook
+    # container's "https" port (10250 in this chart).
+    - ports:
+        - port: https
           protocol: TCP
 ---
 apiVersion: networking.k8s.io/v1
@@ -84,4 +85,21 @@ spec:
         - port: 443
           protocol: TCP
         - port: 80
+          protocol: TCP
+---
+# DNS-01 propagation check: cert-manager queries the zone's authoritative
+# nameservers (Cloudflare) directly on port 53, not through CoreDNS.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns01-check-egress
+  namespace: cert-manager
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
           protocol: TCP

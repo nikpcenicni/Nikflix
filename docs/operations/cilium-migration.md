@@ -196,7 +196,10 @@ The dev cluster migration used this runbook. Two problems came up:
   repo-server and redis. The API server could not reach webhook pods on
   port 9443, so Ballast's `Fail` webhook blocked pod creation for every
   enrolled app. The 74 policies from `network-policies` were deleted and
-  the Application set to manual sync.
+  the Application set to manual sync. The same day they were fixed
+  (webhook ingress by port, egress to Traefik for OIDC callers, API
+  server egress for Ballast and authentik, Homepage ingress), tested one
+  namespace at a time, and enforced again.
 - **DiskPressure on two workers.** After the reboots, every node pulled
   images again onto a 17.8 GiB disk. Kubelet evicted pods for a few
   minutes, until image garbage collection freed space.

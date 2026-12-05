@@ -74,8 +74,7 @@ flowchart LR
 kubectl -n argocd get applications
 ```
 
-Every Application is `Synced` and `Healthy`, except `network-policies`,
-which is manual-sync until its policies are fixed. Sync `cilium` by hand
+Every Application is `Synced` and `Healthy`. Sync `cilium` by hand
 once, to adopt the release you installed with helm. `kubectl get svc -n traefik`
 shows `192.168.10.240` as the external IP.
 

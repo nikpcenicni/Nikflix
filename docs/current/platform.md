@@ -78,8 +78,8 @@ flowchart LR
 ```
 
 Every Application uses automated sync with `prune` and `selfHeal`, so
-manual changes in the cluster are reverted. The exceptions are `cilium`
-and `network-policies`, which sync by hand only.
+manual changes in the cluster are reverted. The exception is `cilium`,
+which syncs by hand only.
 
 ## Storage
 
