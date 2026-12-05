@@ -279,6 +279,11 @@ configMaps:
                 href: https://vikunja.lab.pcenicni.dev
                 description: Task manager
                 siteMonitor: http://vikunja.vikunja.svc.cluster.local:3456
+            - Helpdesk:
+                icon: mdi-lifebuoy
+                href: https://helpdesk.lab.pcenicni.dev/helpdesk
+                description: Tickets (Frappe Helpdesk)
+                siteMonitor: http://helpdesk.helpdesk.svc.cluster.local:8080/api/method/ping
             - openGym:
                 icon: mdi-dumbbell
                 href: https://gym.lab.pcenicni.dev

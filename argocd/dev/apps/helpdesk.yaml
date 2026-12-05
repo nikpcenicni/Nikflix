@@ -1,0 +1,35 @@
+# Frappe Helpdesk - ticketing/helpdesk app (https://frappe.io/helpdesk).
+# Uses Frappe's official Helm chart (named "erpnext", but generic for any
+# Frappe app image) with the ghcr.io/frappe/helpdesk image - see
+# ../values/helpdesk-values.yaml. Own namespace: it brings its own MariaDB
+# and Valkey.
+#
+# Depends on the helpdesk SopsSecret (../manifests/secrets/helpdesk.yaml,
+# via the `secrets` Application) for the MariaDB root and Administrator
+# passwords; pods wait in CreateContainerConfigError until it exists.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: helpdesk
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://helm.erpnext.com
+      chart: erpnext
+      targetRevision: 8.0.95
+      helm:
+        valueFiles:
+          - $values/argocd/dev/values/helpdesk-values.yaml
+    - repoURL: https://github.com/nikpcenicni/Nikflix.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: helpdesk
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
