@@ -74,9 +74,9 @@ flowchart LR
 kubectl -n argocd get applications
 ```
 
-Every Application is `Synced` and `Healthy`, except `cilium`, which stays
-`OutOfSync` on purpose. Do not sync `cilium` until you do the Flannel
-migration described in `argocd/dev/values/cilium-values.yaml`. `kubectl get svc -n traefik`
+Every Application is `Synced` and `Healthy`, except `network-policies`,
+which is manual-sync until its policies are fixed. Sync `cilium` by hand
+once, to adopt the release you installed with helm. `kubectl get svc -n traefik`
 shows `192.168.10.240` as the external IP.
 
 !!! note "Change for your lab"

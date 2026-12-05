@@ -56,10 +56,12 @@ Each app namespace starts with `default-deny-all`. It then allows only:
 
 Policies are in `argocd/dev/manifests/network-policies/`.
 
-!!! warning "Not enforced yet"
-    Flannel does not enforce NetworkPolicy. The policies are in place so
-    they take effect when the [Cilium migration](../future/index.md) is
-    done.
+!!! warning "Not applied yet"
+    Cilium enforces NetworkPolicy, but these policies are not in the
+    cluster. They broke ArgoCD and the admission webhooks when Cilium
+    went live, so they were removed and the `network-policies`
+    Application is set to manual sync. Fix and test them before you sync
+    it again. See the note in `argocd/dev/apps/network-policies.yaml`.
 
 ## Who can log in where
 

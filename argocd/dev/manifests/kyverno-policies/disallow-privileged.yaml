@@ -57,6 +57,17 @@ spec:
                 - metallb-system
                 - wireguard
                 - kyverno
+          # prometheus-node-exporter needs hostPID to read host process
+          # metrics. Without this, the DaemonSet cannot recreate a pod
+          # after a node reboot (seen during the 2026-12-04 Cilium
+          # migration). Scoped to that one DaemonSet's pods.
+          - resources:
+              namespaces:
+                - monitoring
+              selector:
+                matchLabels:
+                  app.kubernetes.io/name: prometheus-node-exporter
+                  app.kubernetes.io/instance: kube-prometheus-stack
       validate:
         message: "hostPID and hostIPC are not allowed. hostNetwork requires a PolicyException."
         pattern:

@@ -181,7 +181,7 @@ The production design reserves `192.168.10.101`-`.107`. See
 
 | Address | What it is | Set in |
 |---|---|---|
-| `192.168.10.160:6443` | Kubernetes API endpoint for `dev-noble` | `talosctl gen config`, `argocd/dev/values/cilium-values.yaml` |
+| `192.168.10.160:6443` | Kubernetes API endpoint for `dev-noble` | `talosctl gen config`. Cilium uses KubePrism (`localhost:7445`) instead |
 | `192.168.10.240`-`.245` | MetalLB pool for `LoadBalancer` services | `argocd/dev/manifests/metallb-pool/` |
 | `192.168.10.240` | Traefik ingress (every `*.lab.pcenicni.dev` host) | First address MetalLB assigns |
 | `192.168.10.244` | WireGuard VPN (`wg.lab.pcenicni.dev`) | `argocd/dev/values/wireguard-values.yaml` |

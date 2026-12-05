@@ -130,6 +130,7 @@ nav:
       - operations/index.md
       - Disaster recovery: operations/disaster-recovery.md
       - Maintenance: operations/maintenance.md
+      - Cilium migration: operations/cilium-migration.md
   - Reference:
       - reference/index.md
       - Networking: reference/networking.md

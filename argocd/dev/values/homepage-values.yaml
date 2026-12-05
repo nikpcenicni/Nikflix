@@ -264,7 +264,7 @@ configMaps:
       # Every "url"/host used for a widget or siteMonitor check below is
       # the app's in-cluster Service address, not its public
       # *.lab.pcenicni.dev hostname: the coredns Application only patches
-      # in-cluster resolution for auth/argocd/grafana/headlamp/che (see
+      # in-cluster resolution for auth/argocd/grafana/headlamp (see
       # ../../README.md's "SSO / authentik" section) - every other
       # *.lab.pcenicni.dev host only resolves from the pi-hole wildcard on
       # the LAN, not from inside the cluster, so a pod-side check against
@@ -443,13 +443,6 @@ configMaps:
                 # No Homepage widget type for Headlamp - generic
                 # reachability check instead.
                 siteMonitor: http://headlamp.headlamp.svc.cluster.local:80
-            - Eclipse Che:
-                icon: eclipse-che.png
-                href: https://che.lab.pcenicni.dev
-                description: Cloud development environments
-                # No Homepage widget type for Eclipse Che - generic
-                # reachability check instead.
-                siteMonitor: http://che-dashboard.eclipse-che.svc.cluster.local:8080
 
       # Header info widgets - no app-specific credentials, pure convenience.
       widgets.yaml: |

@@ -80,7 +80,7 @@ flowchart TB
 | TLS | Let's Encrypt, DNS-01 through Cloudflare |
 | Identity | authentik at `auth.lab.pcenicni.dev` (OIDC and forward-auth) |
 | Secrets | SOPS + age, decrypted in-cluster by sops-secrets-operator |
-| CNI | Flannel (Talos default). Cilium is staged, not active |
+| CNI | Cilium with kube-proxy replacement. NetworkPolicies not applied yet |
 | App storage | `local-path` on each VM; media over NFS from the NAS |
 | Dependency updates | Renovate PRs, auto-merged after CI passes |
 
