@@ -16,6 +16,14 @@ loki:
         index:
           prefix: loki_index_
           period: 24h
+  # Keep 14 days of logs. Without this Loki keeps everything forever: after
+  # 128 days it used 6.1GB on worker-helium (more than the 5Gi PVC, which
+  # local-path does not enforce) and caused DiskPressure evictions.
+  compactor:
+    retention_enabled: true
+    delete_request_store: filesystem
+  limits_config:
+    retention_period: 336h
 
 singleBinary:
   replicas: 1
