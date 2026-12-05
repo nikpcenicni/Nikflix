@@ -2,7 +2,7 @@
 # ../apps/radarr.yaml. Values in ../values/radarr-anime-values.yaml.
 # TRaSH Guides recommend a separate instance for anime: anime needs its own
 # release groups, custom formats and naming, which conflict with the
-# regular profiles. See ../../README.md's "Media stack" section.
+# regular profiles. See docs/services/media-stack-deployment.md.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

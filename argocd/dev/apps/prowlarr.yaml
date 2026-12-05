@@ -2,7 +2,7 @@
 # Values in ../values/prowlarr-values.yaml. See
 # docs/architecture/media-stack.md#components. First-time setup (connecting
 # Sonarr/Radarr/downloaders) is manual, through Prowlarr's own web UI - see
-# ../../README.md's "Media stack" section.
+# docs/services/media-stack-deployment.md.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

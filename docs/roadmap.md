@@ -34,6 +34,15 @@ cluster, Longhorn, backups), see [Future stack](future/index.md#roadmap).
 <div class="nf-timeline" markdown>
 
 <div class="step ok" markdown>
+### Documentation re-architecture <span class="pill ok">Done</span> { data-toc-label="Documentation re-architecture" }
+A *Services* tab with Identity, Help Desk, notifications, media stack and
+Homepage pages, moved out of `argocd/README.md`. Home page counts are
+generated. Help Desk: new *Getting help* category and articles, the
+**Login with Nikflix** button, sample teams removed. See
+[Writing the docs](reference/writing-docs.md).
+</div>
+
+<div class="step ok" markdown>
 ### Rewindarr moved to the cluster <span class="pill ok">Done</span> { data-toc-label="Rewindarr moved" }
 For users at `rewind.nikflix.ca` (public since 2026-12-05) and
 `rewind.lab.pcenicni.dev`. Reads from the cluster Tracearr. See
@@ -50,7 +59,7 @@ All history copied (5,785 sessions). LAN only, Lab Admins. See
 ### Jellyfin on nikflix.ca and the cluster authentik <span class="pill ok">Done</span> { data-toc-label="Jellyfin on nikflix.ca" }
 Jellyfin signs in through the cluster's LDAP outpost (group *Jellyfin
 Users*). Seerr and Maintainerr use `https://nikflix.ca`. See
-[Jellyfin LDAP](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#jellyfin-ldap-outpost-for-jellyfins-ldap-plugin).
+[Jellyfin LDAP](services/identity.md#jellyfin-ldap).
 </div>
 
 <div class="step ok" markdown>
@@ -92,7 +101,7 @@ that access.
 
 | Item | Needs | Details |
 |---|---|---|
-| Rotate the Jellyfin LDAP bind password (it was shown in a chat session), then update it in the Jellyfin LDAP plugin | Repo, Jellyfin admin | [Jellyfin LDAP](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#jellyfin-ldap-outpost-for-jellyfins-ldap-plugin) |
+| Rotate the Jellyfin LDAP bind password (it was shown in a chat session), then update it in the Jellyfin LDAP plugin | Repo, Jellyfin admin | [Jellyfin LDAP](services/identity.md#jellyfin-ldap) |
 | Delete the Pangolin `*.pcenicni.dev` wildcard CNAME. A dangling wildcard allows a subdomain takeover | Cloudflare | [Port map: open items](reference/port-map.md#open-items) |
 | Ask GitHub Support to purge the cached refs of pull requests #125 and #126 (they held user names that were removed from the history) | GitHub Support | [authentik user migration](operations/authentik-user-migration.md) |
 
@@ -148,10 +157,6 @@ that access.
 | Item | Needs | Details |
 |---|---|---|
 | Back up the Help Desk knowledge base (today only a manual export exists), or keep its source in a private repository | Decision | [Help Desk](services/help-desk.md#settings-that-are-not-in-git) |
-| Move the admin sections of `argocd/README.md` (SSO and app access, Jellyfin LDAP, Homepage, the authentik admin account) to *Services* pages, and leave the README about the `argocd/` folder | Repo | [Writing the docs](reference/writing-docs.md#rules-for-folder-readmes) |
-| Add a *Services* page for Identity (authentik): app access by group, login page, user lifecycle | Repo | [Services](services/index.md) |
-| Rename the Help Desk sign-in button from *Login with authentik* to *Sign in with Nikflix*, as on the Gotify setup page, then update the Help Desk articles | Help Desk admin | [Help Desk](services/help-desk.md) |
-| Remove Frappe's sample Help Desk teams *Product Experts* and *Billing* | Help Desk admin | [Help Desk](services/help-desk.md) |
 
 ### 7. Platform (long term)
 

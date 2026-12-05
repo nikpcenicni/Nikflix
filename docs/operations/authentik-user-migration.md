@@ -158,9 +158,9 @@ lockouts. The SSH log on `auth1` (`journalctl -u ssh`) shows each attempt.
 - Done 2026-12-05: `ldapservice` is no longer in `authentik Admins`; the
   copied groups are under a `Legacy` parent group (empty, duplicate and
   typo groups deleted); every application now has access bindings. See
-  [Who may sign in to what](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#who-may-sign-in-to-what-application-access).
+  [Who may sign in to what](../services/identity.md#who-may-sign-in-to-what).
 - Done 2026-12-05: Jellyfin signs in through the
-  [Jellyfin LDAP outpost](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#jellyfin-ldap-outpost-for-jellyfins-ldap-plugin)
+  [Jellyfin LDAP outpost](../services/identity.md#jellyfin-ldap)
   on this authentik. After one to two weeks without problems, retire the
   legacy authentik and remove its LDAPS port forward.
 - Tell users that passkeys must be registered again.

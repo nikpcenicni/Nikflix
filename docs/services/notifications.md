@@ -87,6 +87,40 @@ application is created. To make new ones (this breaks the old ones), run
 tokens into the SopsSecrets, and set them again in the media apps and
 Proxmox.
 
+## Where each sender is set
+
+| Lab application | Sender | How it is set |
+|---|---|---|
+| Grafana | Grafana alerting | `argocd/dev/values/kube-prometheus-stack-values.yaml` (`grafana.alerting`): contact point `gotify`, a webhook to `/message` (Gotify reads the webhook's `title` and `message`), policy and *Lab alerts* rules |
+| ArgoCD | ArgoCD notifications | `argocd/dev/manifests/argocd-config/argocd-config.yaml` (`argocd-notifications-cm`): webhook `gotify`, sync failures and Degraded health of every Application |
+| authentik | authentik | Blueprint `notifications.yaml` in `argocd/dev/values/authentik-values.yaml`: transport `gotify` (body and Bearer header mappings), rule `nikflix-notify-ntfy` for `authentik Admins` |
+| Approvals | n8n | Approval requests, results, failed workflows (`scripts/n8n/build_workflows.py`) |
+| Media | Sonarr, Radarr (and anime), Prowlarr | *Settings → Connect → Gotify*, server `http://gotify.gotify.svc.cluster.local`, same events as before |
+| Media | SABnzbd | *Config → Notifications → Apprise*, `gotify://gotify.gotify.svc.cluster.local/<token>` |
+| Media | Maintainerr | *Settings → Notifications*, agent Gotify, linked to the rules |
+| Media | Profilarr | *Settings → Notifications* (set by hand) |
+| Subtitles | Bazarr (and anime) | *Settings → Notifications*, Apprise provider Gotify |
+| Requests | Seerr | *Settings → Notifications → Gotify*: pending, auto-approved, available, failed, issue created |
+| Proxmox | Proxmox VE | `ansible/playbooks/notifications.yml` (Gotify target), `GOTIFY_PROXMOX_TOKEN` |
+| Announcements | Admins | See [Send an announcement](#send-an-announcement) |
+
+The media apps' settings are in their own databases, not in git. After
+rebuilding one, set its Gotify connection again with the token from the
+`gotify-lab-tokens` Secret.
+
+## Personal notifications
+
+Personal notifications (Help Desk replies and status, Seerr request and
+issue updates) come from n8n: Frappe webhooks `n8n: Ticket reply` and `n8n:
+Ticket status`, and Seerr's webhook (*Settings → Notifications → Webhook* to
+`http://n8n.n8n.svc.cluster.local:5678/webhook/seerr-request-update`,
+header `X-Nikflix-Secret`). n8n finds the person and sends through
+gotify-bridge's API.
+
+## Not connected
+
+qBittorrent, Harbor, Vikunja, Homepage.
+
 ## Send an announcement
 
 Send server news to every set-up user with the **Announcements** token:
@@ -125,3 +159,9 @@ The public names come in through Nginx Proxy Manager (WebSockets on for
 `notify` and `inotify`). Traefik sends `notify.nikflix.ca/setup` to the
 bridge and the rest of the host to Gotify. Gotify and the setup page accept only signed-in
 users; the bridge's API port is not on the Ingress.
+
+The authentik provider *Notifications* (slug `gotify`) has redirect URIs
+for the web app, the Android app (`gotify://oidc/callback`), the iGotify
+app (`igotify://…`) and the setup page. Gotify makes members of
+`authentik Admins` and `Lab Admins` admins through
+`GOTIFY_OIDC_GROUPS_ADMIN`.

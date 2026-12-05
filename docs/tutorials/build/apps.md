@@ -13,7 +13,7 @@ application's own database. This step covers the by-hand settings.
    need (for example `ArgoCD Admins`, `Grafana Admins`).
 3. Fill the media outpost token into
    `argocd/dev/manifests/secrets/authentik-outpost-media-token.yaml`. See
-   [Bootstrapping the outpost token](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#sso-authentik-forward-auth-domain-level).
+   [Bootstrapping the outpost token](../../services/media-stack-deployment.md#sign-in-authentik-forward-auth).
 
 ## Media stack
 
@@ -42,7 +42,7 @@ the `media` user and group (`1004`/`1004`), and every media app must run
 as them. See
 [NAS user and group](../../services/media-stack.md#nas-user-and-group).
 See the
-[media stack storage notes](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#storage-nas-backed-not-longhorn).
+[media stack storage notes](../../services/media-stack-deployment.md#storage-nas-not-longhorn).
 
 ## Homepage
 

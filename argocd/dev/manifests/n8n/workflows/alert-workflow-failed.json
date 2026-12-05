@@ -24,7 +24,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "const e = $input.first().json;\nconst wf = (e.workflow || {}).name || 'unknown workflow';\nconst ex = e.execution || {};\nawait this.helpers.httpRequest({\n  method: 'POST', url: `${$env.GOTIFY_URL}/message`, json: true,\n  headers: { Authorization: `Bearer ${$env.GOTIFY_APPROVALS_TOKEN}` },\n  body: {\n    title: `n8n failed: ${wf}`, priority: 8,\n    message: `${(ex.error || {}).message || 'Unknown error'}\\nNode: ${ex.lastNodeExecuted || '?'}`,\n    ...(ex.url ? { extras: { 'client::notification': { click: { url: ex.url } } } } : {}),\n  },\n});\nreturn [];\n"
+        "jsCode": "const e = $input.first().json;\nconst wf = (e.workflow || {}).name || 'unknown workflow';\nconst ex = e.execution || {};\n// Markdown, with the execution link in the text: not every Gotify client\n// opens the click URL (see notifyAdmins).\nconst md = (s) => String(s ?? '').replace(/([\\\\`*_{}\\[\\]()<>#+!|~-])/g, '\\\\$1');\nconst text = [\n  `${md((ex.error || {}).message || 'Unknown error')}  \\nNode: ${md(ex.lastNodeExecuted || '?')}`,\n  ex.url ? `[**Open the execution**](${ex.url})` : null,\n].filter(Boolean).join('\\n\\n');\nawait this.helpers.httpRequest({\n  method: 'POST', url: `${$env.GOTIFY_URL}/message`, json: true,\n  headers: { Authorization: `Bearer ${$env.GOTIFY_APPROVALS_TOKEN}` },\n  body: {\n    title: `n8n failed: ${wf}`, priority: 8, message: text,\n    extras: {\n      'client::display': { contentType: 'text/markdown' },\n      ...(ex.url ? { 'client::notification': { click: { url: ex.url } } } : {}),\n    },\n  },\n});\nreturn [];\n"
       }
     }
   ],

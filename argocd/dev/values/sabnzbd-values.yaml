@@ -3,7 +3,7 @@
 # not peer-to-peer). See docs/architecture/media-stack.md#components.
 #
 # NAS is 192.168.50.105 (OpenMediaVault, VLAN 50 - an interim stand-in for
-# the target-state VLAN 10 NAS (MS-03), see ../../README.md's "Media stack"
+# the target-state VLAN 10 NAS (MS-03), see docs/services/media-stack-deployment.md
 # section). Export path assumes OMV exports the shared folder's real
 # filesystem path directly (/srv/mergerfs/Pool/Data/usenet) - confirm
 # against `cat /etc/exports` on the NAS if this ever looks wrong.

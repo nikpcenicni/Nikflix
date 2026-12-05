@@ -132,10 +132,12 @@ sequenceDiagram
 2. **You get a push** in your Gotify *Lab alerts* application, titled
    `[Approvals] Approve: …?`. Set it up once at `notify.nikflix.ca/setup` (see
    [Notifications](notifications.md)). Tapping it opens
-   the approval form.
-   It is on `n8n.lab.pcenicni.dev`,
-   so only Lab Admins can open it (authentik forward-auth), and the link
-   is signed for this one request.
+   the approval form: tap the notification, or its **Review** link
+   (**Ticket** opens the ticket). The form is on `n8n.lab.pcenicni.dev`
+   but not behind authentik: the link is signed for this one request,
+   and n8n refuses the form without the signature. Do not forward the
+   link. The rest of n8n stays behind authentik
+   (`argocd/dev/manifests/n8n/ingress-forms.yaml` says why).
 3. **You approve or deny.** For an invite you can change the suggested
    username. *Message to requester* is added to the reply on the ticket.
 4. **n8n does the work and answers the ticket.** The requester gets the

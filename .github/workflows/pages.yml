@@ -12,6 +12,7 @@ on:
       - docs/**
       - mkdocs.yml
       - scripts/gen_stack.py
+      - scripts/mkdocs_hooks.py
       - argocd/**
       - ansible/inventory/**
       - development/**
@@ -22,6 +23,7 @@ on:
       - docs/**
       - mkdocs.yml
       - scripts/gen_stack.py
+      - scripts/mkdocs_hooks.py
       - argocd/**
       - ansible/inventory/**
       - development/**
