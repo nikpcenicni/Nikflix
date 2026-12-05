@@ -1283,6 +1283,22 @@ additionalObjects:
               enabled: true
               negate: false
               timeout: 30
+          # Requests: a link tile to the public Seerr (request.nikflix.ca).
+          # No provider (Seerr has its own login) and no binding, so every
+          # user sees it - on auth.nikflix.ca too, unlike the lab apps.
+          - model: authentik_core.application
+            id: application-requests
+            identifiers:
+              slug: requests
+            attrs:
+              name: Requests
+              slug: requests
+              group: Apps
+              meta_launch_url: "https://request.nikflix.ca"
+              meta_icon: "https://request.nikflix.ca/android-chrome-192x192.png"
+              meta_description: "Request movies and shows (Seerr)"
+              open_in_new_tab: false
+              policy_engine_mode: any
           # --- App list groups ------------------------------------------------
           - model: authentik_core.application
             identifiers:
