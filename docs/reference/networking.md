@@ -321,6 +321,28 @@ native VLAN (VLAN 10), and tagged VLANs do not work on them.
 - Run fail2ban or CrowdSec on the proxy against the proxy's access log.
 - Keep UniFi IPS on for WAN traffic to the DMZ.
 
+### Replaces Pangolin
+
+Pangolin used to publish services through a public `*.pcenicni.dev`
+wildcard. Pangolin is removed, and the DMZ reverse proxy replaces it.
+
+!!! danger "Delete the old wildcard record"
+    Delete the `*.pcenicni.dev` wildcard CNAME in Cloudflare. While it
+    points at a server that no longer exists, every unknown
+    `*.pcenicni.dev` name resolves to it. If someone else gets that
+    server's address or hostname, they can serve content on your domain
+    (a subdomain takeover).
+
+Other options were considered. Use them only if the port forward stops
+working, for example if the ISP moves the connection behind CGNAT:
+
+| Option | Hides home IP | Works behind CGNAT | Good for Jellyfin | Why not first choice |
+|---|---|---|---|---|
+| **DMZ reverse proxy + port forward** (chosen) | No | No | Yes: full upload speed | - |
+| Small cloud VPS running Caddy, with a WireGuard tunnel to the DMZ proxy | Yes | Yes | Only within the VPS's bandwidth and data cap | Extra server to pay for and patch; every stream relays through it |
+| Cloudflare Tunnel | Yes | Yes | No: Cloudflare's terms do not allow video streaming through it | Good for small web apps only |
+| Tailscale (or WireGuard, as today) | - | Yes | Yes, for your own devices | Private access only. Not for public users |
+
 ### Other inbound traffic
 
 WireGuard (UDP `51820` on `192.168.10.244`) is the only other port
