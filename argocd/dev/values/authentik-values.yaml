@@ -1463,6 +1463,18 @@ additionalObjects:
               enabled: true
               negate: false
               timeout: 30
+          # The bind account must pass the app's access check too. Bound by
+          # user, not added to Jellyfin Users, so Jellyfin's user search
+          # (memberOf Jellyfin Users) does not list it.
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !KeyOf application-jellyfin
+              user: !KeyOf user-jellyfin-ldap
+            attrs:
+              order: 1
+              enabled: true
+              negate: false
+              timeout: 30
           - model: authentik_outposts.outpost
             id: outpost-jellyfin-ldap
             identifiers:
