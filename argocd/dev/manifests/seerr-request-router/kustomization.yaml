@@ -1,0 +1,15 @@
+# Seerr request router - see router.py for what it does and rules.json for
+# the routing rules. ../../apps/seerr-request-router.yaml deploys this.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: media
+resources:
+  - cronjob.yaml
+configMapGenerator:
+  - name: seerr-request-router
+    files:
+      - router.py
+      - rules.json
+generatorOptions:
+  labels:
+    app.kubernetes.io/name: seerr-request-router
