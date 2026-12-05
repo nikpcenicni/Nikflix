@@ -8,7 +8,7 @@ Each node has two cluster NICs, each on its own switch. In this lab:
 | NIC | Connects to | Native VLAN | Carries |
 |---|---|---|---|
 | `nic0` 1GbE onboard | Cloud Gateway Fiber, ports 1-3 | 100 (tagged: Block All) | Corosync only |
-| `nic1` 2.5GbE M.2 → `vmbr0` | Flex Mgmt (USW Flex 2.5G 8), ports 1-3 | 10 | Management, VMs, Kubernetes, storage, corosync fallback |
+| `nic1` 2.5GbE M.2 → `vmbr0` | `r1-mgmt` (USW Flex 2.5G 8), ports 1-3 | 10 | Management, VMs, Kubernetes, storage, corosync fallback |
 
 A third NIC (`nic2`, USB) per node goes to a second Flex switch. It has
 no job yet, so this step does not need it.

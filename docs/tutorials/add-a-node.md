@@ -22,7 +22,7 @@ nothing to reserve in UniFi for the node itself:
 | NIC | Goes to | Native VLAN | Tagged | Carries |
 |---|---|---|---|---|
 | `nic0` 1GbE onboard | A port with native VLAN 100 | 100 (corosync) | Block All | Corosync only |
-| `nic1` 2.5GbE M.2 | Next free Flex Mgmt port (4 to 6) | 10 (Management) | - | Management, VMs, storage, corosync fallback |
+| `nic1` 2.5GbE M.2 | Next free `r1-mgmt` port (4 to 6) | 10 (Management) | - | Management, VMs, storage, corosync fallback |
 
 The existing nodes' `nic0` ports are the Cloud Gateway Fiber's ports 1 to
 3, and the gateway has no free 1G port. Decide where the new node's

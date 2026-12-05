@@ -35,14 +35,14 @@ Front view. U1 is at the top.
 
 ```text
       +------------------------------------------------------+
- U1   | UniFi USW-Pro-XG-8-PoE    8x 10G RJ45 PoE++, 2x SFP+ |
+ U1   | UniFi USW-Pro-XG-8-PoE (r1-core) 8x 10G, 2x SFP+     |
  U2   | Patch panel A, 12 keystones (RJ45 #1-11, LC #12)     |
- U3   | UniFi USW-Flex-2.5G-8-PoE  -> Pi-hole, Home Asst.   |
+ U3   | UniFi USW-Flex-2.5G-8-PoE (r1-services)              |
  U4   | + 8x Raspberry Pi (2U PETG mount)                    |
  U5   | +                                                    |
- U6   | UniFi USW-Flex-2.5G-8      (Flex Mgmt or Flex nic2) |
+ U6   | UniFi USW-Flex-2.5G-8      (r1-mgmt or r1-storage)  |
  U7   | Patch panel B, 16 keystones (switch | node side)     |
- U8   | UniFi USW-Flex-2.5G-8      (Flex Mgmt or Flex nic2) |
+ U8   | UniFi USW-Flex-2.5G-8      (r1-mgmt or r1-storage)  |
  U9   | HP EliteDesk 800 Mini   8 GB    256 GB               |
  U10  | HP EliteDesk 800 Mini  16 GB    256 GB               |
  U11  | HP EliteDesk 800 Mini  16 GB    256 GB               |
@@ -64,14 +64,14 @@ U6 and which at U8 is not verified.
 flowchart LR
     gw["Cloud Gateway Fiber<br/>outside Rack 1"]
     mac["Mac Mini M4 · Rack 2<br/>10GbE"]
-    hh["USW Flex 2.5G 5<br/>household switches"]
+    hh["office-sw<br/>household switches"]
     pihole["Pi-hole"]
     ha["Home Assistant"]
 
-    xg["U1 · USW-Pro-XG-8-PoE<br/>core switch"]
-    f3["U3 · USW-Flex-2.5G-8-PoE"]
-    fm["Flex Mgmt · USW-Flex-2.5G-8<br/>a8:9c:6c:80:84:20"]
-    fn["Flex nic2 · USW-Flex-2.5G-8<br/>a8:9c:6c:80:b8:da"]
+    xg["U1 · r1-core<br/>USW-Pro-XG-8-PoE"]
+    f3["U3 · r1-services<br/>USW-Flex-2.5G-8-PoE"]
+    fm["r1-mgmt<br/>USW-Flex-2.5G-8"]
+    fn["r1-storage<br/>USW-Flex-2.5G-8"]
 
     n9["U9 · helium"]
     n10["U10 · neon"]
@@ -114,9 +114,9 @@ U12 to U15 (the planned nodes) have no network connections in UniFi.
 | U2 | Patch panel A: 10-inch 1U 12-port keystone panel | Native 10-inch |
 | U3 | UniFi USW-Flex-2.5G-8-PoE | 3D-printed mount |
 | U4–U5 | 8 × Raspberry Pi | 3D-printed PETG 2U mount |
-| U6 | UniFi USW-Flex-2.5G-8 (Flex Mgmt or Flex nic2, not verified) | 3D-printed mount |
+| U6 | UniFi USW-Flex-2.5G-8 (`r1-mgmt` or `r1-storage`, not verified) | 3D-printed mount |
 | U7 | Patch panel B: 16-port panel | Direct 10-inch mount |
-| U8 | UniFi USW-Flex-2.5G-8 (Flex Mgmt or Flex nic2, not verified) | 3D-printed mount |
+| U8 | UniFi USW-Flex-2.5G-8 (`r1-mgmt` or `r1-storage`, not verified) | 3D-printed mount |
 | U9–U15 | 7 × HP EliteDesk 800 Mini (G2–G6) | 3D-printed 1U mount each |
 
 > **Note:** The builder plan labels the U7 item only as "16". The cable
@@ -137,10 +137,10 @@ the IP address of each NIC.
   Gateway Fiber (ports 1 to 3), outside Rack 1. It carries only corosync
   (VLAN 100), the Proxmox cluster heartbeat.
 - **2.5GbE NIC (`nic1`, `vmbr0`):** an M.2 to 2.5GbE adapter. It connects
-  to Flex Mgmt at 2.5G. It carries management, VM, Kubernetes, and
+  to `r1-mgmt` at 2.5G. It carries management, VM, Kubernetes, and
   storage traffic (VLAN 10), and the corosync fallback link.
 - **USB 2.5GbE NIC (`nic2`):** a Realtek RTL8156 USB adapter. It
-  connects to Flex nic2. It has no address and no job yet. On all nodes, the adapter uses the M.2 Wi-Fi slot
+  connects to `r1-storage`. It has no address and no job yet. On all nodes, the adapter uses the M.2 Wi-Fi slot
   (A+E key). The M.2 NVMe slot holds the boot drive. The adapter's RJ45
   port goes out through the Flex IO opening on the rear of the case. The
   Flex IO cover is removed and a 3D-printed adapter plate holds the
@@ -152,9 +152,9 @@ T253TZ001T0C101 ([product page](https://www.amazon.ca/dp/B09WMP5B5N)).
 
 | U | Host name | RAM | Storage | 1GbE NIC port (corosync) | 2.5GbE NIC port (management) |
 | - | --------- | --- | ---- | ---------------- | ------------------ |
-| U9 | helium | 8 GB (1 × 8 GB Kingston DDR4-3200) | 256 GB Patriot P300 NVMe | Gateway, port 1 | Flex Mgmt, port 1 |
-| U10 | neon | 16 GB (2 × 8 GB Kingston DDR4-3200) | 256 GB Patriot P300 NVMe | Gateway, port 2 | Flex Mgmt, port 2 |
-| U11 | argon | 16 GB (2 × 8 GB Kingston DDR4-3200) | 256 GB Patriot P300 NVMe | Gateway, port 3 | Flex Mgmt, port 3 |
+| U9 | helium | 8 GB (1 × 8 GB Kingston DDR4-3200) | 256 GB Patriot P300 NVMe | Gateway, port 1 | `r1-mgmt`, port 1 |
+| U10 | neon | 16 GB (2 × 8 GB Kingston DDR4-3200) | 256 GB Patriot P300 NVMe | Gateway, port 2 | `r1-mgmt`, port 2 |
+| U11 | argon | 16 GB (2 × 8 GB Kingston DDR4-3200) | 256 GB Patriot P300 NVMe | Gateway, port 3 | `r1-mgmt`, port 3 |
 | U12 | krypton (planned) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Not connected | Not connected |
 | U13 | xenon (planned) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Not connected | Not connected |
 | U14 | radon (planned) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Not connected | Not connected |
@@ -168,18 +168,18 @@ In short, for the switches in this rack:
 
 | Switch | Port | Destination (UniFi / LLDP) | Link speed |
 | ------ | ---- | -------------------------- | ---------- |
-| U1 core | 1 | Mac Mini M4 (Rack 2) | 10G |
-| U1 core | 2–6 | Down | — |
-| U1 core | 7 | Flex nic2, 10G uplink | 10G |
-| U1 core | 8 | Flex Mgmt, 10G uplink | 10G |
-| U1 core | SFP+ 1 | U3 Flex PoE, SFP+ uplink | 10G |
-| U1 core | SFP+ 2 | Cloud Gateway Fiber, SFP+ 1 | 10G |
-| U3 Flex PoE | 1 | Home Assistant | 1G |
-| U3 Flex PoE | 2 | Pi-hole | 1G |
-| U3 Flex PoE | 8 | USW Flex 2.5G 5 (household) | 2.5G |
-| Flex Mgmt | 1–3 | helium, neon, argon `nic1` | 2.5G |
-| Flex Mgmt | 4–6 | Free | — |
-| Flex nic2 | 1–3 | helium, neon, argon `nic2` | 2.5G, 2.5G, 1G |
+| U1 `r1-core` | 1 | Mac Mini M4 (Rack 2) | 10G |
+| U1 `r1-core` | 2–6 | Down | — |
+| U1 `r1-core` | 7 | `r1-storage`, 10G uplink | 10G |
+| U1 `r1-core` | 8 | `r1-mgmt`, 10G uplink | 10G |
+| U1 `r1-core` | SFP+ 1 | U3 Flex PoE, SFP+ uplink | 10G |
+| U1 `r1-core` | SFP+ 2 | Cloud Gateway Fiber, SFP+ 1 | 10G |
+| U3 `r1-services` | 1 | Home Assistant | 1G |
+| U3 `r1-services` | 2 | Pi-hole | 1G |
+| U3 `r1-services` | 8 | `office-sw` (household) | 2.5G |
+| `r1-mgmt` | 1–3 | helium, neon, argon `nic1` | 2.5G |
+| `r1-mgmt` | 4–6 | Free | — |
+| `r1-storage` | 1–3 | helium, neon, argon `nic2` | 2.5G, 2.5G, 1G |
 
 !!! warning "The tables below are the builder plan"
     The patch panels and the cable schedule below come from the builder
@@ -309,8 +309,8 @@ Close each item, then remove it from this list.
    household switch**, not eight Raspberry Pis.
 4. **The third NIC (`nic2`, USB) of each node goes to the second Flex
    switch.** The plan has no third NIC.
-5. **The two Flex switches have the same name in UniFi.** Which one is at
-   U6 and which at U8 is not verified.
+5. **Which of `r1-mgmt` and `r1-storage` is at U6 and which at U8 is not
+   verified.** Use UniFi's *Locate* to blink one, then record it.
 
 ### Missing connections
 
