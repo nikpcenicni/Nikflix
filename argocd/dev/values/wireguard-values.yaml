@@ -18,12 +18,18 @@
 #      MASQUERADE rules added by WG_POST_UP actually take effect.
 #
 # Peer config: WG_ALLOWED_IPS pushes a full-tunnel config to each peer
-# (0.0.0.0/0) with 1.1.1.1 as DNS. All peer traffic exits via the node's
-# ens18 interface → router → internet / back to cluster services.
+# (0.0.0.0/0) with the Pi-hole (192.168.1.127) as DNS, so *.lab.pcenicni.dev
+# names resolve (public DNS and the UniFi gateway do not know them). All
+# peer traffic exits via the node's ens18 interface → router → internet /
+# back to cluster services. wg-easy writes the DNS into each config when it
+# is downloaded: download the config again after changing it.
 #
-# Router setup required: UDP 51820 must be port-forwarded from the router's
-# WAN interface to 192.168.10.244 (MetalLB LoadBalancer IP). WG_HOST must
-# match the public hostname / DDNS name pointing at the router's public IP.
+# Router setup required: a UniFi *port forward* (not only a firewall
+# policy) for UDP 51820 from the WAN to 192.168.10.244 (MetalLB
+# LoadBalancer IP). A firewall "Allow" policy alone does not forward the
+# public port: no peer could connect until the port forward existed.
+# WG_HOST must match the public hostname / DDNS name pointing at the
+# router's public IP.
 
 defaultPodOptions:
   # Share the node's network namespace. See header comment.
@@ -43,11 +49,15 @@ controllers:
         env:
           # External hostname baked into every peer config as the Endpoint.
           # Cloudflare DNS: vpn.pcenicni.dev A record → public IP, DNS-only
-          # (grey cloud). UniFi: port-forward UDP 51820 WAN → 192.168.10.244.
+          # (grey cloud). UniFi: port forward UDP 51820 WAN → 192.168.10.244
+          # (see the header).
           WG_HOST: "vpn.pcenicni.dev"
           WG_PORT: "51820"
           # Full-tunnel: all peer traffic exits via the node's ens18 interface.
-          WG_DEFAULT_DNS: "1.1.1.1, 1.0.0.1"
+          # Pi-hole: resolves *.lab.pcenicni.dev (1.1.1.1 does not), and
+          # answers queries from the node's address (192.168.10.x, after
+          # the MASQUERADE below).
+          WG_DEFAULT_DNS: "192.168.1.127"
           WG_ALLOWED_IPS: "0.0.0.0/0, ::/0"
           LANG: "en"
           # 1420 = 1500 (Ethernet) - 80 (WireGuard overhead). Without an
