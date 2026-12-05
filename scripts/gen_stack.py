@@ -74,7 +74,6 @@ APPS = {
     "vikunja": ("apps", "Task manager"),
     "opengym": ("apps", "Workout tracker"),
     "spoolman": ("apps", "3D-printer filament inventory"),
-    "bambuddy": ("apps", "Bambu printer manager"),
 }
 
 CATEGORIES = {
