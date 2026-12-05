@@ -51,8 +51,8 @@ Details (DHCP pools, DNS, mDNS) are in [Networking: VLANs](networking.md#vlans).
 | UniFi Cloud Gateway Fiber (default name) | UCG-Fiber | `a8:9c:6c:84:2e:10` | gateway | UniFi OS 6.0.19 | WAN | Not in Rack 1 or 2 |
 | `r1-core` | USW-Pro-XG-8-PoE | `8c:ed:e1:b0:4c:74` | `192.168.1.78` | 7.6.11 | Gateway SFP+ 1 (10G) | Rack 1, U1 |
 | `r1-services` | USW-Flex-2.5G-8-PoE | `a8:9c:6c:0a:86:76` | `192.168.1.30` | 2.1.8 | Core SFP+ 1 (10G) | Rack 1, U3 |
-| `r1-mgmt` | USW-Flex-2.5G-8 | `a8:9c:6c:80:84:20` | `192.168.1.149` | 2.1.8 | Core port 8 (10G) | Rack 1, U6 or U8 (not verified) |
-| `r1-storage` | USW-Flex-2.5G-8 | `a8:9c:6c:80:b8:da` | `192.168.1.183` | 2.1.8 | Core port 7 (10G) | Rack 1, U6 or U8 (not verified) |
+| `r1-mgmt` | USW-Flex-2.5G-8 | `a8:9c:6c:80:84:20` | `192.168.1.149` | 2.1.8 | Core port 8 (10G) | Rack 1, U6 |
+| `r1-storage` | USW-Flex-2.5G-8 | `a8:9c:6c:80:b8:da` | `192.168.1.183` | 2.1.8 | Core port 7 (10G) | Rack 1, U8 |
 | `office-sw` | USW-Flex-2.5G-5 | `8c:ed:e1:12:5c:00` | `192.168.1.141` | 2.1.8 | `r1-services` port 8 (2.5G) | Not in Rack 1 or 2 |
 | `livingroom-sw` | USW-Lite-8-PoE | `1c:6a:1b:9b:fa:c7` | `192.168.1.244` | 7.6.11 | `office-sw` port 2 (1G) | Not in Rack 1 or 2 |
 | `ap-bedroom` | U7 Lite | `8c:30:66:3e:46:08` | `192.168.1.226` | 8.8.14 | Gateway port 4 (2.5G, PoE) | - |
@@ -151,7 +151,7 @@ Ports 2 to 6 are down. The rack page's builder plan puts NAS 1 and NAS 2
 on ports 2 and 3, and the Flex switches on ports 4 and 5: UniFi shows
 neither.
 
-### `r1-mgmt`: USW Flex 2.5G 8 `a8:9c:6c:80:84:20`
+### `r1-mgmt`: USW Flex 2.5G 8 `a8:9c:6c:80:84:20` (Rack 1, U6)
 
 | Port | Connected device | Native VLAN | Tagged | Speed |
 |---|---|---|---|---|
@@ -161,7 +161,7 @@ neither.
 | 4-6 | Free (for krypton, xenon, radon) | 10 (Management) | All | - |
 | 9 (10G uplink) | Core port 8 | 1 (Default) | All | 10G |
 
-### `r1-storage`: USW Flex 2.5G 8 `a8:9c:6c:80:b8:da`
+### `r1-storage`: USW Flex 2.5G 8 `a8:9c:6c:80:b8:da` (Rack 1, U8)
 
 | Port | Connected device | Native VLAN | Tagged | Speed |
 |---|---|---|---|---|
@@ -210,8 +210,8 @@ UniFi shows only the two devices above.
 - [x] Name the UniFi devices (done 2026-12-05: `r1-core`, `r1-mgmt`,
       `r1-storage`, `r1-services`, `office-sw`, `livingroom-sw`,
       `ap-bedroom`, `ap-livingroom`).
-- [ ] Record which of `r1-mgmt` and `r1-storage` is at Rack 1 U6 and
-      which at U8 (UniFi *Locate* blinks the switch's LED).
+- [x] Rack positions of the two Flex switches: `r1-mgmt` at Rack 1 U6,
+      `r1-storage` at U8 (2026-12-05).
 - [ ] Confirm which WAN uses gateway port 5.
 - [ ] Fix the gaps in [Networking: Known issues](networking.md#known-issues-unifi-scan-2026-12-05),
       including the **LDAPS internet forward that Jellyfin uses**.
@@ -250,3 +250,4 @@ UniFi shows only the two devices above.
 | 2026-12-05 | **Rewritten from a UniFi scan.** Every device, port, native VLAN and link now comes from UniFi and LLDP. Removed the builder-plan port tables (Flex A/B for corosync, core ports 4-5, eight Pis on the Flex PoE switch) and the June 2026 legacy map, which UniFi does not show. Added `mercury`, the household switches, both access points, and the WAN and LDAP forwards |
 | 2026-12-05 | UniFi devices named by job: `r1-core`, `r1-mgmt`, `r1-storage` (the `nic2` switch), `r1-services`, `office-sw`, `livingroom-sw`, `ap-bedroom`, `ap-livingroom`. Checked in UniFi and with LLDP from the nodes |
 | 2026-12-05 | `nic2` carries a new storage network: VLAN 110, `10.10.110.0/24`, cluster-only. Nodes configured (`10.10.110.10`, `.20`, `.30`); the UniFi network and the `r1-storage` port changes are still to do |
+| 2026-12-05 | Rack positions confirmed: `r1-mgmt` at Rack 1 U6 (the top Flex), `r1-storage` at U8 |
