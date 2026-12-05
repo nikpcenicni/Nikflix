@@ -18,6 +18,13 @@ configMapGenerator:
       - background.svg
       - inter-latin.woff2
       - fira-code-latin.woff2
+  # The nikflix.ca brand (auth.nikflix.ca): wordmark, favicon, background.
+  # Mounted at /web/dist/assets/nikflix. Original artwork, generated as SVG.
+  - name: authentik-branding-nikflix
+    files:
+      - nikflix/logo.svg
+      - nikflix/favicon.svg
+      - nikflix/background.svg
 generatorOptions:
   disableNameSuffixHash: true
   labels:
