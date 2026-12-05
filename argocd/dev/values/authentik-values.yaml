@@ -1515,6 +1515,7 @@ additionalObjects:
               layout: stacked
               denied_action: message_continue
               policy_engine_mode: any
+              background: /static/dist/assets/pcenicni/background.svg
           - model: authentik_flows.flowstagebinding
             identifiers:
               target: !KeyOf flow-nikflix-authentication
@@ -1540,6 +1541,81 @@ additionalObjects:
             attrs:
               evaluate_on_plan: false
               re_evaluate_policies: true
+          # The same background on authentik's built-in flows (consent,
+          # logout, MFA setup, password change, ...). Set per flow because
+          # the flow API in this version ignores the brand's default
+          # background (it builds the URL without the request). The
+          # built-in blueprints do not manage this field, so it stays.
+          - model: authentik_flows.flow
+            identifiers:
+              slug: default-authentication-flow
+            attrs:
+              background: /static/dist/assets/pcenicni/background.svg
+          - model: authentik_flows.flow
+            identifiers:
+              slug: default-source-authentication
+            attrs:
+              background: /static/dist/assets/pcenicni/background.svg
+          - model: authentik_flows.flow
+            identifiers:
+              slug: default-provider-authorization-explicit-consent
+            attrs:
+              background: /static/dist/assets/pcenicni/background.svg
+          - model: authentik_flows.flow
+            identifiers:
+              slug: default-provider-authorization-implicit-consent
+            attrs:
+              background: /static/dist/assets/pcenicni/background.svg
+          - model: authentik_flows.flow
+            identifiers:
+              slug: default-source-enrollment
+            attrs:
+              background: /static/dist/assets/pcenicni/background.svg
+          - model: authentik_flows.flow
+            identifiers:
+              slug: default-invalidation-flow
+            attrs:
+              background: /static/dist/assets/pcenicni/background.svg
+          - model: authentik_flows.flow
+            identifiers:
+              slug: default-provider-invalidation-flow
+            attrs:
+              background: /static/dist/assets/pcenicni/background.svg
+          - model: authentik_flows.flow
+            identifiers:
+              slug: default-authenticator-static-setup
+            attrs:
+              background: /static/dist/assets/pcenicni/background.svg
+          - model: authentik_flows.flow
+            identifiers:
+              slug: default-authenticator-totp-setup
+            attrs:
+              background: /static/dist/assets/pcenicni/background.svg
+          - model: authentik_flows.flow
+            identifiers:
+              slug: default-authenticator-webauthn-setup
+            attrs:
+              background: /static/dist/assets/pcenicni/background.svg
+          - model: authentik_flows.flow
+            identifiers:
+              slug: default-password-change
+            attrs:
+              background: /static/dist/assets/pcenicni/background.svg
+          - model: authentik_flows.flow
+            identifiers:
+              slug: default-request
+            attrs:
+              background: /static/dist/assets/pcenicni/background.svg
+          - model: authentik_flows.flow
+            identifiers:
+              slug: default-source-pre-authentication
+            attrs:
+              background: /static/dist/assets/pcenicni/background.svg
+          - model: authentik_flows.flow
+            identifiers:
+              slug: default-user-settings-flow
+            attrs:
+              background: /static/dist/assets/pcenicni/background.svg
           - model: authentik_brands.brand
             identifiers:
               domain: authentik-default
