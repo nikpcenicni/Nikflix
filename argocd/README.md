@@ -167,6 +167,7 @@ groups:
 | `sops-secrets-operator` | Helm chart `sops-secrets-operator` from the isindir chart repository, values in `dev/values/sops-secrets-operator-values.yaml` | `sops` | Watches `SopsSecret` custom resources cluster-wide and decrypts them into real Kubernetes Secrets - see [Secrets management](#secrets-management). |
 | `traefik` | Helm chart `traefik` from the official traefik chart repository, values in `dev/values/traefik-values.yaml` | `traefik` | Ingress controller. Brought under GitOps at the chart version already running (`traefik-41.0.2`) - see [Applications brought under GitOps](#applications-brought-under-gitops). `ingress-apps` routes through this. Syncs with `ServerSideApply=true`. |
 | `vikunja` | Helm chart `vikunja` from the OCI registry (`oci://ghcr.io/go-vikunja/helm-chart`, version `2.4.0`), values in `dev/values/vikunja-values.yaml` | `vikunja` | Self-hosted task manager ([vikunja.io](https://vikunja.io)) - todo lists and project boards. Single Go binary with embedded frontend, SQLite database on a `local-path` PVC. Serves `vikunja.lab.pcenicni.dev`. OIDC-wired against Authentik (provider slug `vikunja`, application slug `vikunja`) - see [SSO / authentik](#sso--authentik). Local (username/password) auth is disabled; OIDC is the only login path. OIDC client_id and client_secret come from `vikunja-oidc-secret` (decrypted from `dev/manifests/secrets/vikunja-oidc-secret.yaml`). NOT behind the shared `media-authentik-forward-auth` Middleware - Vikunja has its own OIDC login flow (same reasoning as `seerr`). Depends on `sops-secrets-operator` having synced first (for `vikunja-oidc-secret`) and on `authentik`'s blueprint having synced first (for the provider/application to exist). |
+| `ntfy` | Helm chart `app-template` from the bjw-s chart repository, values in `dev/values/ntfy-values.yaml` | `ntfy` | Push notifications ([ntfy.sh](https://ntfy.sh)) for Grafana alerts, ArgoCD, authentik, the media apps and Proxmox. Serves `ntfy.lab.pcenicni.dev` with ntfy's own login (not forward-auth). See [Notifications (ntfy)](#notifications-ntfy). |
 | `argocd` | Raw manifests (vendored upstream install manifest) in `dev/manifests/argocd/` | `argocd` | The rest of ArgoCD's own install, beyond what `argocd-config` manages - CRDs, controllers, RBAC. ArgoCD managing itself - see [Applications brought under GitOps](#applications-brought-under-gitops). |
 | `argocd-config` | Raw manifests in `dev/manifests/argocd-config/` | `argocd` | Patches the `argocd-cm`, `argocd-rbac-cm`, and `argocd-cmd-params-cm` ConfigMaps that ArgoCD's own install created. Wires up OIDC login against authentik, maps the `ArgoCD Admins`/`ArgoCD Viewers` authentik groups to ArgoCD's built-in `admin`/`readonly` roles, and keeps `argocd-server` running in `--insecure` mode since Traefik terminates TLS. Also owns three `ServiceMonitor` resources (`servicemonitors.yaml`) for ArgoCD's `argocd-metrics`, `argocd-server-metrics`, and `argocd-notifications-controller-metrics` Services - the vendored `argocd` install creates those Services but no ServiceMonitor, so kube-prometheus-stack's Prometheus never scraped `argocd_*` metrics without these, leaving the community "ArgoCD" Grafana dashboard (ID 14584) empty. |
 | `authentik-outpost` | Raw manifests in `dev/manifests/authentik-outpost/` | `authentik` | Deployment/Service for the media stack's authentik proxy outpost - see [SSO: authentik forward-auth](#sso-authentik-forward-auth-domain-level). Not authentik-managed (no service-connection configured), so tracked like any other by-hand Deployment. Also carries its own ServiceMonitor for its `:9300` metrics port - most of the Grafana authentik dashboard's panels are `authentik_outpost_*` metrics that only this outpost exports, not the main server/worker (see `authentik`'s row above). Depends on the `authentik` Application's blueprint and the `authentik-outpost-media-token` SopsSecret. |
@@ -380,6 +381,36 @@ SopsSecret for the `external-dns` namespace) were removed too: with no
 `external-dns` namespace, that SopsSecret failed every `secrets` sync.
 Restore it from git history (commit `4a10390`) when external-dns
 comes back.
+
+## Notifications (ntfy)
+
+`ntfy` (namespace `ntfy`, `https://ntfy.lab.pcenicni.dev`) is the one
+place every app sends notifications to. Subscribe with the ntfy phone app
+or the web app, as user `nik` (password in `~/.config/ntfy/credentials`
+on the admin Mac).
+
+- **Access:** anonymous access is denied. Users, the ACL and tokens are
+  provisioned from the `ntfy-auth` SopsSecret
+  (`dev/manifests/secrets/ntfy.yaml`): `nik` is admin; `publisher` may
+  only *write* to `lab-*` topics, with one token per sender (`grafana`,
+  `argocd`, `authentik`, `media`, `proxmox`) so one can be revoked alone.
+- **Topics:**
+
+  | Topic | From |
+  |---|---|
+  | `lab-alerts` | Grafana alerting |
+  | `lab-argocd` | ArgoCD (sync failed, app degraded) |
+  | `lab-auth` | authentik (configuration errors, failed logins) |
+  | `lab-media` | Sonarr, Radarr (and anime), Prowlarr, Bazarr, SABnzbd, Maintainerr |
+  | `lab-requests` | Seerr |
+  | `lab-proxmox` | Proxmox VE (backups, updates, fencing) |
+
+- **In cluster**, apps publish to `http://ntfy.ntfy.svc.cluster.local`;
+  the `allow-ntfy-egress` NetworkPolicies let `argocd`, `authentik` and
+  `media` reach it (`monitoring` allows all egress).
+- **Reachability:** LAN and WireGuard only. `upstream-base-url` is
+  `https://ntfy.sh`, so the iOS app gets instant pushes: ntfy.sh only
+  receives a poll request with a message ID, never the message.
 
 ## Media stack
 
