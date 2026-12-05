@@ -18,9 +18,11 @@
 
 controllers:
   main:
-    # The PVC holds the legacy data (copied 2026-12-05). Never start this
-    # on an empty PVC by mistake: Tracearr would create a new database.
-    replicas: 1
+    # 0 = on hold. The PVC holds the legacy data (copied 2026-12-05), but
+    # this image's VOLUME paths hide it (see persistence below), so a
+    # started pod would run on a new, empty database. Start it only with
+    # an image that has no VOLUME entries.
+    replicas: 0
     strategy: Recreate
     containers:
       main:
