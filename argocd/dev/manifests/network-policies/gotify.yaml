@@ -2,8 +2,8 @@
 #   in:  Traefik (apps, browsers, phones; the setup page), the lab
 #        senders posting to Gotify in the cluster (monitoring, argocd,
 #        authentik, media, n8n), n8n to the bridge API (8081)
-#   out: authentik's public name for OIDC (Gotify) and SecNtfy/APNs
-#        (iGotify): HTTPS to the internet; Gotify inside the namespace
+#   out: authentik's public name for OIDC (Gotify; NPM 192.168.60.20 on
+#        the LAN), SecNtfy/APNs (iGotify): HTTPS; Gotify in the namespace
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -107,5 +107,13 @@ spec:
         - ipBlock:
             cidr: 0.0.0.0/0
             except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+      ports:
+        - {port: 443, protocol: TCP}
+    # Inside the cluster, *.nikflix.ca resolves (Pi-hole) to Nginx Proxy
+    # Manager in the DMZ: Gotify's OIDC discovery and token exchange with
+    # auth.nikflix.ca go there.
+    - to:
+        - ipBlock:
+            cidr: 192.168.60.20/32
       ports:
         - {port: 443, protocol: TCP}
