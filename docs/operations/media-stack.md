@@ -451,7 +451,7 @@ own database.
 | Media server | Jellyfin "Nikflix" (`https://nikflix.ca`, port 443, SSL; external URL `https://nikflix.ca`). Changed from `jellyfin.pcenicni.ca` on 2026-12-05 |
 | Seerr | This cluster's: `http://seerr.media.svc.cluster.local:5055` |
 | Sonarr / Radarr | This cluster's main instances, by in-cluster Service URL |
-| Tracearr | The legacy stack's |
+| Tracearr | This cluster's: `http://tracearr.media.svc.cluster.local:3000` (same API key and server ID as before) |
 
 Its three rules only review. Their action is *Do nothing*, and they use
 only Jellyfin conditions:
@@ -463,6 +463,64 @@ only Jellyfin conditions:
 To start deleting, change a rule's action. Deletes go through Sonarr and
 Radarr, so those must be the instances that own the files. The anime rule
 still points at the main Sonarr.
+
+## Tracearr
+
+Tracearr (`tracearr.lab.pcenicni.dev`) monitors playback on Jellyfin:
+streams, watch history and account sharing. It came from the legacy stack
+on 2026-12-05 with all its data (5,785 sessions at the move).
+
+| | Value |
+|---|---|
+| Access | LAN only. authentik forward-auth (Lab Admins), then Tracearr's own login. Other users get Rewinderr instead |
+| Jellyfin server | "Nikflix", `https://nikflix.ca` (same server ID as before, so history is kept) |
+| Image | `registry.lab.pcenicni.dev/library/tracearr:supervised-3.2.1-novolumes`, pinned by digest |
+| Data | One PVC (`tracearr`, `local-path` on `talos-dev-worker-helium`) at `/data`: `postgres/` (TimescaleDB, PostgreSQL 15), `redis/`, `tracearr/` (JWT and cookie secrets, image cache), `backup/` |
+| Used by | Maintainerr (in-cluster Service URL) |
+
+### Why the image is a copy
+
+The upstream "supervised" image declares `/data/postgres`, `/data/redis`,
+`/data/tracearr` and `/data/backup` as `VOLUME`s. On the Talos nodes,
+containerd lays an empty volume over each of these paths, also over an
+explicit PVC mount. The image's entrypoint then finds no database and
+creates a new, empty one. The copy in Harbor has the same layers and only
+removes the `VOLUME` entries from the image config.
+
+!!! danger "Never run the upstream image on this PVC"
+    With the upstream image, the pod starts on a new, empty database and
+    the setup wizard shows. The PVC data is not touched, but anything set
+    up in that empty instance is lost on the next start.
+
+### Upgrade
+
+Tracearr migrates its database when a new version starts, so:
+
+1. Back up the PVC: scale to 0 in git, then copy `/data` from a helper
+   pod (`tar --numeric-owner`).
+2. Copy the new upstream tag to Harbor without its `VOLUME` entries:
+   ```sh
+   HP=$(kubectl -n harbor get secret harbor-secrets \
+          -o jsonpath='{.data.HARBOR_ADMIN_PASSWORD}' | base64 -d) \
+   python3 scripts/registry/strip_volumes.py \
+       connorgallopo/tracearr supervised-<version> library/tracearr supervised-<version>-novolumes
+   ```
+3. Put the printed reference (tag and digest) in
+   `argocd/dev/values/tracearr-values.yaml` and set replicas back to 1.
+4. Check `/health` and that the setup wizard does **not** show.
+
+### How it was moved
+
+1. Deployed at 0 replicas, so it could not create an empty database.
+2. Stopped the legacy container (restart policy `no`) and streamed its
+   three Docker volumes into the PVC with `tar --numeric-owner` (about 75
+   seconds). File counts matched.
+3. Started it on the copy, checked the session count and the server ID,
+   then changed the server URL to `https://nikflix.ca` and pointed
+   Maintainerr at it.
+
+The legacy container on `monitor` is stopped, not deleted, with its
+volumes, as a fallback.
 
 ## Homepage
 
