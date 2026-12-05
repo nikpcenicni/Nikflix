@@ -6,7 +6,9 @@ periodic-table order.</p>
 
 ## 1. Reserve addresses
 
-Follow the `.10 / .20 / .30` pattern. In UniFi, reserve outside DHCP:
+Follow the `.10 / .20 / .30` pattern. These addresses are outside the
+VLAN 10 DHCP pool (`.130`-`.159`), and VLAN 100 has no DHCP, so there is
+nothing to reserve in UniFi for the node itself:
 
 | Node | Management | Corosync |
 |---|---|---|
@@ -17,12 +19,18 @@ Follow the `.10 / .20 / .30` pattern. In UniFi, reserve outside DHCP:
 
 ## 2. Cable it
 
-Each node has two NICs. Use the same port number on Flex A and Flex B.
+| NIC | Goes to | Native VLAN | Tagged | Carries |
+|---|---|---|---|---|
+| `nic0` 1GbE onboard | A port with native VLAN 100 | 100 (corosync) | Block All | Corosync only |
+| `nic1` 2.5GbE M.2 | Next free Flex Mgmt port (4 to 6) | 10 (Management) | - | Management, VMs, storage, corosync fallback |
 
-| NIC | Goes to | Native VLAN | Carries |
-|---|---|---|---|
-| `nic0` 1GbE onboard | Flex A | 100 | Corosync only |
-| `nic1` 2.5GbE M.2 | Flex B | 10 | Management, VMs, storage, corosync fallback |
+The existing nodes' `nic0` ports are the Cloud Gateway Fiber's ports 1 to
+3, and the gateway has no free 1G port. Decide where the new node's
+corosync port goes before you cable it (see the
+[port map open items](../reference/port-map.md#open-items)).
+
+Before you change any switch port, find it with LLDP from the node (see
+[Set the corosync switch ports](../reference/networking.md#set-the-corosync-switch-ports)).
 
 Record each cable on the rack page for the node's rack (see
 [Racks](../hardware/README.md)). Record the native VLAN of each port in the

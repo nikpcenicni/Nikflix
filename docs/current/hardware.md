@@ -32,24 +32,32 @@ until all nodes have healthy SSDs. See [Future stack](../future/index.md).
 
 ## Network equipment
 
+As UniFi shows it (scan of 2026-12-05):
+
 | Device | Role |
 |---|---|
-| UniFi Cloud Gateway Fiber | Router and WAN |
+| UniFi Cloud Gateway Fiber | Router, two WANs. Ports 1-3 carry each node's `nic0` (corosync, VLAN 100). SFP+ 2 goes to the `mercury` Proxmox host |
 | UniFi Switch Pro XG 8 PoE | Core switch ([Rack 1, U1](../hardware/rack-1-compute.md)) |
-| UniFi Flex 2.5GbE (Flex A) | Corosync network, VLAN 100, node `nic0` ([Rack 1, U6](../hardware/rack-1-compute.md)) |
-| UniFi Flex 2.5GbE (Flex B) | Management network, VLAN 10, node `nic1` ([Rack 1, U8](../hardware/rack-1-compute.md)) |
+| UniFi Flex 2.5G 8 (*Flex Mgmt*) | Management network, VLAN 10: each node's `nic1` |
+| UniFi Flex 2.5G 8 (*Flex nic2*) | Each node's third NIC (`nic2`, USB). No job yet |
+| UniFi Flex 2.5G 8 PoE | Pi-hole, Home Assistant, household switches ([Rack 1, U3](../hardware/rack-1-compute.md)) |
+| Household: Flex 2.5G 5, USW-Lite-8-PoE, U7 Lite and U6+ access points | Clients and Wi-Fi |
 
-Each node has two NICs, and each NIC network has its own switch. A fault
-or a busy link on the management network cannot affect corosync. The
-storage network (VLAN 80) is retired: storage traffic uses VLAN 10. See
-the [port map](../reference/port-map.md#proxmox-node-nics). The full
-cabling is on the [rack pages](../hardware/README.md).
+Each node's corosync NIC is on the gateway, and its management NIC on
+its own Flex switch, so a fault or a busy link on the management network
+cannot affect corosync. The storage network (VLAN 80) is retired:
+storage traffic uses VLAN 10. See the
+[port map](../reference/port-map.md#proxmox-node-nics) for every port.
 
 ## Storage and services outside the cluster
 
 | Device | Address | Role |
 |---|---|---|
-| NAS (OpenMediaVault, interim) | `192.168.50.105` | NFS exports for media, torrents, and Usenet downloads |
+| `mercury` (Proxmox host, VLAN 50) | `192.168.50.100` | Runs the servers outside the cluster |
+| NAS (OpenMediaVault VM on `mercury`, interim) | `192.168.50.105` | NFS exports for media, torrents, and Usenet downloads |
+| Legacy authentik (`auth1`, VM on `mercury`) | `192.168.50.190` | Legacy SSO and the LDAPS that Jellyfin uses |
+| Nginx Proxy Manager (VM on `mercury`, DMZ) | `192.168.60.20` | Public reverse proxy (WAN 80/443) |
+| Mac mini (Jellyfin) | `192.168.50.155` | Media server |
 | Pi-hole | `192.168.1.127` | LAN DNS, with the `*.lab.pcenicni.dev` wildcard |
 
 ## VM sizing per node

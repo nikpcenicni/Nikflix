@@ -3,12 +3,15 @@
 This step creates the two node networks and sets the switch ports.
 Ansible assumes this step is complete. It does not configure switches.
 
-Each node has two NICs, and each NIC has its own switch:
+Each node has two cluster NICs, each on its own switch. In this lab:
 
-| NIC | Switch | Native VLAN | Carries |
+| NIC | Connects to | Native VLAN | Carries |
 |---|---|---|---|
-| `nic0` 1GbE onboard | Flex A | 100 | Corosync only |
-| `nic1` 2.5GbE M.2 → `vmbr0` | Flex B | 10 | Management, VMs, Kubernetes, storage, corosync fallback |
+| `nic0` 1GbE onboard | Cloud Gateway Fiber, ports 1-3 | 100 (tagged: Block All) | Corosync only |
+| `nic1` 2.5GbE M.2 → `vmbr0` | Flex Mgmt (USW Flex 2.5G 8), ports 1-3 | 10 | Management, VMs, Kubernetes, storage, corosync fallback |
+
+A third NIC (`nic2`, USB) per node goes to a second Flex switch. It has
+no job yet, so this step does not need it.
 
 ## Procedure
 
@@ -17,17 +20,18 @@ Each node has two NICs, and each NIC has its own switch:
 
     | Name | VLAN ID | Subnet | DHCP |
     |---|---|---|---|
-    | Management | 10 | `192.168.10.0/24` | On, but keep `.10`-`.70`, `.101`-`.126`, `.160`, and `.240`-`.245` outside the range |
+    | Management | 10 | `192.168.10.0/24` | On, pool `.130`-`.159` only (turn off *Auto-Scale Network* to edit it). This keeps the nodes, VMs, API address and MetalLB pool outside the pool |
     | Corosync | 100 | `10.10.100.0/24` | Off |
 
 2. Set the native VLAN of each node-facing port, as in the
    [port map](../../reference/networking.md#physical-port-map):
 
-    - Flex A ports for `nic0` → native VLAN **100**.
-    - Flex B ports for `nic1` → native VLAN **10**.
+    - `nic0` ports → native VLAN **100**, tagged VLANs **Block All**.
+    - `nic1` ports → native VLAN **10**.
 
-3. Cable each node: `nic0` (1GbE onboard) to Flex A, `nic1` (2.5GbE M.2)
-   to the same port number on Flex B.
+3. Cable each node: `nic0` (1GbE onboard) to a corosync port, `nic1`
+   (2.5GbE M.2) to the management switch. Use the same port number for
+   the Nth node on each switch.
 
 4. Record each cable on the rack page (see
    [Racks](../../hardware/README.md)), and the native VLAN of each port in

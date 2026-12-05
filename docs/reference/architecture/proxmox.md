@@ -67,8 +67,9 @@ count for long.
 
 ## Per-node network layout
 
-Each node has two physical Network Interface Cards (NICs). Each NIC
-connects to one network, on its own switch:
+Each node has three physical Network Interface Cards (NICs). Two carry
+the cluster's networks, each on its own switch; the third has no job
+yet:
 
 - **`nic0`** (1GbE onboard) carries only corosync, the cluster heartbeat.
   It has no bridge and no gateway.
@@ -76,6 +77,8 @@ connects to one network, on its own switch:
   bridge. The Proxmox host's management IP is on `vmbr0`, and every Talos
   VM attaches to it. It also carries storage traffic and the corosync
   fallback link.
+- **`nic2`** (USB 2.5GbE adapter) is cabled to its own Flex switch, with
+  no address.
 
 ```mermaid
 graph LR
@@ -96,10 +99,10 @@ tagged. A `tcpdump` capture confirmed this (see
 The config for `nic0` puts the IP address directly on the interface. The
 config does not use `.VLAN` sub-interfaces.
 
-**Why two networks, not three.** An earlier design gave each node a
-third NIC (`nic2`, a 2.5GbE USB adapter) for a storage network on VLAN 80.
-The EliteDesk nodes have room for two NICs only. Because each port can
-carry only one native VLAN, one network had to merge into another:
+**Why two networks, not three.** An earlier design gave each node's
+third NIC (`nic2`, a 2.5GbE USB adapter) a storage network on VLAN 80.
+That network was dropped. Because each port can carry only one native
+VLAN, storage had to share a link:
 
 - Corosync keeps its own link. It needs low and steady latency, not
   bandwidth, and a busy link can cost the cluster quorum.
@@ -117,49 +120,56 @@ switch port settings, see
 
 ## Physical switching
 
+As UniFi and LLDP show it (2026-12-05):
+
 ```mermaid
 graph TB
-    Core["UniFi Switch Pro XG 8 PoE<br/>core switch · Rack 1, U1"]
-    FlexA["UniFi Flex 2.5GbE · Flex A<br/>Rack 1, U6 · VLAN 100 (corosync)"]
-    FlexB["UniFi Flex 2.5GbE · Flex B<br/>Rack 1, U8 · VLAN 10 (management)"]
     GW["UniFi Cloud Gateway Fiber<br/>router"]
+    Core["UniFi Switch Pro XG 8 PoE<br/>core switch · Rack 1, U1"]
+    FM["USW Flex 2.5G 8 · Flex Mgmt<br/>VLAN 10 (management)"]
+    FN["USW Flex 2.5G 8 · Flex nic2<br/>nic2 (no job yet)"]
 
-    GW <-->|"fiber trunk · 10G"| Core
-    Core <-->|"10G uplink"| FlexA
-    Core <-->|"10G uplink"| FlexB
+    GW <-->|"fiber · 10G"| Core
+    Core <-->|"port 8 · 10G"| FM
+    Core <-->|"port 7 · 10G"| FN
 
     subgraph He["helium · U9"]
         He0["nic0 · 1GbE"]
         He1["nic1 · 2.5GbE"]
+        He2["nic2 · USB"]
     end
     subgraph Ne["neon · U10"]
         Ne0["nic0 · 1GbE"]
         Ne1["nic1 · 2.5GbE"]
+        Ne2["nic2 · USB"]
     end
     subgraph Ar["argon · U11"]
         Ar0["nic0 · 1GbE"]
         Ar1["nic1 · 2.5GbE"]
+        Ar2["nic2 · USB"]
     end
 
-    He0 ---|"port 1"| FlexA
-    Ne0 ---|"port 2"| FlexA
-    Ar0 ---|"port 3"| FlexA
+    He0 ---|"port 1 · VLAN 100"| GW
+    Ne0 ---|"port 2 · VLAN 100"| GW
+    Ar0 ---|"port 3 · VLAN 100"| GW
 
-    He1 ---|"port 1"| FlexB
-    Ne1 ---|"port 2"| FlexB
-    Ar1 ---|"port 3"| FlexB
+    He1 ---|"port 1"| FM
+    Ne1 ---|"port 2"| FM
+    Ar1 ---|"port 3"| FM
+
+    He2 ---|"port 1"| FN
+    Ne2 ---|"port 2"| FN
+    Ar2 ---|"port 3"| FN
 ```
 
-Each network has its own Flex switch. No node-to-node traffic on one
-network crosses an inter-switch link: all `nic0` ports are on Flex A, and
-all `nic1` ports are on Flex B. Port N on each Flex switch goes to the
-node in Rack 1 U(N + 8). Both Flex switches uplink to the core switch,
-which connects to the Cloud Gateway Fiber through a fiber trunk. All of
-this equipment belongs to the same UniFi-managed network. This shared
-network is why the live gateway and multicast Domain Name System (mDNS)
-reflection occur (see
+The corosync NICs (`nic0`) connect straight to the gateway's ports 1 to
+3, which carry only VLAN 100, untagged. The management NICs (`nic1`)
+are all on Flex Mgmt, so node-to-node management traffic does not cross
+an inter-switch link. All of this equipment belongs to the same
+UniFi-managed network. This shared network is why the live gateway and
+multicast Domain Name System (mDNS) reflection occur (see
 [Notable design decisions](#notable-design-decisions--lessons-learned)).
-The full cabling is on the [Rack 1 page](../../hardware/rack-1-compute.md).
+The ports are on the [port map](../port-map.md#per-switch-port-tables).
 
 ## Corosync link redundancy
 
@@ -246,10 +256,12 @@ unconfirmed cluster state.
 
 ## Extending to 7 nodes
 
-1. Rack and cable the new node the same way as the existing three nodes.
-   Connect the 1GbE port to a Flex A port (native VLAN 100). Connect the
-   2.5GbE port to the same port number on Flex B (native VLAN 10). Record
-   the cables on the [rack page](../../hardware/README.md).
+1. Rack and cable the new node. Connect the 2.5GbE port to a free Flex
+   Mgmt port (ports 4 to 6, native VLAN 10). The 1GbE (corosync) port
+   needs a port with native VLAN 100 and nothing tagged. The gateway's
+   1G ports are all in use, so decide where corosync goes first (see the
+   [port map open items](../port-map.md#open-items)). Record the cables
+   on the [rack page](../../hardware/README.md).
 2. Reserve its 2 IP addresses (management and corosync) in UniFi, outside
    the Dynamic Host Configuration Protocol (DHCP) range. Match the table
    at the top of this document.

@@ -23,7 +23,7 @@ back after a failure.
 <div class="nf-stat"><b>3</b><span>Proxmox nodes</span></div>
 <div class="nf-stat"><b>6</b><span>Talos VMs</span></div>
 <div class="nf-stat"><b>41</b><span>ArgoCD Applications</span></div>
-<div class="nf-stat"><b>3</b><span>Isolated VLANs</span></div>
+<div class="nf-stat"><b>7</b><span>VLANs</span></div>
 <div class="nf-stat"><b>0</b><span>Plaintext secrets in git</span></div>
 </div>
 
