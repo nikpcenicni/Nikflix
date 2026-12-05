@@ -35,11 +35,19 @@ reportsController:
     limits:
       memory: 128Mi
 
-# Bitnami removed bitnami/kubectl from Docker Hub; redirect to their registry.
+# Helm-hook Jobs (clean-reports, scale-to-zero, remove-configmap). The
+# chart default, bitnami/kubectl, was removed from Docker Hub, and
+# registry.bitnami.com does not serve it either - the clean-reports hook
+# sat in ImagePullBackOff. The scripts need bash, awk and xargs, so the
+# distroless registry.k8s.io/kubectl does not work; alpine/k8s has them.
 webhooksCleanup:
   image:
-    registry: registry.bitnami.com
+    registry: docker.io
+    repository: alpine/k8s
+    tag: '1.35.9'
 
 policyReportsCleanup:
   image:
-    registry: registry.bitnami.com
+    registry: docker.io
+    repository: alpine/k8s
+    tag: '1.35.9'

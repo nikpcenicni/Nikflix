@@ -66,6 +66,10 @@ kube-proxy, so that Cilium replaces Flannel and kube-proxy. Add it as a
 second `--config-patch` only during or after the Cilium migration. See
 [docs/operations/cilium-migration.md](../../docs/operations/cilium-migration.md).
 
+`patches/kubelet-image-gc.yaml` also applies to all six VMs. It makes
+kubelet clean up unused images at 75% disk use, before pod eviction
+starts at 85%. It applies without a reboot.
+
 ## Secrets: never commit the base configs or client configs
 
 `controlplane.yaml`, `worker.yaml`, `talosconfig`, and `kubeconfig` all

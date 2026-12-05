@@ -58,6 +58,13 @@ notary:
   enabled: false
 
 core:
+  # Pinned secrets - see ../manifests/secrets/harbor-internal.yaml. Without
+  # these the chart generates new random values on every render, so
+  # ArgoCD restarted Harbor on every commit to main. Same for jobservice
+  # and registry below.
+  existingSecret: harbor-internal
+  existingXsrfSecret: harbor-internal
+  secretName: harbor-token
   resources:
     requests:
       cpu: 100m
@@ -104,6 +111,7 @@ core:
       value: "true"
 
 jobservice:
+  existingSecret: harbor-internal
   resources:
     requests:
       cpu: 100m
@@ -112,6 +120,9 @@ jobservice:
       memory: 256Mi
 
 registry:
+  existingSecret: harbor-internal
+  credentials:
+    existingSecret: harbor-internal
   resources:
     requests:
       cpu: 100m

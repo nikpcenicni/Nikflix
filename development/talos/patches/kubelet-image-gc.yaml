@@ -1,0 +1,14 @@
+# Kubelet image garbage collection - apply to ALL six nodes, together with
+# the node's own patch (same as patches/cilium.yaml).
+#
+# Default imageGCHighThresholdPercent is 85, which equals the 15%-free
+# imagefs eviction threshold: image GC and pod eviction start at the same
+# moment, so pods get evicted before old images are cleaned up. Seen on
+# 2026-12-04 when the workers' 17.8 GiB /var filled during a rolling
+# reboot. Starting GC at 75% (down to 65%) frees space well before the
+# eviction threshold.
+machine:
+  kubelet:
+    extraConfig:
+      imageGCHighThresholdPercent: 75
+      imageGCLowThresholdPercent: 65
