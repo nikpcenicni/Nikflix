@@ -1,0 +1,33 @@
+# Rewindarr - per-user Jellyfin "rewind" statistics (raunot/rewindarr). It
+# reads its data from Tracearr (tracearr.media.svc.cluster.local:3000).
+# Moved from the legacy stack (Komodo, arrs VM). Values in ../values/rewindarr-values.yaml.
+#
+# Lives in the media namespace, so the media NetworkPolicies cover it
+# (internet egress to Jellyfin at nikflix.ca and GeoIP updates, ingress
+# from Traefik, Homepage and the other media apps, e.g. Maintainerr).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: rewindarr
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://bjw-s-labs.github.io/helm-charts
+      chart: app-template
+      targetRevision: 5.0.1
+      helm:
+        valueFiles:
+          - $values/argocd/dev/values/rewindarr-values.yaml
+    - repoURL: https://github.com/nikpcenicni/Nikflix.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: media
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
