@@ -37,7 +37,10 @@ set them in, are in
 | Maintainerr | `maintainerr.lab.pcenicni.dev` | Connect to Jellyfin, Seerr, Sonarr and Radarr |
 
 The NAS must export `/export/media`, `/export/torrents`, and
-`/export/usenet` to `192.168.10.0/24`, owned by UID `1004` / GID `100`.
+`/export/usenet` to `192.168.10.0/24`. The media folders must belong to
+the `media` user and group (`1004`/`1004`), and every media app must run
+as them. See
+[NAS user and group](../../operations/media-stack.md#nas-user-and-group).
 See the
 [media stack storage notes](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#storage-nas-backed-not-longhorn).
 
