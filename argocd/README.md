@@ -426,6 +426,13 @@ on the admin Mac).
   Degraded health (`on-health-degraded`) to `lab-argocd`. The token is in
   `argocd-notifications-secret` (SopsSecret). Both objects are excluded
   from the vendored `install.yaml`.
+- **authentik** (blueprint `notifications.yaml` in
+  `dev/values/authentik-values.yaml`): a webhook transport `ntfy` (JSON
+  body mapping for ntfy, Bearer token from the `authentik-ntfy`
+  SopsSecret via `NTFY_AUTHENTIK_TOKEN`) and the rule `nikflix-notify-ntfy`
+  for the `authentik Admins` group: configuration errors, policy and
+  property-mapping exceptions, system exceptions and update notices go to
+  `lab-auth`.
 - **In cluster**, apps publish to `http://ntfy.ntfy.svc.cluster.local`;
   the `allow-ntfy-egress` NetworkPolicies let `argocd`, `authentik` and
   `media` reach it (`monitoring` allows all egress).
