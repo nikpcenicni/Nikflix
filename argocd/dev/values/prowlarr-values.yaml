@@ -21,6 +21,12 @@ controllers:
           PGID: "100"
           # Adjust to your local timezone.
           TZ: "Etc/UTC"
+          # authentik (forward-auth on the Ingress) is the only login.
+          # External = the app trusts the proxy in front of it and shows no
+          # login form of its own; its API still needs the API key. Set
+          # here (not in config.xml) so it survives a config reset.
+          PROWLARR__AUTH__METHOD: External
+          PROWLARR__AUTH__REQUIRED: DisabledForLocalAddresses
         resources:
           requests:
             cpu: 25m
