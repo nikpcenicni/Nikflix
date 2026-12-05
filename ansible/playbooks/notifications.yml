@@ -1,0 +1,14 @@
+---
+# Proxmox VE notifications to ntfy. See roles/notifications/tasks/main.yml.
+#
+#   NTFY_PROXMOX_TOKEN=tk_... ansible-playbook playbooks/notifications.yml
+#   (add -e ntfy_send_test=true to send a test message)
+- name: Send Proxmox notifications to ntfy
+  hosts: noble
+  gather_facts: false
+  vars:
+    ntfy_url: https://ntfy.lab.pcenicni.dev
+    ntfy_proxmox_token: "{{ lookup('ansible.builtin.env', 'NTFY_PROXMOX_TOKEN') }}"
+    ntfy_send_test: false
+  roles:
+    - notifications

@@ -444,6 +444,22 @@ in two SopsSecrets:
 If an app's API key changes (for example after you rebuild it), update its
 key in the secret.
 
+## Notifications
+
+Every media app sends notifications to ntfy (`ntfy.lab.pcenicni.dev`),
+set in each app's own database:
+
+| Topic | Apps |
+|---|---|
+| `lab-media` | Sonarr, Radarr (and anime), Prowlarr, SABnzbd, Maintainerr, Profilarr |
+| `lab-subtitles` | Bazarr (and anime) |
+| `lab-requests` | Seerr |
+
+Events, tokens and how to set them again are in the
+[argocd README's Notifications (ntfy) section](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#notifications-ntfy).
+When you rebuild an app, add its ntfy connection again with the `media`
+token from `~/.config/ntfy/credentials`.
+
 ## Rebuild an app
 
 Each app keeps its settings on a `local-path` volume inside a Talos VM

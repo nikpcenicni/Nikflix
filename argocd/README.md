@@ -401,9 +401,10 @@ on the admin Mac).
   | `lab-alerts` | Grafana alerting |
   | `lab-argocd` | ArgoCD (sync failed, app degraded) |
   | `lab-auth` | authentik (configuration errors, failed logins) |
-  | `lab-media` | Sonarr, Radarr (and anime), Prowlarr, Bazarr, SABnzbd, Maintainerr |
+  | `lab-media` | Sonarr, Radarr (and anime), Prowlarr, SABnzbd, Maintainerr, Profilarr |
+  | `lab-subtitles` | Bazarr (and anime): every downloaded subtitle. Its own topic so it can be muted |
   | `lab-requests` | Seerr |
-  | `lab-proxmox` | Proxmox VE (backups, updates, fencing) |
+  | `lab-proxmox` | Proxmox VE (backups, replication, updates, fencing) |
 
 - **Grafana alerting** is provisioned in
   `dev/values/kube-prometheus-stack-values.yaml` (`grafana.alerting`):
@@ -433,6 +434,27 @@ on the admin Mac).
   for the `authentik Admins` group: configuration errors, policy and
   property-mapping exceptions, system exceptions and update notices go to
   `lab-auth`.
+- **Media apps** (set in each app's own database through its API on
+  2026-12-05, all with the `media` token, server
+  `http://ntfy.ntfy.svc.cluster.local`):
+
+  | App | How | Events |
+  |---|---|---|
+  | Sonarr, Radarr (and anime) | *Settings → Connect → ntfy* | Import, upgrade, health error (not warnings), health restored, manual interaction, app update. Not grabs |
+  | Prowlarr | *Settings → Notifications → ntfy* | Health error, health restored, app update |
+  | SABnzbd | *Config → Notifications → Apprise*, `ntfy://…/lab-media?token=…` | Failed, disk full, quota, error, new login, other. Not "complete" (the arr apps report imports) |
+  | Bazarr (and anime) | *Settings → Notifications*, Apprise provider `ntfy` | Subtitle downloaded (topic `lab-subtitles`) |
+  | Seerr | *Settings → Notifications → Ntfy*, token auth | Pending approval, auto-approved, available, failed, issue created (topic `lab-requests`) |
+  | Maintainerr | *Settings → Notifications*, agent ntfy, linked to the three rules | About to be handled, handled, rule or collection failed, update available |
+  | Profilarr | *Settings → Notifications*, service ntfy | Sync failed or partial, drift detected, backup / database / upgrade / rename / cleanup failed |
+
+- **Proxmox VE** (`ansible/playbooks/notifications.yml`): a webhook target
+  `ntfy` and the matcher `ntfy-all` (every notification), cluster-wide.
+  The token is not in git:
+  `NTFY_PROXMOX_TOKEN=tk_... ansible-playbook playbooks/notifications.yml`.
+- **Not connected:** qBittorrent (no notification support beyond running
+  a program; SABnzbd and the arr apps already cover downloads), Harbor and
+  Vikunja (per-project webhooks only), Helpdesk, Homepage.
 - **In cluster**, apps publish to `http://ntfy.ntfy.svc.cluster.local`;
   the `allow-ntfy-egress` NetworkPolicies let `argocd`, `authentik` and
   `media` reach it (`monitoring` allows all egress).
