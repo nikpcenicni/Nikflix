@@ -114,6 +114,18 @@ serviceMonitor:
     additionalMetricsRelabels:
       service: radarr
       tier: app
+  - name: sonarr-anime
+    url: http://sonarr-anime.media.svc.cluster.local:8989/ping
+    module: http_up
+    additionalMetricsRelabels:
+      service: sonarr-anime
+      tier: app
+  - name: radarr-anime
+    url: http://radarr-anime.media.svc.cluster.local:7878/ping
+    module: http_up
+    additionalMetricsRelabels:
+      service: radarr-anime
+      tier: app
   - name: prowlarr
     url: http://prowlarr.media.svc.cluster.local:9696/ping
     module: http_up

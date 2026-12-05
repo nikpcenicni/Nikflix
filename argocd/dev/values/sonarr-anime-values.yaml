@@ -1,0 +1,114 @@
+# Sonarr (anime) - values for the bjw-s/app-template Helm chart. See
+# ../apps/sonarr-anime.yaml. See docs/architecture/media-stack.md#components and
+# #storage-shared-nas-library.
+#
+# Same image, mounts and settings as ../values/sonarr-values.yaml; only the
+# name, host and library differ. Root folder /data/media/anime; download
+# client category tv-anime. Anime series type (absolute numbering), TRaSH anime naming and quality profiles.
+#
+# NAS is 192.168.50.105 (OpenMediaVault, VLAN 50 - an interim stand-in for
+# the target-state VLAN 10 NAS (MS-03), see ../../README.md's "Media stack"
+# section). Export paths assume OMV exports the shared folder's real
+# filesystem path directly (/srv/mergerfs/Pool/Data/<name>) - confirm
+# against `cat /etc/exports` on the NAS if these ever look wrong.
+#
+# PUID/PGID match the NAS's `media` system account (uid=1004, gid=100 -
+# the shared `users` group other data on this NAS already uses). UMASK=002
+# keeps newly-created files/dirs group-writable, matching the setgid bit
+# already set on these NFS exports.
+# NOT enrolled in Ballast (removed 2026-12-05). Ballast sized the media
+# apps from their idle usage - Sonarr ended up with a 269Mi memory limit and
+# a 9MiB ephemeral-storage limit, and was OOM-killed during a library
+# import; SABnzbd had 82Mi. These apps have bursty work (imports, unpacking,
+# searches), so the resources below are used as written.
+controllers:
+  main:
+    containers:
+      main:
+        image:
+          repository: lscr.io/linuxserver/sonarr
+          tag: latest
+        env:
+          PUID: "1004"
+          PGID: "100"
+          UMASK: "002"
+          # Adjust to your local timezone.
+          TZ: "Etc/UTC"
+          # authentik (forward-auth on the Ingress) is the only login.
+          # External = the app trusts the proxy in front of it and shows no
+          # login form of its own; its API still needs the API key. Set
+          # here (not in config.xml) so it survives a config reset.
+          SONARR__AUTH__METHOD: External
+          SONARR__AUTH__REQUIRED: DisabledForLocalAddresses
+        resources:
+          requests:
+            cpu: 25m
+            memory: 256Mi
+          limits:
+            memory: 1Gi
+
+service:
+  main:
+    controller: main
+    ports:
+      http:
+        port: 8989
+
+ingress:
+  main:
+    className: traefik
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-prod
+      traefik.ingress.kubernetes.io/router.middlewares: media-authentik-forward-auth@kubernetescrd
+    hosts:
+      - host: sonarr-anime.lab.pcenicni.dev
+        paths:
+          - path: /
+            pathType: Prefix
+            service:
+              identifier: main
+              port: http
+    tls:
+      - hosts: ["sonarr-anime.lab.pcenicni.dev"]
+        secretName: sonarr-anime-tls
+
+# Storage follows the TRaSH Guides layout (https://trash-guides.info/File-and-Folder-Structure/):
+# every container sees the NAS under /data - /data/torrents, /data/usenet,
+# /data/media - so a path reported by a download client is the same path in
+# Sonarr/Radarr. Today these are three separate NFS exports mounted side by
+# side, so imports are copies; once the NAS exports the parent directory as
+# one share, swap them for a single /data mount and imports become hardlinks
+# with no app reconfiguration. See ../../README.md "Storage".
+persistence:
+  config:
+    enabled: true
+    type: persistentVolumeClaim
+    accessMode: ReadWriteOnce
+    size: 1Gi
+    storageClass: local-path
+    globalMounts:
+      - path: /config
+  # qBittorrent's completed downloads land here.
+  torrents:
+    enabled: true
+    type: nfs
+    server: "192.168.50.105"
+    path: /export/torrents
+    globalMounts:
+      - path: /data/torrents
+  # SABnzbd's completed downloads land here.
+  usenet:
+    enabled: true
+    type: nfs
+    server: "192.168.50.105"
+    path: /export/usenet
+    globalMounts:
+      - path: /data/usenet
+  # The shared library - root folder /data/media/anime.
+  media:
+    enabled: true
+    type: nfs
+    server: "192.168.50.105"
+    path: /export/media
+    globalMounts:
+      - path: /data/media

@@ -650,6 +650,27 @@ additionalObjects:
               meta_launch_url: "https://sonarr.lab.pcenicni.dev"
 
           - model: authentik_providers_proxy.proxyprovider
+            id: provider-sonarr-anime
+            identifiers:
+              name: "Sonarr (anime)"
+            attrs:
+              name: "Sonarr (anime)"
+              mode: forward_single
+              external_host: "https://sonarr-anime.lab.pcenicni.dev"
+              authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+              invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+          - model: authentik_core.application
+            id: application-sonarr-anime
+            identifiers:
+              slug: sonarr-anime
+            attrs:
+              name: Sonarr (anime)
+              slug: sonarr-anime
+              provider: !KeyOf provider-sonarr-anime
+              policy_engine_mode: any
+              meta_launch_url: "https://sonarr-anime.lab.pcenicni.dev"
+
+          - model: authentik_providers_proxy.proxyprovider
             id: provider-radarr
             identifiers:
               name: "Radarr"
@@ -669,6 +690,27 @@ additionalObjects:
               provider: !KeyOf provider-radarr
               policy_engine_mode: any
               meta_launch_url: "https://radarr.lab.pcenicni.dev"
+
+          - model: authentik_providers_proxy.proxyprovider
+            id: provider-radarr-anime
+            identifiers:
+              name: "Radarr (anime)"
+            attrs:
+              name: "Radarr (anime)"
+              mode: forward_single
+              external_host: "https://radarr-anime.lab.pcenicni.dev"
+              authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+              invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+          - model: authentik_core.application
+            id: application-radarr-anime
+            identifiers:
+              slug: radarr-anime
+            attrs:
+              name: Radarr (anime)
+              slug: radarr-anime
+              provider: !KeyOf provider-radarr-anime
+              policy_engine_mode: any
+              meta_launch_url: "https://radarr-anime.lab.pcenicni.dev"
 
           - model: authentik_providers_proxy.proxyprovider
             id: provider-prowlarr
@@ -875,6 +917,8 @@ additionalObjects:
               providers:
                 - !Find [authentik_providers_proxy.proxyprovider, [name, "Sonarr"]]
                 - !Find [authentik_providers_proxy.proxyprovider, [name, "Radarr"]]
+                - !Find [authentik_providers_proxy.proxyprovider, [name, "Sonarr (anime)"]]
+                - !Find [authentik_providers_proxy.proxyprovider, [name, "Radarr (anime)"]]
                 - !Find [authentik_providers_proxy.proxyprovider, [name, "Prowlarr"]]
                 - !Find [authentik_providers_proxy.proxyprovider, [name, "Bazarr"]]
                 - !Find [authentik_providers_proxy.proxyprovider, [name, "qBittorrent"]]
