@@ -779,6 +779,32 @@ Profilarr, Headlamp, Vikunja, openGym, Harbor and the WireGuard UI also use the 
 for a different reason: none of them have a Homepage widget type at all
 (https://gethomepage.dev/widgets/) rather than a missing credential.
 
+### Users migrated from the legacy authentik
+
+On 2026-12-05 the users and groups of the legacy authentik
+(`auth.pcenicni.ca`, authentik 2026.8 in Docker on `auth1`,
+`192.168.50.190`) were copied into this one. They are data in authentik's
+database, not in git.
+
+- **51 users**, each with their existing password hash, so they sign in
+  with the same password. Nobody had TOTP. Passkeys (WebAuthn) cannot
+  move, because they are tied to the old domain: users register them
+  again here.
+- **Not copied:** `akadmin` (this authentik has its own), a test
+  account, and one disabled account. Where several accounts shared one email, only the
+  account with the most recent login was copied (five accounts were left
+  out).
+- **Groups:** 23 new groups with their parents. Members of the legacy
+  `authentik Admins` and `Grafana Admins` groups were added to the
+  existing groups of the same name. `ldapservice` (the legacy LDAP bind
+  account) is in `authentik Admins`, so it is a superuser here.
+- In authentik 2026.11 a password is a `PasswordDevice`
+  (`authentik.stages.password.models`), not a field on the user. To copy
+  a hash, use `PasswordDevice._store(user, hash)`.
+- The legacy authentik still runs: Jellyfin signs in through its LDAPS
+  outpost. Accounts created or changed there after 2026-12-05 are not
+  copied.
+
 ## Configuring the authentik admin account
 
 ### First login
