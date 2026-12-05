@@ -248,6 +248,15 @@ configMaps:
                 description: Custom formats & quality profiles
                 # No Homepage widget type for Profilarr - reachability only.
                 siteMonitor: http://profilarr.media.svc.cluster.local:6868
+            - Maintainerr:
+                icon: maintainerr.png
+                href: https://maintainerr.lab.pcenicni.dev
+                description: Library cleanup rules
+                # No credentials - the widget reads /api/storage-metrics.
+                widget:
+                  type: maintainerr
+                  url: http://maintainerr.media.svc.cluster.local:6246
+                  fields: ["itemsHandled", "moviesHandled", "showsHandled", "reclaimable"]
         - Downloads:
             - qBittorrent:
                 icon: qbittorrent.png

@@ -142,6 +142,7 @@ groups:
 | `homepage` | Helm chart `app-template` from the bjw-s chart repository, values in `dev/values/homepage-values.yaml` | `homepage` | [Homepage](https://gethomepage.dev) - admin overview dashboard for every app in this cluster, grouped into sections (Media Requests, Arr Stack, Downloads, Apps, Monitoring, Platform) with live per-tile status widgets - see [Homepage](#homepage). Serves `dash.lab.pcenicni.dev`. Deliberately *not* the bare `lab.pcenicni.dev` apex: that single-label name was shadowed by the Pangolin `*.pcenicni.dev` wildcard CNAME in the public Cloudflare zone (Pangolin is now removed; delete that record), so unlike every other `*.lab.pcenicni.dev` host (which cleanly NXDOMAINs if a client's DNS ever slips off the pi-hole override), the apex would need a permanent placeholder record to avoid falling through to Pangolin - and that placeholder itself is publicly resolvable/proxied, so any client that queries public DNS for it even briefly gets routed to a live Cloudflare edge with nothing behind it (a 522), instead of just failing to resolve like its siblings. `dash.` avoids that whole failure class the same way the rest of the stack does. Behind the same domain-level `media-authentik-forward-auth` Middleware the media stack uses (cross-namespace reference), since it surfaces status/tokens for every other admin tool. Depends on `authentik-outpost` having synced first, same as the media stack. |
 | `kube-prometheus-stack` | Helm chart `kube-prometheus-stack` from the Prometheus Community chart repository, values in `dev/values/kube-prometheus-stack-values.yaml` | `monitoring` | Metrics and dashboards. The chart installs Prometheus and Grafana. The dev cluster's values file disables Alertmanager and configures Grafana's `auth.generic_oauth` against authentik, mapping the `Grafana Admins`/`Grafana Editors`/`Grafana Viewers` authentik groups to Grafana's Admin/Editor/Viewer org roles. Syncs with `ServerSideApply=true` - the prometheus-operator CRDs this chart installs are too large for client-side apply's `last-applied-configuration` annotation (hits Kubernetes' 262144-byte annotation limit). |
 | `loki` | Helm chart `loki` from the Grafana chart repository, values in `dev/values/loki-values.yaml` | `monitoring` | Log storage. Loki stores the logs that Alloy sends to it. The dev cluster's values file sets single-binary mode with filesystem storage. |
+| `maintainerr` | Helm chart `app-template` from the bjw-s chart repository, values in `dev/values/maintainerr-values.yaml` | `media` | [Maintainerr](https://maintainerr.info) - rule-based library cleanup. Uses Jellyfin watch data, Seerr requests and Sonarr/Radarr to remove or unmonitor media matching its rules (after an optional "leaving soon" collection). Serves `maintainerr.lab.pcenicni.dev` behind the shared forward-auth middleware (own authentik proxy provider on the media outpost). Connections are configured in its own Settings UI and stored on its `local-path` PVC. Not enrolled in Ballast. |
 | `metallb` | Helm chart `metallb` from the official metallb chart repository, values in `dev/values/metallb-values.yaml` | `metallb-system` | Assigns LoadBalancer IPs on bare metal. Brought under GitOps at the chart version already running (`metallb-0.16.1`) - see [Applications brought under GitOps](#applications-brought-under-gitops). `metallb-pool` depends on this. Syncs with `ServerSideApply=true`. |
 | `metrics-server` | Helm chart `metrics-server` from the official metrics-server chart repository, values in `dev/values/metrics-server-values.yaml` | `kube-system` | Kubernetes Metrics API (`kubectl top nodes`/`kubectl top pods`). Runs with `--kubelet-insecure-tls` - confirmed live as necessary: Talos's kubelet serving certs are valid but only SAN the node's hostname, not its IP, so scraping via `InternalIP` (this chart's default preferred address type) fails certificate verification otherwise. This only disables metrics-server's outbound verification of each kubelet's own cert; the Metrics API it serves to callers (`kubectl top`, Ballast, HPA) still goes over its own generated serving certificate. `ballast` depends on this for its default `kubernetesMetrics` `MetricsSource`. |
 | `opengym` | Helm chart `app-template` from the bjw-s chart repository, values in `dev/values/opengym-values.yaml` | `opengym` | Self-hosted gym and bodyweight workout tracker ([duartesantos8/opengym](https://github.com/duartesantos8/opengym)). Two containers in one pod: `api` (Go backend, port 3000, SQLite database on a `local-path` PVC at `/data`) and `web` (nginx frontend, port 80). They communicate over `localhost` since they share the same pod network namespace. Serves `gym.lab.pcenicni.dev`. Uses WebAuthn passkey authentication - NOT behind the shared `media-authentik-forward-auth` Middleware (passkeys are bound to the specific origin and the user interacts with the login flow directly, same reasoning as `vikunja`/`seerr`). No sync-order dependencies. |
@@ -357,19 +358,44 @@ is built. This NAS already had an existing layout from a prior *arr setup,
 so the mounts follow that instead of media-stack.md's simpler
 `downloads/`+`library/` split:
 
-| NFS export (OMV `/export/*` alias, not the raw `/srv/mergerfs/...` path) | Mounted at `/torrents` in | Mounted at `/usenet` in | Mounted at `/media` in |
-|---|---|---|---|
-| `/export/torrents` | qbittorrent, sonarr, radarr | - | - |
-| `/export/usenet` | - | sabnzbd, sonarr, radarr | - |
-| `/export/media` | - | - | sonarr, radarr, bazarr |
+The layout follows the [TRaSH Guides](https://trash-guides.info/File-and-Folder-Structure/):
+every container sees the NAS under `/data`, so a path reported by a
+download client is the same path in Sonarr/Radarr (no remote path
+mappings).
+
+| NFS export (OMV `/export/*` alias, not the raw `/srv/mergerfs/...` path) | Mounted at | In |
+|---|---|---|
+| `/export/torrents` | `/data/torrents` | qbittorrent, sonarr, radarr |
+| `/export/usenet` | `/data/usenet` | sabnzbd, sonarr, radarr |
+| `/export/media` | `/data/media` | sonarr, radarr, bazarr |
+
+```
+data
+├── torrents        (qBittorrent categories: tv, movies, music, books)
+│   ├── books  ├── movies  ├── music  └── tv
+├── usenet
+│   ├── incomplete
+│   └── complete    (SABnzbd categories: tv, movies, music, books)
+│       ├── books  ├── movies  ├── music  └── tv
+└── media           (shared library roots)
+    ├── books  ├── movies  ├── music  └── tv
+```
+
+**Hardlinks need one NAS change.** The three shares are separate NFS
+exports, so an import is a full copy, not a hardlink. They all live
+under the same directory on the NAS (`/srv/mergerfs/Pool/Data`). Add an
+OMV shared folder + NFS export for that parent directory (e.g.
+`/export/data`, same client network and options as the others), then
+replace the three mounts in `sonarr`/`radarr`/`qbittorrent`/`sabnzbd`/
+`bazarr`-values.yaml with one `/data` mount (download clients can keep
+mounting only their subfolder). App settings stay as they are.
 
 Sonarr and Radarr each mount all three, since either can import from
 either download client, then move the finished file into `/media` (see
 [media-stack.md's storage section](../docs/architecture/media-stack.md#storage-shared-nas-library)
 for why the design moves completed downloads into the library instead of
-hardlinking them). Sonarr's and Radarr's root folders are `/media/dev/tv`
-and `/media/dev/movies` - see "Sharing the NAS with another media stack"
-below. `192.168.10.0/24` (the Talos VMs'
+hardlinking them). Sonarr's and Radarr's root folders are the shared
+library: `/data/media/tv` and `/data/media/movies`. `192.168.10.0/24` (the Talos VMs'
 actual network) is already permitted on all three exports per
 `/etc/exports` on the NAS - confirm against that file directly if a mount
 ever fails unexpectedly.
@@ -389,25 +415,27 @@ chmod g+s /srv/mergerfs/Pool/Data/media /srv/mergerfs/Pool/Data/torrents
 
 ### Sharing the NAS with another media stack
 
-Another media stack (outside this cluster) actively downloads into the
-same exports and owns the existing library (`/media/tv`, `/media/movies`,
-`/usenet/incomplete`, `/torrents/tv`, ...). The dev stack is kept
-separate - its own `dev/` subtree on every share - so the two never share
-an incomplete folder or import into the same library:
+Another media stack (outside this cluster) also downloads into these
+shares and manages the existing library. Both stacks use the same TRaSH
+folders. Things to know:
 
-| What | Dev cluster path | Where it is set |
-|---|---|---|
-| Library roots | `/media/dev/tv`, `/media/dev/movies` | Sonarr/Radarr root folders; Seerr's server defaults |
-| Torrents | `/torrents/dev/<category>` (`sonarr`, `radarr`), incomplete in `/torrents/dev/incomplete` | qBittorrent default save/temp path, automatic torrent management on |
-| Usenet | `/usenet/dev/incomplete`, `/usenet/dev/completed/<category>` (`tv`, `movies`) | SABnzbd Config > Folders |
+- Dev's Sonarr/Radarr use the shared library roots but have **not**
+  imported the existing shows/movies (793 and 2,542 unmapped folders on
+  2026-12-04). Importing hands dev control of those files (renames,
+  upgrades, deletes - and Maintainerr's rules), so only do it once the
+  other stack stops managing them.
+- The other stack's SABnzbd uses `usenet/completed`; dev uses
+  `usenet/complete` per the TRaSH layout.
 
-Every app mounts each export at the same path (`/torrents`, `/usenet`,
-`/media`), so paths reported by the download clients exist as-is in
-Sonarr/Radarr - no remote path mappings. Note the dev library is a
-separate, initially empty library: dev's Sonarr/Radarr do not see or
-manage the other stack's files.
+Folder and category settings live in each app's own config (PVC), not
+in git:
 
-These folder settings live in each app's own config (PVC), not in git.
+| App | Setting |
+|---|---|
+| qBittorrent | default save path `/data/torrents`, automatic torrent management on, categories `tv`/`movies`/`music`/`books` |
+| SABnzbd | `/data/usenet/incomplete`, `/data/usenet/complete`, categories `tv`/`movies`/`music`/`books` |
+| Sonarr / Radarr | root `/data/media/tv` / `/data/media/movies`; qBittorrent + SABnzbd download clients, category `tv` / `movies` |
+| Seerr | Sonarr/Radarr servers defaulting to those roots, profile 1080p Balanced |
 
 qBittorrent skips its WebUI login for the pod network
 (`[WebUI] AuthSubnetWhitelist=10.244.0.0/16` in `qBittorrent.conf`), so
@@ -448,10 +476,13 @@ Status on 2026-12-04: everything below is done except indexers (add them
 in Prowlarr - they sync to Sonarr and Radarr) and a usenet provider in
 SABnzbd (Config > Servers).
 
-- **Sonarr** - root folder `/media/dev/tv`; download clients qBittorrent
-  (category `sonarr`) and SABnzbd (category `tv`).
-- **Radarr** - root folder `/media/dev/movies`; download clients
-  qBittorrent (category `radarr`) and SABnzbd (category `movies`).
+- **Sonarr** - root folder `/data/media/tv`; download clients qBittorrent
+  and SABnzbd (category `tv`).
+- **Radarr** - root folder `/data/media/movies`; download clients
+  qBittorrent and SABnzbd (category `movies`).
+- **Maintainerr** - connect Jellyfin, Sonarr, Radarr and Seerr in its
+  Settings, then write rules. Keep rules in "leaving soon"/test mode
+  until the library question above is settled.
 - **Prowlarr** - add Sonarr and Radarr as Applications. Add qBittorrent
   and SABnzbd as Download Clients. Point each entry at the target app's
   in-cluster Service address: `sonarr.media.svc.cluster.local:8989`,
