@@ -4,22 +4,23 @@ The cluster name is `noble`. Node names come from noble gases, in periodic
 table order. Today, 3 nodes are active. 3 more nodes are planned. The
 planned nodes continue the same naming convention.
 
-| Node | Element | Status | Management (VLAN 10) | Corosync (VLAN 100) | Storage (VLAN 80) |
-|------|---------|--------|-----------------------|----------------------|--------------------|
-| helium | He | active (founder) | 192.168.10.10 | 10.10.100.10 | 192.168.80.10 |
-| neon | Ne | active | 192.168.10.20 | 10.10.100.20 | 192.168.80.20 |
-| argon | Ar | active | 192.168.10.30 | 10.10.100.30 | 192.168.80.30 |
-| krypton | Kr | planned | 192.168.10.40 | 10.10.100.40 | 192.168.80.40 |
-| xenon | Xe | planned | 192.168.10.50 | 10.10.100.50 | 192.168.80.50 |
-| radon | Rn | planned | 192.168.10.60 | 10.10.100.60 | 192.168.80.60 |
+| Node | Element | Status | Management (VLAN 10) | Corosync (VLAN 100) | Location |
+|------|---------|--------|-----------------------|----------------------|----------|
+| helium | He | active (founder) | 192.168.10.10 | 10.10.100.10 | Rack 1, U9 |
+| neon | Ne | active | 192.168.10.20 | 10.10.100.20 | Rack 1, U10 |
+| argon | Ar | active | 192.168.10.30 | 10.10.100.30 | Rack 1, U11 |
+| krypton | Kr | planned | 192.168.10.40 | 10.10.100.40 | TBD |
+| xenon | Xe | planned | 192.168.10.50 | 10.10.100.50 | TBD |
+| radon | Rn | planned | 192.168.10.60 | 10.10.100.60 | TBD |
 
 The planned IP addresses in the table above continue the existing
 `.10` / `.20` / `.30` pattern. The repo does not reserve these IP
-addresses yet. Before you provision a new node, reserve its three IP
+addresses yet. Before you provision a new node, reserve its two IP
 addresses in UniFi (see
 [Notable design decisions](#notable-design-decisions--lessons-learned)).
 Then add matching entries to `inventory/hosts.yml` and
-`inventory/host_vars/`.
+`inventory/host_vars/`. All nodes are HP EliteDesk 800 Mini PCs in
+[Rack 1](../../hardware/rack-1-compute.md).
 
 ## Cluster membership
 
@@ -62,92 +63,95 @@ node count to 6. The current playbooks do not set up a QDevice.
 
 ## Per-node network layout
 
-!!! warning "Moving to two NICs per node"
-    Each node now has two NICs, not three: `nic0` (1GbE) for corosync on
-    VLAN 100, and `nic1` (2.5GbE) for everything else on VLAN 10. The
-    storage network (VLAN 80, `nic2`) is retired. The Ansible and
-    Terraform code still configures three NICs, so this page still
-    describes three. See the [port map](../port-map.md#proxmox-node-nics).
+Each node has two physical Network Interface Cards (NICs). Each NIC
+connects to one network, on its own switch:
 
-Each node has 3 physical Network Interface Cards (NICs). Each NIC connects
-to one isolated network. Today, no Virtual Machine (VM) or container
-traffic runs on any of these NICs. `vmbr0` on `nic1` is where VM bridges
-would attach. However, the config does not define any Virtual Local Area
-Network (VLAN) beyond the native management VLAN on it.
+- **`nic0`** (1GbE onboard) carries only corosync, the cluster heartbeat.
+  It has no bridge and no gateway.
+- **`nic1`** (2.5GbE M.2 adapter) carries `vmbr0`, the VLAN-aware Linux
+  bridge. The Proxmox host's management IP is on `vmbr0`, and every Talos
+  VM attaches to it. It also carries storage traffic and the corosync
+  fallback link.
 
 ```mermaid
 graph LR
     subgraph node["Proxmox node (e.g. helium)"]
-        nic0["nic0<br/>1GbE onboard (r8169)"]
-        nic1["nic1<br/>2.5GbE onboard (r8169)"]
-        nic2["nic2<br/>2.5GbE USB dongle (r8152)"]
+        nic0["nic0<br/>1GbE onboard"]
+        nic1["nic1<br/>2.5GbE M.2 adapter"]
         vmbr0["vmbr0<br/>Linux bridge, VLAN-aware"]
     end
 
     nic0 -->|"native VLAN 100<br/>no bridge, no gateway"| corosync[("Corosync network<br/>10.10.100.0/24")]
     nic1 --> vmbr0
-    vmbr0 -->|"native VLAN 10<br/>gateway .1"| mgmt[("Management network<br/>192.168.10.0/24")]
-    nic2 -->|"native VLAN 80<br/>no bridge, no gateway"| storage[("Storage network<br/>192.168.80.0/24")]
+    vmbr0 -->|"native VLAN 10<br/>gateway .1"| mgmt[("Management network<br/>192.168.10.0/24<br/>host, VMs, storage, corosync link1")]
 ```
 
-All three VLANs (10, 80, and 100) are native and untagged on their switch
-ports, not 802.1Q tagged. A `tcpdump` capture on both the corosync and
-storage links confirmed this (see
+Both VLANs are native and untagged on their switch ports, not 802.1Q
+tagged. A `tcpdump` capture confirmed this (see
 [Notable design decisions](#notable-design-decisions--lessons-learned)).
-The config for `nic0` and `nic2` puts the IP address directly on the
-interface. The config does not use `.VLAN` sub-interfaces.
+The config for `nic0` puts the IP address directly on the interface. The
+config does not use `.VLAN` sub-interfaces.
+
+**Why two networks, not three.** An earlier design gave each node a
+third NIC (`nic2`, a 2.5GbE USB adapter) for a storage network on VLAN 80.
+The EliteDesk nodes have room for two NICs only. Because each port can
+carry only one native VLAN, one network had to merge into another:
+
+- Corosync keeps its own link. It needs low and steady latency, not
+  bandwidth, and a busy link can cost the cluster quorum.
+- Storage joins management on the 2.5GbE link. No workload used VLAN 80:
+  Longhorn is not deployed, and the NAS is on a different VLAN. When
+  Longhorn arrives, its replication shares the 2.5GbE link with VM
+  traffic.
+
+The `network` role removes the old `nic2` configuration from any node
+that still has it (`roles/network/tasks/retire_storage.yml`).
 
 ## Physical switching
 
 ```mermaid
 graph TB
-    UDM["UniFi Cloud Gateway Fiber<br/>router + built-in switch ports<br/>VLAN 100 (corosync) terminates here"]
-    FlexMgmt["UniFi 2.5GbE Flex switch #1<br/>dedicated - VLAN 10 (management)"]
-    FlexStorage["UniFi 2.5GbE Flex switch #2<br/>dedicated - VLAN 80 (storage)"]
+    Core["UniFi Switch Pro XG 8 PoE<br/>core switch · Rack 1, U1"]
+    FlexA["UniFi Flex 2.5GbE · Flex A<br/>Rack 1, U6 · VLAN 100 (corosync)"]
+    FlexB["UniFi Flex 2.5GbE · Flex B<br/>Rack 1, U8 · VLAN 10 (management)"]
+    GW["UniFi Cloud Gateway Fiber<br/>router"]
 
-    UDM <-->|uplink| FlexMgmt
-    UDM <-->|uplink| FlexStorage
+    GW <-->|"fiber trunk · 10G"| Core
+    Core <-->|"10G uplink"| FlexA
+    Core <-->|"10G uplink"| FlexB
 
-    subgraph He["helium"]
+    subgraph He["helium · U9"]
         He0["nic0 · 1GbE"]
         He1["nic1 · 2.5GbE"]
-        He2["nic2 · 2.5GbE"]
     end
-    subgraph Ne["neon"]
+    subgraph Ne["neon · U10"]
         Ne0["nic0 · 1GbE"]
         Ne1["nic1 · 2.5GbE"]
-        Ne2["nic2 · 2.5GbE"]
     end
-    subgraph Ar["argon"]
+    subgraph Ar["argon · U11"]
         Ar0["nic0 · 1GbE"]
         Ar1["nic1 · 2.5GbE"]
-        Ar2["nic2 · 2.5GbE"]
     end
 
-    He0 --- UDM
-    Ne0 --- UDM
-    Ar0 --- UDM
+    He0 ---|"port 1"| FlexA
+    Ne0 ---|"port 2"| FlexA
+    Ar0 ---|"port 3"| FlexA
 
-    He1 --- FlexMgmt
-    Ne1 --- FlexMgmt
-    Ar1 --- FlexMgmt
-
-    He2 --- FlexStorage
-    Ne2 --- FlexStorage
-    Ar2 --- FlexStorage
+    He1 ---|"port 1"| FlexB
+    Ne1 ---|"port 2"| FlexB
+    Ar1 ---|"port 3"| FlexB
 ```
 
-Each of the three networks has its own dedicated switching hardware. No
-two networks share a switch. No network crosses an inter-switch link to
-reach another node on the same network. All three nodes' 1 Gigabit
-Ethernet (1GbE) NICs (`nic0`, corosync) plug directly into the Cloud
-Gateway Fiber's own switch ports. The management network (`nic1`) has its
-own Flex switch. The storage network (`nic2`) has a second, separate Flex
-switch. All three devices belong to the same UniFi-managed network. This
-shared network is why the live gateway and multicast Domain Name System
-(mDNS) reflection occur (see
+Each network has its own Flex switch. No node-to-node traffic on one
+network crosses an inter-switch link: all `nic0` ports are on Flex A, and
+all `nic1` ports are on Flex B. Port N on each Flex switch goes to the
+node in Rack 1 U(N + 8). Both Flex switches uplink to the core switch,
+which connects to the Cloud Gateway Fiber through a fiber trunk. All of
+this equipment belongs to the same UniFi-managed network. This shared
+network is why the live gateway and multicast Domain Name System (mDNS)
+reflection occur (see
 [Notable design decisions](#notable-design-decisions--lessons-learned)).
-However, no network shares switching hardware with another network.
+The full cabling is on the [Rack 1 page](../../hardware/rack-1-compute.md).
 
 ## Corosync link redundancy
 
@@ -184,7 +188,7 @@ flowchart TD
     Start --> SSH["ssh_bootstrap.yml<br/>install SSH key (password once)"]
     SSH --> Update["update.yml<br/>common role: apt, repos, timezone, unattended-upgrades"]
     Update --> Harden["harden.yml<br/>hardening role: SSH, sysctl, fail2ban, auditd"]
-    Harden --> Network["network.yml<br/>network role: corosync + storage VLANs"]
+    Harden --> Network["network.yml<br/>network role: corosync VLAN, NIC names"]
     Network --> Cluster["cluster.yml<br/>cluster role: pvecm create/add, dual-link corosync"]
     Cluster --> Done(["quorate noble cluster"])
 
@@ -235,15 +239,15 @@ unconfirmed cluster state.
 ## Extending to 6 nodes
 
 1. Rack and cable the new node the same way as the existing three nodes.
-   Connect the 1GbE port to the corosync VLAN's switch port. Connect one
-   2.5GbE port to the management VLAN. Connect the second 2.5GbE port to
-   the storage VLAN.
-2. Reserve its 3 IP addresses (management, corosync, and storage) in
-   UniFi, outside the Dynamic Host Configuration Protocol (DHCP) range.
-   Match the table at the top of this document.
+   Connect the 1GbE port to a Flex A port (native VLAN 100). Connect the
+   2.5GbE port to the same port number on Flex B (native VLAN 10). Record
+   the cables on the [rack page](../../hardware/README.md).
+2. Reserve its 2 IP addresses (management and corosync) in UniFi, outside
+   the Dynamic Host Configuration Protocol (DHCP) range. Match the table
+   at the top of this document.
 3. Add the node to `inventory/hosts.yml` under the `noble` group. Create
-   `inventory/host_vars/<name>.yml` with `pve_corosync_ip` and
-   `pve_storage_ip`. Copy an existing host's file as a template.
+   `inventory/host_vars/<name>.yml` with `pve_corosync_ip`. Copy an
+   existing host's file as a template.
 4. Run `ansible-playbook playbooks/bootstrap.yml -l <name>` to bring only
    the new node through the SSH bootstrap, update, harden, and network
    stages. Then run `ansible-playbook playbooks/cluster.yml` (without
@@ -259,30 +263,32 @@ These decisions came up during the actual buildout. They shape why the
 config looks the way it does. Read this section before you change the
 network or cluster roles.
 
-- **Native and untagged VLANs, not tagged trunks.** Both the corosync
-  (VLAN 100) and storage (VLAN 80) switch ports send and expect untagged
-  frames, not 802.1Q-tagged frames. The first attempts used tagged
+- **Native and untagged VLANs, not tagged trunks.** The corosync
+  (VLAN 100) and management (VLAN 10) switch ports send and expect
+  untagged frames, not 802.1Q-tagged frames. The retired storage port
+  (VLAN 80) did the same. The first attempts used tagged
   `nic0.100` and `nic2.80` sub-interfaces. These attempts failed silently:
   the interface stayed up, it received an address, but no connectivity
   worked. A `tcpdump -e` capture on the raw interface diagnosed the fault.
   Confirm the framing with `tcpdump` before you assume a switch port's
   tagging mode.
-- **Shared with existing UniFi infrastructure.** The corosync and storage
-  VLANs are not freshly isolated segments. Both VLANs come from an
+- **Shared with existing UniFi infrastructure.** The corosync VLAN (and
+  the retired storage VLAN) are not freshly isolated segments. They come from an
   existing UniFi home network. Each VLAN has a live gateway (`.1`) that
   performs Internet Group Management Protocol (IGMP) and mDNS reflection.
   Both subnets turn off DHCP for the reserved node IP addresses, to avoid
   address collisions. Disable DHCP the same way on any new subnet used by
   future nodes.
-- **Helium's installer gap.** The Proxmox installer creates
-  `/usr/local/lib/systemd/network/50-pmx-nic{0,1,2}.link` files to pin NIC
-  names to MAC addresses. Helium's installer never created the `nic2`
-  entry, likely because the installer did not detect the Universal Serial
-  Bus (USB) dongle at install time. The fix uses `pve_nic2_mac_override`
-  in helium's host_vars file. This override deploys a matching `.link`
-  file and renames the live interface immediately. Check for this gap on
-  any new node before you assume `nic0`, `nic1`, and `nic2` naming is
-  consistent.
+- **NIC names are pinned to MAC addresses.** The Proxmox installer
+  creates `/usr/local/lib/systemd/network/50-pmx-nic{0,1}.link` files to
+  pin NIC names to MAC addresses. If a NIC is replaced (for example, the
+  2.5GbE M.2 adapter that is now `nic1`), the old rule points at a MAC
+  that no longer exists. Set `pve_nic_mac_overrides` in the node's
+  host_vars file. The `network` role writes matching `.link` files and
+  rebuilds the initramfs. The new names apply at the next reboot. The
+  role does not rename a live interface, because `nic1` carries `vmbr0`.
+  (An earlier helium-only `pve_nic2_mac_override` did the same for the
+  retired USB `nic2`.)
 - **`pvecm add` and `pvecm create` can exit with status 0 after a silent
   failure.** During the initial cluster formation, one of these commands
   returned success, but it never created `/etc/pve/corosync.conf`. Both

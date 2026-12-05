@@ -71,9 +71,11 @@ The Proxmox cluster keeps quorum with two of three nodes.
 1. On a healthy node, remove the dead node: `pvecm delnode <name>`.
 2. Install Proxmox VE on the new hardware, with the **same hostname and
    management IP**. Cable it as in the [port map](../reference/networking.md#per-node-cabling).
-3. If the USB NIC has a new MAC address, update
-   `pve_nic2_mac_override` (or add it) in
-   `ansible/inventory/host_vars/<name>.yml`.
+3. The new hardware has new NIC MAC addresses. If the installer's
+   `50-pmx-nic0.link` or `50-pmx-nic1.link` does not match the right NIC
+   (`nic0` = 1GbE onboard, `nic1` = 2.5GbE M.2), set
+   `pve_nic_mac_overrides` in `ansible/inventory/host_vars/<name>.yml`
+   and reboot after the network stage.
 4. Remove the old host key: `ssh-keygen -R 192.168.10.<x>`.
 5. Run Ansible against only the new node, then join it:
 

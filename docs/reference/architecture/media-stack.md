@@ -58,38 +58,32 @@ The media library is what Jellyfin serves, and what Sonarr and Radarr
 import files into. This library lives on the Network Attached Storage
 (NAS). Both sides mount the library: the *arr stack's Talos worker VMs,
 and the Mac Mini running Jellyfin. Each side mounts the library over a
-different protocol, on a different NIC and VLAN, not over one shared
-path:
+different protocol, both on VLAN 10:
 
-- **Network File System (NFS) over VLAN 80, for the Talos side (Linux).**
-  The *arr stack pods run on Talos worker VMs, which already carry a
-  second NIC on VLAN 80 for Longhorn (see
-  [talos.md's Storage section](talos.md#storage-longhorn-on-dedicated-per-node-ssds)).
-  The NFS mount reuses that same interface, instead of adding a third
-  NIC. This choice keeps bulk media and download traffic off VLAN 10
-  entirely.
-- **Server Message Block (SMB) over VLAN 10, for the Mac Mini.** The
-  design chose SMB over NFS specifically because of past reliability
-  issues with macOS's NFS client. The Mac Mini has only one NIC and one
-  network, so VLAN 10 is its only option, regardless of protocol.
+- **Network File System (NFS), for the Talos side (Linux).** The *arr
+  stack pods run on Talos worker VMs. Each VM has one NIC, on VLAN 10
+  (`vmbr0` on the node's 2.5GbE `nic1`). The NFS mount uses that NIC.
+- **Server Message Block (SMB), for the Mac Mini.** The design chose SMB
+  over NFS specifically because of past reliability issues with macOS's
+  NFS client.
 
-The NAS itself has two dedicated 10 Gigabit Ethernet (10GbE) NICs to
-support this split. One NIC serves VLAN 10, for SMB to the Mac Mini and
-general Local Area Network (LAN) access. The other NIC serves VLAN 80,
-for NFS to the Talos worker VMs, and doubles as the path for Longhorn's
-S3 backup target from [talos.md](talos.md#backup). Both sides share one
+The target NAS is the Minisforum MS-03 in
+[Rack 2](../../hardware/rack-2-nas.md). It sits on VLAN 10, the same
+subnet as the Talos VMs and the Mac Mini, so NFS and SMB traffic stays on
+the switches and does not pass through the gateway. Both sides share one
 library; neither side holds a copy. Each side has only a different mount
-path into the same library, on a different network.
+path into the same library.
+
+An earlier design put the NAS on a separate storage network (VLAN 80),
+reached through a second NIC on each VM. That network is retired: the
+Proxmox nodes have two NICs, and the 1GbE NIC is reserved for corosync.
+See [Networking](../networking.md#storage-traffic-and-the-nas).
 
 ```mermaid
 graph TB
-    subgraph NAS["NAS"]
-        NASnic0["nic0 · 10GbE<br/>VLAN 10"]
-        NASnic1["nic1 · 10GbE<br/>VLAN 80"]
-    end
-
-    NASnic0 -->|SMB| MacMini["Mac Mini (Jellyfin)<br/>single NIC, VLAN 10 only"]
-    NASnic1 -->|NFS| Workers["Talos worker VMs<br/>*arr stack pods<br/>VLAN 80 NIC shared with Longhorn"]
+    NAS["Target NAS · MS-03<br/>VLAN 10"]
+    NAS -->|SMB| MacMini["Mac Mini (Jellyfin)<br/>VLAN 10"]
+    NAS -->|NFS| Workers["Talos worker VMs<br/>*arr stack pods<br/>VLAN 10"]
 ```
 
 ```mermaid
@@ -178,13 +172,9 @@ The Mac Mini running Jellyfin is not part of the Talos or Proxmox network
 design in [proxmox.md](proxmox.md) or [talos.md](talos.md) at all. The
 Mac Mini sits on VLAN 10, the general management and LAN network,
 alongside client devices and the Talos VMs' own management IP addresses.
-It does not sit on the Proxmox-specific VLAN 80 storage network. The Mac
-Mini has only one NIC, so it has no path onto VLAN 80, even if it needed
-one.
 
-The *arr stack's NFS traffic, by contrast, runs over VLAN 80. See
-[Storage](#storage-shared-nas-library) above for the reasons, and for the
-NAS's dual-NIC setup that makes it possible.
+The *arr stack's NFS traffic also runs over VLAN 10. See
+[Storage](#storage-shared-nas-library) above.
 
 ## Open questions
 

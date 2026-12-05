@@ -35,7 +35,7 @@ two NICs, not three. The other VLANs hold devices the cluster depends on.
 | VLAN | Name | Subnet | Gateway | DHCP | On node ports | Carries |
 |---|---|---|---|---|---|---|
 | 10 | Management | `192.168.10.0/24` | `192.168.10.1` | On; reserve `.10`-`.60`, `.101`-`.126`, `.160`, `.240`-`.245` | Native on `nic1` (2.5GbE, Flex B) | Proxmox GUI/API/SSH, Talos VMs, K8s API and pod traffic, MetalLB, storage traffic, corosync fallback (`link1`) |
-| 80 | Storage (retired) | `192.168.80.0/24` | `.1` (nodes do not use it) | Off | None (was `nic2`) | Nothing. Remove when Ansible and Terraform stop using it. See [Open items](#open-items) |
+| 80 | Storage (retired) | `192.168.80.0/24` | `.1` (nodes do not use it) | Off | None (was `nic2`) | Nothing. Delete the network in UniFi. See [Open items](#open-items) |
 | 100 | Corosync | `10.10.100.0/24` | `.1` (nodes do not use it) | Off | Native on `nic0` (1GbE, Flex A) | Proxmox cluster heartbeat (`link0`) only |
 | 50 | Legacy NAS | `192.168.50.0/24` | TBD | TBD | - | Interim OMV NAS `192.168.50.105` |
 | 1 | Default LAN | `192.168.1.0/24` | TBD | TBD | - | Pi-hole `192.168.1.127`, TBD |
@@ -109,9 +109,9 @@ get `.40`, `.50`, and `.60` in each subnet. To read a node's NICs, run
 
 ### Retired addresses
 
-These addresses were on `nic2` (VLAN 80) and on the storage NIC of each
-Talos VM. Ansible and Terraform still configure them. Remove them in the
-migration (see [Open items](#open-items)).
+These addresses were on `nic2` (VLAN 80) and on the planned storage NIC of
+each Talos VM. Ansible and Terraform no longer configure them. Free them
+in UniFi.
 
 | Use | Addresses |
 |---|---|
@@ -205,20 +205,14 @@ Rack 3, then delete this section.
 
 ## Open items
 
-- [ ] **Migrate the code to two NICs.** The docs above are the target.
-      The code still configures three NICs:
-    - `ansible/roles/network`: remove the storage network on `nic2`
-      (`storage.j2`, `tasks/storage.yml`) and its ping test in
-      `playbooks/network.yml`.
-    - `ansible/inventory/`: remove `pve_storage_ip`, `pve_storage_vlan`,
-      and `pve_nic2_mac_override`. Pin `nic0` and `nic1` to the new MACs
-      (`nic1` is now the M.2 adapter).
-    - `development/terraform/locals.tf`: remove the VM storage NICs
-      (`storage_ip`).
-    - Update [Proxmox architecture](architecture/proxmox.md), the
-      [build network](../tutorials/build/network.md) and
-      [add a node](../tutorials/add-a-node.md) tutorials, and
-      `ansible/README.md`.
+- [x] **Migrate the code to two NICs.** Ansible, Terraform, and the docs
+      now describe two NICs per node.
+- [ ] **Roll out on the nodes.** Run
+      `ansible-playbook playbooks/network.yml` to remove the old `nic2`
+      config. If `nic0` or `nic1` has the wrong name after the NIC change,
+      set `pve_nic_mac_overrides` in host_vars, run the playbook again,
+      and reboot the node.
+- [ ] Delete VLAN 80 in UniFi once nothing else uses it.
 - [ ] Set the native VLANs on Flex A (100) and Flex B (10) in UniFi, then
       set **Verified** in the tables.
 - [ ] Record the MACs of `nic0` and `nic1` on each node.
@@ -238,3 +232,4 @@ Rack 3, then delete this section.
 | 2026-11-21 | Page created from the repo and the June 2026 README map |
 | 2026-12-04 | Reconciled with the rack pages. Cabling now lives on the rack pages. helium, neon, and argon are Rack 1 U9–U11. Legacy map reduced to rows outside Racks 1 and 2 |
 | 2026-12-05 | Two NICs per node: `nic0` 1GbE on Flex A for corosync (VLAN 100), `nic1` 2.5GbE on Flex B for everything else (VLAN 10). VLAN 80 retired |
+| 2026-12-05 | Ansible, Terraform, and the network docs moved to two NICs. VLAN 80 retired in code |

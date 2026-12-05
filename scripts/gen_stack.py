@@ -136,27 +136,25 @@ def load_proxmox():
             "id": name,
             "mgmt_ip": hv["ansible_host"],
             "corosync_ip": host_vars.get("pve_corosync_ip"),
-            "storage_ip": host_vars.get("pve_storage_ip"),
-            "nic2_override": "pve_nic2_mac_override" in host_vars,
+            "nic_overrides": sorted((host_vars.get("pve_nic_mac_overrides") or {}).keys()),
             "founder": i == 0,
             "status": "running",
             "source": "ansible/inventory/host_vars/%s.yml" % name,
         })
     # Planned nodes from the architecture doc's table.
     for line in read(ROOT / "docs/reference/architecture/proxmox.md").splitlines():
-        m = re.match(r"\|\s*(\w+)\s*\|\s*\w+\s*\|\s*planned\s*\|\s*([\d.]+)\s*\|\s*([\d.]+)\s*\|\s*([\d.]+)", line)
+        m = re.match(r"\|\s*(\w+)\s*\|\s*\w+\s*\|\s*planned\s*\|\s*([\d.]+)\s*\|\s*([\d.]+)", line)
         if m:
-            nodes.append({"id": m[1], "mgmt_ip": m[2], "corosync_ip": m[3], "storage_ip": m[4],
+            nodes.append({"id": m[1], "mgmt_ip": m[2], "corosync_ip": m[3],
                           "status": "planned", "source": "docs/reference/architecture/proxmox.md"})
     return {
         "cluster": gv.get("pve_cluster_name", "noble"),
         "vlans": [
-            {"id": 10, "name": "Management", "subnet": "192.168.10.0/24", "nic": "nic1 / vmbr0",
-             "switch": "Flex 2.5GbE #1", "carries": "Proxmox GUI/API, Talos VMs, K8s API, MetalLB"},
-            {"id": gv.get("pve_storage_vlan", 80), "name": "Storage", "subnet": "192.168.80.0/24", "nic": "nic2",
-             "switch": "Flex 2.5GbE #2", "carries": "Storage traffic; Longhorn later"},
-            {"id": gv.get("pve_corosync_vlan", 100), "name": "Corosync", "subnet": "10.10.100.0/24", "nic": "nic0",
-             "switch": "Cloud Gateway Fiber", "carries": "Proxmox cluster heartbeat (link0)"},
+            {"id": 10, "name": "Management", "subnet": "192.168.10.0/24", "nic": "nic1 / vmbr0 (2.5GbE)",
+             "switch": "Flex B (Rack 1, U8)",
+             "carries": "Proxmox GUI/API, Talos VMs, K8s API, MetalLB, storage traffic, corosync fallback (link1)"},
+            {"id": gv.get("pve_corosync_vlan", 100), "name": "Corosync", "subnet": "10.10.100.0/24", "nic": "nic0 (1GbE)",
+             "switch": "Flex A (Rack 1, U6)", "carries": "Proxmox cluster heartbeat (link0) only"},
         ],
         "nodes": nodes,
     }

@@ -1,15 +1,14 @@
 # 1. Network
 
-This step creates the three networks and sets the switch ports. Ansible
-assumes this step is complete. It does not configure switches.
+This step creates the two node networks and sets the switch ports.
+Ansible assumes this step is complete. It does not configure switches.
 
-!!! warning "Moving to two NICs per node"
-    Each node now has two NICs, not three: `nic0` (1GbE) to Flex A on
-    VLAN 100 for corosync, and `nic1` (2.5GbE) to Flex B on VLAN 10 for
-    everything else. The storage network (VLAN 80, `nic2`) is retired. The
-    Ansible and Terraform code still configures three NICs, so these steps
-    still use three. See the
-    [port map](../../reference/port-map.md#proxmox-node-nics).
+Each node has two NICs, and each NIC has its own switch:
+
+| NIC | Switch | Native VLAN | Carries |
+|---|---|---|---|
+| `nic0` 1GbE onboard | Flex A | 100 | Corosync only |
+| `nic1` 2.5GbE M.2 → `vmbr0` | Flex B | 10 | Management, VMs, Kubernetes, storage, corosync fallback |
 
 ## Procedure
 
@@ -19,18 +18,16 @@ assumes this step is complete. It does not configure switches.
     | Name | VLAN ID | Subnet | DHCP |
     |---|---|---|---|
     | Management | 10 | `192.168.10.0/24` | On, but keep `.10`-`.60`, `.101`-`.126`, `.160`, and `.240`-`.245` outside the range |
-    | Storage | 80 | `192.168.80.0/24` | Off for node and VM addresses |
     | Corosync | 100 | `10.10.100.0/24` | Off |
 
 2. Set the native VLAN of each node-facing port, as in the
    [port map](../../reference/networking.md#physical-port-map):
 
-    - Gateway LAN ports for `nic0` → native VLAN **100**.
-    - Flex switch #1 ports for `nic1` → native VLAN **10**.
-    - Flex switch #2 ports for `nic2` → native VLAN **80**.
+    - Flex A ports for `nic0` → native VLAN **100**.
+    - Flex B ports for `nic1` → native VLAN **10**.
 
-3. Cable each node: `nic0` (1GbE) to the gateway, `nic1` (2.5GbE onboard)
-   to Flex #1, `nic2` (2.5GbE USB) to Flex #2.
+3. Cable each node: `nic0` (1GbE onboard) to Flex A, `nic1` (2.5GbE M.2)
+   to the same port number on Flex B.
 
 4. Record each cable on the rack page (see
    [Racks](../../hardware/README.md)), and the native VLAN of each port in
@@ -55,5 +52,5 @@ ping -c1 192.168.10.10 && ping -c1 192.168.10.20 && ping -c1 192.168.10.30
 
 !!! note "Change for your lab"
     VLAN IDs and subnets are in `ansible/inventory/group_vars/all.yml`
-    (`pve_corosync_vlan`, `pve_storage_vlan`) and
+    (`pve_corosync_vlan`) and
     `ansible/inventory/host_vars/*.yml`.

@@ -12,6 +12,4 @@ proxmox_endpoint  = "https://192.168.10.10:8006/"
 # iso_storage             = "local"
 # vm_storage              = "local-lvm"
 # proxmox_bridge_mgmt     = "vmbr0"
-# proxmox_bridge_storage  = "vmbr2"
-# enable_storage_nic      = true
 # enable_worker_vms       = false

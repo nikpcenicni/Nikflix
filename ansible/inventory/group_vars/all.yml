@@ -54,12 +54,15 @@ auditd_enabled: true
 pve_corosync_vlan: 100
 pve_corosync_subnet_prefix: 24
 
-# Second dedicated 2.5GbE NIC (nic2), for storage traffic.
-# Tagging (native vs 802.1Q) gets confirmed with tcpdump before the config
-# is written, same as corosync was - see roles/network/tasks/storage.yml.
-# Per-node pve_storage_ip lives in inventory/host_vars/<host>.yml.
-pve_storage_vlan: 80
-pve_storage_subnet_prefix: 24
+# The 2.5GbE NIC (nic1/vmbr0, VLAN 10) carries management, VM, and storage
+# traffic, and the corosync fallback link. The storage network (VLAN 80 on
+# nic2) is retired - roles/network/tasks/retire_storage.yml removes it.
+#
+# To pin a NIC name to a MAC after a NIC swap, set this in host_vars (see
+# roles/network/tasks/nic_naming.yml). Applies at the next reboot.
+# pve_nic_mac_overrides:
+#   nic0: "aa:bb:cc:dd:ee:00"
+#   nic1: "aa:bb:cc:dd:ee:01"
 
 # ---- cluster role ----
 # Must match Proxmox's cluster name rules: alphanumeric + hyphens only.

@@ -532,8 +532,8 @@ the NAS - `sonarr-values.yaml`, `radarr-values.yaml`, `bazarr-values.yaml`,
 `qbittorrent-values.yaml`, and `sabnzbd-values.yaml` each declare these as
 `persistence.<name>.type: nfs` entries (chart-native, no PVC/StorageClass
 involved). The NFS server is `192.168.50.105` - an old NAS on VLAN 50
-(OpenMediaVault), standing in until the target-state NAS (VLAN 80, per
-[media-stack.md](../docs/architecture/media-stack.md#storage-shared-nas-library))
+(OpenMediaVault), standing in until the target-state NAS (the MS-03 on VLAN 10, per
+[media-stack.md](../docs/reference/architecture/media-stack.md#storage-shared-nas-library))
 is built. This NAS already had an existing layout from a prior *arr setup,
 so the mounts follow that instead of media-stack.md's simpler
 `downloads/`+`library/` split:

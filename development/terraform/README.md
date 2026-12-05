@@ -21,17 +21,16 @@ installer image in ISO format. The configuration downloads this image once
 per node. The table below lists each VM's node, ID, virtual CPU (vCPU)
 count, memory, disk sizes, and planned IP addresses.
 
-| VM name | Node | Role | VM ID | vCPU | Memory | Boot disk | Storage disk | Management IP | Storage IP |
-|---|---|---|---|---|---|---|---|---|---|
-| talos-dev-cp-helium | helium | controlplane | 201 | 2 | 2 GiB | 20 GB | 20 GB | 192.168.10.121 | 192.168.80.121 |
-| talos-dev-worker-helium | helium | worker | 202 | 2 | 2 GiB | 20 GB | 20 GB | 192.168.10.122 | 192.168.80.122 |
-| talos-dev-cp-neon | neon | controlplane | 203 | 2 | 2 GiB | 20 GB | 20 GB | 192.168.10.123 | 192.168.80.123 |
-| talos-dev-worker-neon | neon | worker | 204 | 2 | 2 GiB | 20 GB | 20 GB | 192.168.10.124 | 192.168.80.124 |
-| talos-dev-cp-argon | argon | controlplane | 205 | 2 | 2 GiB | 20 GB | 20 GB | 192.168.10.125 | 192.168.80.125 |
-| talos-dev-worker-argon | argon | worker | 206 | 2 | 2 GiB | 20 GB | 20 GB | 192.168.10.126 | 192.168.80.126 |
+| VM name | Node | Role | VM ID | vCPU | Memory | Boot disk | Storage disk | Management IP |
+|---|---|---|---|---|---|---|---|---|
+| talos-dev-cp-helium | helium | controlplane | 201 | 2 | 2 GiB | 20 GB | 20 GB | 192.168.10.121 |
+| talos-dev-worker-helium | helium | worker | 202 | 2 | 2 GiB | 20 GB | 20 GB | 192.168.10.122 |
+| talos-dev-cp-neon | neon | controlplane | 203 | 2 | 2 GiB | 20 GB | 20 GB | 192.168.10.123 |
+| talos-dev-worker-neon | neon | worker | 204 | 2 | 2 GiB | 20 GB | 20 GB | 192.168.10.124 |
+| talos-dev-cp-argon | argon | controlplane | 205 | 2 | 2 GiB | 20 GB | 20 GB | 192.168.10.125 |
+| talos-dev-worker-argon | argon | worker | 206 | 2 | 2 GiB | 20 GB | 20 GB | 192.168.10.126 |
 
-NOTE: The `mgmt_ip` and `storage_ip` values above show the intended
-address for each VM. This Terraform configuration does not apply them.
+NOTE: The `mgmt_ip` values above show the intended address for each VM. This Terraform configuration does not apply them.
 Talos ignores cloud-init. You must set the network config for each VM
 later, with `talosctl` (see [../talos/README.md](../talos/README.md)).
 
@@ -42,9 +41,10 @@ Each VM has this shape:
   `scsi1` as a placeholder for a future Longhorn storage disk). Both disks
   sit on the storage pool in `var.vm_storage`.
 - One Network Interface Card (NIC) on the management bridge
-  (`var.proxmox_bridge_mgmt`, Virtual Local Area Network (VLAN) 10). A
-  second NIC on the storage bridge (`var.proxmox_bridge_storage`, VLAN 80)
-  is optional. See `var.enable_storage_nic` below.
+  (`var.proxmox_bridge_mgmt`, Virtual Local Area Network (VLAN) 10). This
+  NIC carries all VM traffic, storage included. The old optional storage
+  NIC (VLAN 80) is removed: the Proxmox nodes no longer have a storage
+  network.
 - A CD-ROM device (`ide2`) that holds the Talos installer ISO. The boot
   order is `scsi0` first, then `ide2`. Talos installs itself onto the
   `scsi0` disk on first boot. The VM boots from that disk on every later
@@ -81,13 +81,8 @@ Before you run this configuration, complete these steps:
    `Datastore.AllocateSpace` on the target nodes.
 2. Check that the management bridge (`vmbr0` by default) exists on all
    three Proxmox nodes.
-3. If you plan to set `enable_storage_nic` to `true`, create the storage
-   bridge (`vmbr2` by default) on the target nodes first.
 
 CAUTION: Do not use the `root@pam` account for the API token in step 1.
-
-NOTE: This configuration does not create the storage bridge in step 3. You
-must create it yourself before you enable `enable_storage_nic`.
 
 ## Variables
 
@@ -112,8 +107,6 @@ to sit in plaintext on disk.
 | `iso_storage` | No | `local` | Proxmox storage ID for the downloaded Talos ISO. |
 | `vm_storage` | No | `local-lvm` | Proxmox storage ID for the EFI disk, boot disk, and storage disk. |
 | `proxmox_bridge_mgmt` | No | `vmbr0` | Bridge for the management NIC (VLAN 10). |
-| `proxmox_bridge_storage` | No | `vmbr2` | Bridge for the optional storage NIC (VLAN 80). |
-| `enable_storage_nic` | No | `false` | Attach a second NIC on `proxmox_bridge_storage` to each VM. |
 | `cpu_type` | No | `x86-64-v2-AES` | QEMU CPU type for the VMs. |
 
 ## Apply procedure

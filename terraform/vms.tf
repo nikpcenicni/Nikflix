@@ -72,23 +72,11 @@ resource "proxmox_virtual_environment_vm" "talos" {
   # to it).
   boot_order = ["scsi0", "ide2"]
 
-  # VLAN 10 (management) - vmbr0, native/untagged, matching
+  # VLAN 10 (management) - vmbr0 on nic1, native/untagged, matching
   # docs/architecture/proxmox.md's per-node network layout.
   network_device {
     bridge = var.proxmox_bridge_mgmt
     model  = "virtio"
-  }
-
-  # VLAN 80 (Longhorn storage) - vmbr2, native/untagged. Requires the vmbr2
-  # bridge to already exist on this node - see the README prerequisites.
-  # Gated by var.enable_storage_nic so a node without vmbr2 yet (e.g. during
-  # a smoke test before the bridge rollout) doesn't fail VM creation.
-  dynamic "network_device" {
-    for_each = var.enable_storage_nic ? [1] : []
-    content {
-      bridge = var.proxmox_bridge_storage
-      model  = "virtio"
-    }
   }
 
   # Only reports once the qemu-guest-agent extension is baked into the

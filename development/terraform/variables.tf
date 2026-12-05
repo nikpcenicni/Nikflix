@@ -52,18 +52,6 @@ variable "proxmox_bridge_mgmt" {
   default     = "vmbr0"
 }
 
-variable "proxmox_bridge_storage" {
-  description = "Bridge carrying VLAN 80 (Longhorn storage) traffic - vmbr2, which docs/architecture/talos.md says must be added on nic2 on every node before its VM(s) can get a second NIC. Not created by this Terraform config - see the README."
-  type        = string
-  default     = "vmbr2"
-}
-
-variable "enable_storage_nic" {
-  description = "Whether to attach the second NIC (VLAN 80, Longhorn storage) to each VM. Requires the vmbr2 bridge to already exist on the target node (see README prerequisites). Defaults off for this dev cluster - it has no dedicated storage pool to route over that network anyway (see vm_storage)."
-  type        = bool
-  default     = false
-}
-
 variable "cpu_type" {
   description = "QEMU CPU type for the Talos VMs. x86-64-v2-AES is a portable baseline across the noble nodes' hardware, at some cost vs. `host`; revisit once actual CPU models are confirmed identical across all three nodes."
   type        = string
