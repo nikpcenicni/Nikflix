@@ -49,3 +49,4 @@ cluster with every app. Do the parts in order.
 | [Manage secrets](secrets.md) | Create, edit, and rotate SOPS-encrypted secrets | 10 min |
 | [Add a Proxmox node](add-a-node.md) | Cable, bootstrap, and join a new node to `noble` | 1 h |
 | [Upgrade Talos](upgrade-talos.md) | Upgrade Talos and Kubernetes one node at a time | 30 min |
+| [Get notifications (ntfy)](notifications.md) | Subscribe to the lab's push notifications; as an admin, give someone access | 10 min |

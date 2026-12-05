@@ -114,7 +114,7 @@ sequenceDiagram
    picked accounts real. Problems show with ⚠ in the notification and
    on the form. They do not stop the request: you decide.
 2. **You get a push** on the ntfy topic `lab-approvals`. Subscribe to it
-   in the ntfy app as `nik` (see [Notifications](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#notifications-ntfy)).
+   in the ntfy app as `nik` (see [Get notifications](../tutorials/notifications.md)).
    **Review** opens the approval form. It is on `n8n.lab.pcenicni.dev`,
    so only Lab Admins can open it (authentik forward-auth), and the link
    is signed for this one request.

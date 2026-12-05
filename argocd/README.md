@@ -429,7 +429,9 @@ comes back.
 `ntfy` (namespace `ntfy`, `https://ntfy.lab.pcenicni.dev`) is the one
 place every app sends notifications to. Subscribe with the ntfy phone app
 or the web app, as user `nik` (password in `~/.config/ntfy/credentials`
-on the admin Mac).
+on the admin Mac). Step-by-step guide for users and admins, including how
+to give someone a read-only account:
+[Get notifications (ntfy)](../docs/tutorials/notifications.md).
 
 - **Access:** anonymous access is denied. Users, the ACL and tokens are
   provisioned from the `ntfy-auth` SopsSecret
