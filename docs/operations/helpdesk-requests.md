@@ -130,8 +130,8 @@ sequenceDiagram
    picked accounts real. Problems show with ⚠ in the notification and
    on the form. They do not stop the request: you decide.
 2. **You get a push** in your Gotify *Lab alerts* application, titled
-   `[Approvals] Approve: …?`. Set it up once at `notify.nikflix.ca` (see
-   [Get notifications](../tutorials/notifications.md)). Tapping it opens
+   `[Approvals] Approve: …?`. Set it up once at `notify.nikflix.ca/setup` (see
+   [Notifications](../reference/architecture/notifications.md)). Tapping it opens
    the approval form.
    It is on `n8n.lab.pcenicni.dev`,
    so only Lab Admins can open it (authentik forward-auth), and the link

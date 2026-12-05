@@ -23,7 +23,7 @@ cluster, Longhorn, backups), see [Future stack](future/index.md#roadmap).
 | Jellyfin logins | <span class="pill ok">Done</span> | Jellyfin's LDAP plugin uses the cluster's LDAP outpost (`ldaps://ldap.lab.pcenicni.dev:636`, LAN only) |
 | Public access | <span class="pill wip">In progress</span> | `nikflix.ca` (Jellyfin), `auth`, `help` and `request.nikflix.ca` through Nginx Proxy Manager in the DMZ. The old `jellyfin.pcenicni.ca` still works as an alias. Legacy services still on `*.pcenicni.ca` |
 | Media stack | <span class="pill wip">In progress</span> | Sonarr, Radarr and Bazarr (each with an anime instance), Prowlarr, Profilarr, qBittorrent (VPN), SABnzbd, Seerr with the anime request router, Maintainerr, Tracearr and Rewindarr (both moved from the legacy stack 2026-12-05). Not downloading yet: no indexers, no Usenet provider |
-| Notifications | <span class="pill ok">Done</span> | Gotify at `gotify.nikflix.ca` (authentik sign-in, iGotify for iPhones): Grafana alerts, ArgoCD, authentik, media apps, Proxmox, Help Desk and request updates |
+| Notifications | <span class="pill ok">Done</span> | Gotify at `notify.nikflix.ca` (authentik sign-in, iGotify for iPhones): Grafana alerts, ArgoCD, authentik, media apps, Proxmox, Help Desk and request updates |
 | Monitoring | <span class="pill ok">Done</span> | Prometheus, Grafana (SSO), alert rules to Gotify |
 | Network (UniFi) | <span class="pill wip">In progress</span> | VLANs, DHCP reservations and device names are correct. All VLANs are still in one firewall zone |
 | Storage | <span class="pill wip">In progress</span> | Kubernetes uses `local-path` (not replicated). Interim OpenMediaVault NAS on VLAN 50 |

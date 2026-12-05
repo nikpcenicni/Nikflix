@@ -1,74 +1,17 @@
-# Get notifications (Gotify)
+# Notifications (Gotify)
 
-<p class="lead">How to get Nikflix notifications on your phone: updates on
-your own Help Desk tickets and media requests, and server news. For
-admins: lab alerts, announcements, and how it fits together.</p>
+<p class="lead">How Nikflix push notifications work: Gotify with authentik
+sign-in, the setup page, the bridge that fans messages out, and the lab
+senders. For admins.</p>
 
-Nikflix sends notifications through **Gotify**, a push-notification server
-at **`https://gotify.nikflix.ca`**. You sign in with your Nikflix account.
+!!! info "User setup is in Help Desk"
+    The steps for users (sign in, install Gotify or iGotify, test) are the
+    Help Desk article **Getting notifications on your phone** (category
+    *Getting started*, visible to signed-in users only). This page is the
+    architecture and admin side.
 
-## For everyone
+## Architecture
 
-### 1. Set up, once
-
-1. Open **[notify.nikflix.ca](https://notify.nikflix.ca)** and click
-   **Sign in with Nikflix** (the same account as for Help Desk and
-   Requests). It is also on the app list at `auth.nikflix.ca`, as
-   **Notifications**.
-2. The page says **You are set up**. It has added an application named
-   **Nikflix** to your Gotify account. Everything for you arrives there.
-3. Click **Send me a test notification** after step 2 below, to check
-   your phone.
-
-| You get | When |
-|---|---|
-| Replies on your Help Desk tickets | An agent replies, or your ticket is resolved or closed |
-| Your media requests | Received, approved, declined, available, failed; comments and updates on issues you reported |
-| Server news | Updates, maintenance windows, planned downtime |
-
-Nobody else gets your notifications.
-
-### 2. Get the app
-
-=== "Android"
-
-    1. Install **Gotify** (Google Play or F-Droid).
-    2. Server: `https://gotify.nikflix.ca`.
-    3. Tap **Login with Nikflix** and sign in.
-
-=== "iPhone and iPad"
-
-    Gotify has no official iOS app. Use **iGotify** (App Store), which
-    gets real push notifications through Apple.
-
-    1. Install **iGotify**.
-    2. Gotify server: `https://gotify.nikflix.ca`. Sign in with Nikflix.
-    3. When it asks for the **notification assistant** (iGotify
-       Assistant), enter `https://igotify.nikflix.ca`.
-
-=== "Computer"
-
-    Open [gotify.nikflix.ca](https://gotify.nikflix.ca) and sign in with
-    Nikflix. Allow notifications in the browser if you want pop-ups.
-
-### Make it quieter or louder
-
-In the Gotify app, open the **Nikflix** application to see past messages
-or delete them. Notification sound and importance are set by your phone's
-notification settings for the app.
-
-### If nothing arrives
-
-| Check | Why |
-|---|---|
-| Does [notify.nikflix.ca](https://notify.nikflix.ca) say **You are set up**? | If not, click **Set up again**. Deleting the *Nikflix* application in Gotify also needs this. |
-| Does the test notification arrive? | If not, but it shows in the Gotify web page, the phone app is not signed in or not allowed to notify. |
-| iPhone: did you enter the notification assistant? | Without `https://igotify.nikflix.ca`, iGotify shows messages only when it is open. |
-| Android: is battery optimization off for Gotify? | Android can stop the app in the background. |
-
-## For admins
-
-### How it fits together
 
 ```mermaid
 flowchart LR
@@ -81,10 +24,10 @@ flowchart LR
   B -->|"Announcements"| USR["each user's 'Nikflix' app"]
   N8N["n8n: ticket and request updates"] -->|"API"| B
   B --> USR
-  USR & ADM --> PH["phones: Gotify app / iGotify via igotify.nikflix.ca"]
+  USR & ADM --> PH["phones: Gotify app / iGotify via inotify.nikflix.ca"]
 ```
 
-- **Gotify** (`gotify.nikflix.ca`, LAN `gotify.lab.pcenicni.dev`) signs
+- **Gotify** (`notify.nikflix.ca`, LAN `gotify.lab.pcenicni.dev`) signs
   users in with authentik (OIDC, application *Notifications*, slug
   `gotify`). Accounts are created at the first sign-in. Members of
   **authentik Admins** and **Lab Admins** are Gotify admins.
@@ -96,19 +39,19 @@ flowchart LR
       `[Grafana]`, `[ArgoCD]`, … before the title;
     - **Announcements** → every user's **Nikflix** application;
     - personal updates from n8n → that user's **Nikflix** application.
-- **notify.nikflix.ca** is the bridge's setup page. It signs the user in
+- **notify.nikflix.ca/setup** is the bridge's setup page. It signs the user in
   through Gotify's own OIDC flow for native apps, which gives it a Gotify
   client for that user. With it the bridge creates **Nikflix** (and **Lab
   alerts** for admins), keeps only those application tokens, and deletes
   the client again.
-- **iGotify Notification Assistant** (`igotify.nikflix.ca`) pushes to
+- **iGotify Notification Assistant** (`inotify.nikflix.ca`) pushes to
   iPhones through Apple's APNs, using the SecNtfy service of the iGotify
   author. The message is end-to-end encrypted on that path.
 
 Users who never open the setup page get nothing: the bridge has no
 application to send to. Admins only get lab alerts after they set up too.
 
-### Lab senders
+## Lab senders
 
 | Gotify application (user `lab`) | Sender | Default priority |
 |---|---|---|
@@ -133,7 +76,7 @@ application is created. To make new ones (this breaks the old ones), run
 tokens into the SopsSecrets, and set them again in the media apps and
 Proxmox.
 
-### Send an announcement
+## Send an announcement
 
 Send server news to every set-up user with the **Announcements** token:
 
@@ -149,24 +92,25 @@ unset TOKEN
 The bridge sends it to every user within a few seconds. It shows in the
 `lab` account as well.
 
-### The `lab` account
+## The `lab` account
 
 `lab` is Gotify's built-in admin. Its password is
 `GOTIFY_DEFAULTUSER_PASS` in `argocd/dev/manifests/secrets/gotify.yaml`.
 Use it only when authentik sign-in is broken, or to look at what the lab
 senders sent.
 
-### Addresses
+## Addresses
 
 | Address | Use |
 |---|---|
-| `https://gotify.nikflix.ca` | Gotify for everyone: apps, browsers |
-| `https://igotify.nikflix.ca` | iGotify notification assistant (iPhones) |
-| `https://notify.nikflix.ca` | Setup page (gotify-bridge) |
+| `https://notify.nikflix.ca` | Gotify for everyone: apps, browsers |
+| `https://notify.nikflix.ca/setup` | Setup page (gotify-bridge), under the same host |
+| `https://inotify.nikflix.ca` | iGotify notification assistant (iPhones) |
 | `https://gotify.lab.pcenicni.dev` | Gotify on the LAN; Proxmox posts here |
 | `http://gotify.gotify.svc.cluster.local` | Senders in the cluster |
 | `http://gotify-bridge.gotify.svc.cluster.local:8081` | n8n's personal-notification API (not public) |
 
 The public names come in through Nginx Proxy Manager (WebSockets on for
-`gotify` and `igotify`). Gotify and the setup page accept only signed-in
+`notify` and `inotify`). Traefik sends `notify.nikflix.ca/setup` to the
+bridge and the rest of the host to Gotify. Gotify and the setup page accept only signed-in
 users; the bridge's API port is not on the Ingress.

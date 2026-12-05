@@ -4,7 +4,8 @@ Gotify shows each user only the messages of applications that user owns,
 and no one can create an application in someone else's account. This
 service fills the gaps:
 
-1. Setup page (PUBLIC_URL, https://notify.nikflix.ca). The user signs in
+1. Setup page (PUBLIC_URL, https://notify.nikflix.ca/setup; Gotify has the
+   rest of notify.nikflix.ca). The user signs in
    through Gotify's own OIDC flow for native apps (Gotify -> authentik).
    That gives a Gotify client token for the user, with their consent. With
    it, the bridge creates (or finds) the user's application "Nikflix", and
@@ -26,7 +27,7 @@ service fills the gaps:
 
 Only the Python standard library. Data (application tokens, the last
 forwarded message) is in an SQLite file on the data volume. See
-docs/tutorials/notifications.md.
+docs/reference/architecture/notifications.md.
 """
 
 import base64
@@ -51,6 +52,8 @@ GOTIFY_URL = ENV["GOTIFY_URL"].rstrip("/")                  # in the cluster
 GOTIFY_PUBLIC_URL = ENV["GOTIFY_PUBLIC_URL"].rstrip("/")    # what apps use
 IGOTIFY_PUBLIC_URL = ENV.get("IGOTIFY_PUBLIC_URL", "").rstrip("/")
 PUBLIC_URL = ENV["PUBLIC_URL"].rstrip("/")
+# The page is served under this path (Gotify has the rest of the host).
+BASE = urllib.parse.urlparse(PUBLIC_URL).path.rstrip("/")
 LAB_USER = ENV.get("GOTIFY_LAB_USER", "lab")
 LAB_PASSWORD = ENV["GOTIFY_LAB_PASSWORD"]
 SESSION_KEY = ENV["SESSION_KEY"].encode()
@@ -334,20 +337,20 @@ def home_page(session, notice=""):
     reg = STORE.registration(session["user"])
     server = e(GOTIFY_PUBLIC_URL)
     if not reg or not reg["user_token"]:
-        status = "<p>Not set up yet. <a class=btn href='/login'>Set up again</a></p>"
+        status = f"<p>Not set up yet. <a class=btn href='{BASE}/login'>Set up again</a></p>"
     else:
         extra = (f"<li><strong>{e(ADMIN_APP)}</strong>: alerts from the lab (you are an admin)</li>"
                  if reg["admin"] and reg["admin_token"] else "")
         status = (f"<p class=ok><strong>You are set up.</strong> Your Gotify account has:</p><ul>"
                   f"<li><strong>{e(USER_APP)}</strong>: replies on your Help Desk tickets, your media requests, "
                   f"and server announcements</li>{extra}</ul>"
-                  f"<form method=post action='/test'><input type=hidden name=csrf value='{csrf(session)}'>"
+                  f"<form method=post action='{BASE}/test'><input type=hidden name=csrf value='{csrf(session)}'>"
                   f"<button>Send me a test notification</button></form>")
     ios = (f"<li>Notification assistant (the app asks for it): <code>{e(IGOTIFY_PUBLIC_URL)}</code></li>"
            if IGOTIFY_PUBLIC_URL else "")
     body = f"""
 <h1>Nikflix notifications</h1>
-<p class=muted>Signed in as {e(session['user'])} &middot; <a href='/logout'>sign out</a></p>
+<p class=muted>Signed in as {e(session['user'])} &middot; <a href='{BASE}/logout'>sign out</a></p>
 {f"<div class=card>{e(notice)}</div>" if notice else ""}
 <div class=card><h2>1. Your account</h2>{status}</div>
 <div class=card><h2>2. Get the app</h2>
@@ -389,7 +392,14 @@ class Handler(BaseHTTPRequestHandler):
 
     @staticmethod
     def set_cookie(name, value, max_age):
-        return f"{name}={value}; Path=/; Max-Age={max_age}; HttpOnly; Secure; SameSite=Lax"
+        return f"{name}={value}; Path={BASE or '/'}; Max-Age={max_age}; HttpOnly; Secure; SameSite=Lax"
+
+    def route(self):
+        """The request path without BASE ("/setup/login" -> "/login")."""
+        path = urllib.parse.urlparse(self.path).path
+        if BASE and (path == BASE or path.startswith(BASE + "/")):
+            path = path[len(BASE):] or "/"
+        return path
 
     def read_body(self, limit=8192):
         n = min(int(self.headers.get("Content-Length") or 0), limit)
@@ -421,14 +431,14 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.is_api():
             return self.handle_api()
-        if urllib.parse.urlparse(self.path).path != "/test":
+        if self.route() != "/test":
             return self.send(404, page("Not found", "<h1>Not found</h1>"))
         s = unsign(self.cookie("gbsession"))
         if not s:
-            return self.send(302, headers={"Location": "/"})
+            return self.send(302, headers={"Location": f"{BASE}/"})
         form = urllib.parse.parse_qs(self.read_body().decode())
         if not hmac.compare_digest((form.get("csrf") or [""])[0], csrf(s)):
-            return self.send(400, page("Expired", "<h1>This page expired</h1><p><a href='/'>Start again</a></p>"))
+            return self.send(400, page("Expired", f"<h1>This page expired</h1><p><a href='{BASE}/'>Start again</a></p>"))
         reg = STORE.registration(s["user"])
         ok = reg and reg["user_token"] and send(reg["user_token"], "Test notification",
                                                 "Notifications work. You can delete this message.", 5) == 200
@@ -439,23 +449,24 @@ class Handler(BaseHTTPRequestHandler):
         if self.is_api():
             return self.send(404, '{"error":"not found"}', "application/json")
         url = urllib.parse.urlparse(self.path)
-        if url.path == "/healthz":
+        path = self.route()
+        if path == "/healthz":
             ok = time.time() - HEALTH["poll_ok"] < max(60, POLL_SECONDS * 10)
             return self.send(200 if ok else 503, "ok" if ok else "poll stale", "text/plain")
-        if url.path == "/login":
+        if path == "/login":
             return self.login()
-        if url.path == "/callback":
+        if path == "/callback":
             return self.callback(urllib.parse.parse_qs(url.query))
-        if url.path == "/logout":
-            return self.send(302, headers={"Location": "/"}, cookies=[self.set_cookie("gbsession", "", 0)])
-        if url.path != "/":
+        if path == "/logout":
+            return self.send(302, headers={"Location": f"{BASE}/"}, cookies=[self.set_cookie("gbsession", "", 0)])
+        if path != "/":
             return self.send(404, page("Not found", "<h1>Not found</h1>"))
         s = unsign(self.cookie("gbsession"))
         if not s:
             return self.send(200, page("Nikflix notifications", "<h1>Nikflix notifications</h1>"
                                        "<p>Get your Help Desk replies, media request updates and server "
                                        "announcements on your phone.</p>"
-                                       "<p><a class=btn href='/login'>Sign in with Nikflix</a></p>"))
+                                       f"<p><a class=btn href='{BASE}/login'>Sign in with Nikflix</a></p>"))
         return self.send(200, home_page(s))
 
     def login(self):
@@ -473,7 +484,7 @@ class Handler(BaseHTTPRequestHandler):
     def callback(self, q):
         flow = unsign(self.cookie("gbflow"))
         state, code = (q.get("state") or [""])[0], (q.get("code") or [""])[0]
-        failed = page("Sign-in failed", "<h1>Sign-in failed</h1><p><a href='/login'>Try again</a></p>")
+        failed = page("Sign-in failed", f"<h1>Sign-in failed</h1><p><a href='{BASE}/login'>Try again</a></p>")
         if not flow or not code or not hmac.compare_digest(flow["s"], state):
             return self.send(400, failed)
         status, body = http_json("POST", f"{GOTIFY_URL}/auth/oidc/external/token",
@@ -488,7 +499,7 @@ class Handler(BaseHTTPRequestHandler):
             log.exception("setup failed for %s", user.get("name"))
             return self.send(502, page("Setup failed", "<h1>Setup failed</h1><p>Try again later.</p>"))
         session = sign({"user": user["name"], "exp": int(time.time()) + SESSION_SECONDS})
-        return self.send(302, headers={"Location": "/"},
+        return self.send(302, headers={"Location": f"{BASE}/"},
                          cookies=[self.set_cookie("gbsession", session, SESSION_SECONDS),
                                   self.set_cookie("gbflow", "", 0)])
 
