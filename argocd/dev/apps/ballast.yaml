@@ -17,10 +17,9 @@
 # chart's certManager.enabled default (true) has it create its own
 # self-signed Issuer/Certificate for the admission webhook's serving
 # certificate, which needs cert-manager's CRDs and controller to already
-# exist - same dependency shape as eclipse-che.yaml/devworkspace-operator.yaml
-# on cert-manager. No sync-wave is set (none is used anywhere in this repo);
+# exist. No sync-wave is set (none is used anywhere in this repo);
 # selfHeal re-converges Ballast's webhook cert on its own if it ever syncs
-# before cert-manager, the same as those other Applications.
+# before cert-manager.
 #
 # Also depends on metrics-server (../metrics-server.yaml) having synced
 # first, for the defaultMetricsSources.kubernetesMetrics MetricsSource this

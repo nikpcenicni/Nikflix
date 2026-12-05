@@ -1,3 +1,14 @@
+# PAUSED (2026-12-04): sync is manual. These policies were written while
+# the cluster ran Flannel, which does not enforce NetworkPolicy, so they
+# were never tested. When Cilium went live they broke the cluster, e.g.:
+#   - argocd: default-deny-all with no intra-namespace allow, so the
+#     application-controller could not reach repo-server (8081) or redis
+#     (6379).
+#   - kube-apiserver -> admission webhook pods (9443) dropped.
+# They were deleted from the cluster. Fix them, test each namespace with
+# `cilium-dbg monitor --type drop`, then sync by hand and put the
+# automated syncPolicy back.
+#
 # Kubernetes NetworkPolicy resources - one file per namespace under
 # ../manifests/network-policies/. Requires a NetworkPolicy-capable CNI
 # (Cilium in this cluster). Each namespace file follows the same pattern:
@@ -22,7 +33,5 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: default
-  syncPolicy:
-    automated:
-      prune: true
-      selfHeal: true
+  # No automated sync - see the PAUSED note at the top of this file.
+  syncPolicy: {}

@@ -12,7 +12,7 @@ The full production design is in
 | Kubernetes | `dev-noble`: 6 small VMs, 2 per node | Production: 3 control plane on old nodes, 4 workers on new nodes |
 | Persistent storage | `local-path` (node-local, not replicated) | Longhorn on a dedicated SSD per node, replicated over VLAN 10 (2.5GbE) |
 | Backups | App exports by hand | Longhorn snapshots to S3 (Garage or SeaweedFS) on the NAS |
-| CNI | Flannel + kube-proxy | Cilium with kube-proxy replacement, NetworkPolicy enforced |
+| NetworkPolicy | Written, not applied | Fixed, tested, and enforced by Cilium |
 | NAS | Interim OMV on VLAN 50 | Target NAS (MS-03, Rack 2) on VLAN 10 (NFS for Talos, SMB for the Mac Mini) |
 | DNS automation | Pi-hole wildcard by hand | external-dns, scoped to externally exposed apps |
 | External access | WireGuard only | Jellyfin at `nikflix.ca` through a DMZ reverse proxy; authentik at `auth.pcenicni.dev` and `auth.nikflix.ca` |
@@ -32,11 +32,17 @@ Three nodes, hardened, dual-link corosync, all through Ansible.
 Six Talos VMs, ArgoCD app-of-apps, SSO, TLS, monitoring, media stack.
 </div>
 
+<div class="step ok" markdown>
+### Cilium migration <span class="pill ok">Done</span> { data-toc-label="Cilium migration" }
+Cilium 1.20 replaced Flannel and kube-proxy on 2026-12-04. See the
+[runbook](../operations/cilium-migration.md).
+</div>
+
 <div class="step wip" markdown>
-### Cilium migration <span class="pill wip">Staged</span> { data-toc-label="Cilium migration" }
-Values and NetworkPolicies are committed. Remaining work: set CNI to
-`none`, disable kube-proxy in the Talos configs, then sync `cilium` by
-hand. After that the NetworkPolicies are enforced.
+### Enforce NetworkPolicies <span class="pill wip">Next</span> { data-toc-label="Enforce NetworkPolicies" }
+The committed policies broke ArgoCD and the webhooks under Cilium. Fix
+each namespace, test it with `cilium-dbg monitor --type drop`, then turn
+auto-sync back on for `network-policies`.
 </div>
 
 <div class="step wip" markdown>

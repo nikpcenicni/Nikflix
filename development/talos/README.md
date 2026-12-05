@@ -60,6 +60,12 @@ in [../terraform/locals.tf](../terraform/locals.tf).
 | `patches/cp-argon.yaml` | `controlplane.yaml` | argon | controlplane |
 | `patches/worker-argon.yaml` | `worker.yaml` | argon | worker |
 
+`patches/cilium.yaml` is different: it applies to all six VMs, in
+addition to the VM's own patch. It sets the CNI to `none` and disables
+kube-proxy, so that Cilium replaces Flannel and kube-proxy. Add it as a
+second `--config-patch` only during or after the Cilium migration. See
+[docs/operations/cilium-migration.md](../../docs/operations/cilium-migration.md).
+
 ## Secrets: never commit the base configs or client configs
 
 `controlplane.yaml`, `worker.yaml`, `talosconfig`, and `kubeconfig` all

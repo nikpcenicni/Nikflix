@@ -1,0 +1,19 @@
+# Cilium migration - apply to ALL six nodes, together with the node's own
+# patch, e.g.:
+#   talosctl apply-config -n <ip> -f controlplane.yaml \
+#     --config-patch @patches/cp-helium.yaml --config-patch @patches/cilium.yaml
+#
+# - cni.name: none  -> Talos stops shipping Flannel. Cilium (installed from
+#   argocd/dev/apps/cilium.yaml) becomes the only CNI.
+# - proxy.disabled  -> Talos stops shipping kube-proxy. Cilium's
+#   kubeProxyReplacement handles Services instead.
+#
+# Talos does NOT delete the already-running kube-flannel and kube-proxy
+# DaemonSets when these fields change. Delete them by hand during the
+# cutover - see docs/operations/cilium-migration.md.
+cluster:
+  network:
+    cni:
+      name: none
+  proxy:
+    disabled: true

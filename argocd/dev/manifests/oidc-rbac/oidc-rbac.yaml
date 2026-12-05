@@ -10,15 +10,8 @@
 # binding references by name.
 #
 # There used to be a second identity space here, "che" (Eclipse Che
-# dashboard OIDC login), with its own che-devworkspace-user ClusterRole/
-# ClusterRoleBinding. Removed: che-operator v2 on plain (non-OpenShift)
-# Kubernetes does not forward a logged-in user's own OIDC token to the
-# Kubernetes API server (confirmed from che-operator's own source,
-# pkg/deploy/gateway/gateway.go), so that jwt[] entry and this RBAC had no
-# functional consumer - see development/talos/patches/cp-*.yaml's updated
-# comment and argocd/README.md's "Eclipse Che" section for the corrected
-# model (Che's own devEnvironments.user.clusterRoles, in
-# dev/manifests/che-cluster/checluster.yaml, now does this instead).
+# dashboard OIDC login). Eclipse Che has been removed from the cluster,
+# together with its jwt[] entry in development/talos/patches/cp-*.yaml.
 
 # --- k8s-human-access: direct human/CLI access -----------------------------
 # claimMappings for this issuer apply an EMPTY prefix to both username (sub)

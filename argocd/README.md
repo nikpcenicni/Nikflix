@@ -30,7 +30,6 @@ argocd/
 │   │   ├── bambuddy.yaml
 │   │   ├── bazarr.yaml
 │   │   ├── cert-manager.yaml
-│   │   ├── eclipse-che.yaml
 │   │   ├── headlamp.yaml
 │   │   ├── homepage.yaml
 │   │   ├── kube-prometheus-stack.yaml
@@ -53,7 +52,6 @@ argocd/
 │   │   ├── argocd.yaml
 │   │   ├── argocd-config.yaml
 │   │   ├── authentik-outpost.yaml
-│   │   ├── che-cluster.yaml
 │   │   ├── cluster-issuers.yaml
 │   │   ├── coredns.yaml
 │   │   ├── ingress-apps.yaml
@@ -91,7 +89,6 @@ argocd/
 │       ├── argocd/              # vendored copy of ArgoCD's own install manifest
 │       ├── argocd-config/
 │       ├── authentik-outpost/
-│       ├── che-cluster/
 │       ├── cluster-issuers/
 │       ├── coredns/
 │       ├── ingress-apps/
@@ -129,7 +126,7 @@ groups:
   ArgoCD calls this a
   [multi-source Application](https://argo-cd.readthedocs.io/en/stable/user-guide/multiple_sources/).
 - **Raw-manifest Applications** (`argocd`, `argocd-config`,
-  `authentik-outpost`, `che-cluster`, `cluster-issuers`, `coredns`,
+  `authentik-outpost`, `cluster-issuers`, `coredns`,
   `ingress-apps`, `media-forward-auth`, `metallb-pool`,
   `oidc-rbac`, `secrets` in `dev/`) each use one source: a directory of
   plain Kubernetes manifests under that cluster's `manifests/`.
@@ -144,7 +141,6 @@ groups:
 | `bambuddy` | Helm chart `app-template` from the bjw-s chart repository, values in `dev/values/bambuddy-values.yaml` | `bambuddy` | Print archive, monitoring, and queue manager for Bambu Lab printers ([maziggy/bambuddy](https://github.com/maziggy/bambuddy)). Built-in SQLite database and print archive on a `local-path` PVC. Plain pod networking: it connects out to each printer (MQTT/FTPS), so printers are added by IP (no SSDP discovery). One virtual printer (server modes only, not proxy mode) is exposed on its own MetalLB LoadBalancer Service pinned to `192.168.10.245` - add it in the slicer manually by that IP after importing Bambuddy's CA certificate. No widget type in Homepage, so its tile uses `siteMonitor`. Sits behind the shared forward-auth middleware. Enrolled in Ballast at `mode: resize`. |
 | `bazarr` | Helm chart `app-template` from the bjw-s chart repository, values in `dev/values/bazarr-values.yaml` | `media` | Subtitle automation - watches the Sonarr/Radarr libraries and fetches matching subtitles. See [Media stack](#media-stack). |
 | `cert-manager` | Helm chart `cert-manager` from the jetstack chart repository, values in `dev/values/cert-manager-values.yaml` | `cert-manager` | Issues and renews TLS certificates. Brought under GitOps at the chart version already running (`cert-manager-v1.21.0`) - see [Applications brought under GitOps](#applications-brought-under-gitops). `cluster-issuers` depends on this. Syncs with `ServerSideApply=true`, same annotation-size reasoning as `kube-prometheus-stack`. |
-| `eclipse-che` | Helm chart `eclipse-che` from the Eclipse Che chart repository (che-operator and the CheCluster Custom Resource Definitions (CRDs)) | `eclipse-che` | Installs the Che operator only. The `che-cluster` Application's `CheCluster` custom resource configures the actual instance. Single-source, not the usual two-source shape: this chart's `values.yaml` is empty, and nothing in it is templated, so there is no matching `dev/values/eclipse-che-values.yaml`. Depends on `cert-manager` having synced first, for the chart's own Issuer/Certificate pair for its admission webhook's serving certificate. Syncs with `ServerSideApply=true` - same annotation-size reasoning as `kube-prometheus-stack`. Its CRD is about 22,700 lines. |
 | `headlamp` | Helm chart `headlamp` from the Headlamp chart repository, values in `dev/values/headlamp-values.yaml` | `headlamp` | Web-based Kubernetes dashboard. Brought under GitOps at the chart version already running (`headlamp-0.43.0`). SSO-wired against authentik - see [SSO / authentik](#sso--authentik) and [Cluster-wide OIDC / RBAC](#cluster-wide-oidc--rbac). Depends on the `headlamp-oidc` SopsSecret and `sops-secrets-operator` having synced first. |
 | `homepage` | Helm chart `app-template` from the bjw-s chart repository, values in `dev/values/homepage-values.yaml` | `homepage` | [Homepage](https://gethomepage.dev) - admin overview dashboard for every app in this cluster, grouped into sections (Media Requests, Arr Stack, Downloads, Monitoring, Platform) with live per-tile status widgets - see [Homepage](#homepage). Serves `dash.lab.pcenicni.dev`. Deliberately *not* the bare `lab.pcenicni.dev` apex: that single-label name was shadowed by the Pangolin `*.pcenicni.dev` wildcard CNAME in the public Cloudflare zone (Pangolin is now removed; delete that record), so unlike every other `*.lab.pcenicni.dev` host (which cleanly NXDOMAINs if a client's DNS ever slips off the pi-hole override), the apex would need a permanent placeholder record to avoid falling through to Pangolin - and that placeholder itself is publicly resolvable/proxied, so any client that queries public DNS for it even briefly gets routed to a live Cloudflare edge with nothing behind it (a 522), instead of just failing to resolve like its siblings. `dash.` avoids that whole failure class the same way the rest of the stack does. Behind the same domain-level `media-authentik-forward-auth` Middleware the media stack uses (cross-namespace reference), since it surfaces status/tokens for every other admin tool. Depends on `authentik-outpost` having synced first, same as the media stack. |
 | `kube-prometheus-stack` | Helm chart `kube-prometheus-stack` from the Prometheus Community chart repository, values in `dev/values/kube-prometheus-stack-values.yaml` | `monitoring` | Metrics and dashboards. The chart installs Prometheus and Grafana. The dev cluster's values file disables Alertmanager and configures Grafana's `auth.generic_oauth` against authentik, mapping the `Grafana Admins`/`Grafana Editors`/`Grafana Viewers` authentik groups to Grafana's Admin/Editor/Viewer org roles. Syncs with `ServerSideApply=true` - the prometheus-operator CRDs this chart installs are too large for client-side apply's `last-applied-configuration` annotation (hits Kubernetes' 262144-byte annotation limit). |
@@ -167,15 +163,13 @@ groups:
 | `argocd` | Raw manifests (vendored upstream install manifest) in `dev/manifests/argocd/` | `argocd` | The rest of ArgoCD's own install, beyond what `argocd-config` manages - CRDs, controllers, RBAC. ArgoCD managing itself - see [Applications brought under GitOps](#applications-brought-under-gitops). |
 | `argocd-config` | Raw manifests in `dev/manifests/argocd-config/` | `argocd` | Patches the `argocd-cm`, `argocd-rbac-cm`, and `argocd-cmd-params-cm` ConfigMaps that ArgoCD's own install created. Wires up OIDC login against authentik, maps the `ArgoCD Admins`/`ArgoCD Viewers` authentik groups to ArgoCD's built-in `admin`/`readonly` roles, and keeps `argocd-server` running in `--insecure` mode since Traefik terminates TLS. Also owns three `ServiceMonitor` resources (`servicemonitors.yaml`) for ArgoCD's `argocd-metrics`, `argocd-server-metrics`, and `argocd-notifications-controller-metrics` Services - the vendored `argocd` install creates those Services but no ServiceMonitor, so kube-prometheus-stack's Prometheus never scraped `argocd_*` metrics without these, leaving the community "ArgoCD" Grafana dashboard (ID 14584) empty. |
 | `authentik-outpost` | Raw manifests in `dev/manifests/authentik-outpost/` | `authentik` | Deployment/Service for the media stack's authentik proxy outpost - see [SSO: authentik forward-auth](#sso-authentik-forward-auth-domain-level). Not authentik-managed (no service-connection configured), so tracked like any other by-hand Deployment. Also carries its own ServiceMonitor for its `:9300` metrics port - most of the Grafana authentik dashboard's panels are `authentik_outpost_*` metrics that only this outpost exports, not the main server/worker (see `authentik`'s row above). Depends on the `authentik` Application's blueprint and the `authentik-outpost-media-token` SopsSecret. |
-| `che-cluster` | Raw manifests in `dev/manifests/che-cluster/` | `eclipse-che` | The `CheCluster` v2 custom resource that configures the actual Eclipse Che instance (dashboard at `che.lab.pcenicni.dev`) - see [Eclipse Che](#eclipse-che). Depends on `eclipse-che` (the operator/CRD), `devworkspace-operator` (che-operator's own reconcile hard-fails without it), `authentik`'s blueprint (the "Eclipse Che" OAuth2 provider/application), and `secrets`' `che-oauth-client-secret` SopsSecret having synced first. |
 | `cluster-issuers` | Raw manifests in `dev/manifests/cluster-issuers/` | `cert-manager` | cert-manager `ClusterIssuer` resources. The manifests define a Let's Encrypt staging issuer and a Let's Encrypt production issuer, both through a Cloudflare DNS-01 challenge for the `pcenicni.dev` zone. |
-| `coredns` | Raw manifests in `dev/manifests/coredns/` | `kube-system` | Patches the `coredns` ConfigMap Talos's own bootstrap installed, so pods resolve five `*.lab.pcenicni.dev` hostnames to Traefik's in-cluster IP directly instead of falling through to public DNS - see [SSO / authentik](#sso--authentik). |
-| `devworkspace-operator` | Raw manifest (vendored upstream `combined.yaml`, v0.41.0) in `dev/manifests/devworkspace-operator/` | `devworkspace-controller` | CRDs and controller that che-operator hard-requires at runtime - discovered live during the Eclipse Che rollout when che-operator's manager and its `CheCluster` reconcile both failed with "no matches for kind DevWorkspaceOperatorConfig/DevWorkspaceRouting" without it. The `eclipse-che` Helm chart does not install this itself. Depends on `cert-manager` having synced first (its webhook's Certificate/Issuer). `eclipse-che` and `che-cluster` depend on this having synced first - no sync-wave is set, so che-operator crash-loops/reconcile-fails for a few minutes until this lands, then recovers on its own (same selfHeal-driven convergence as `cluster-issuers`/`authentik-outpost` elsewhere in this table). |
+| `coredns` | Raw manifests in `dev/manifests/coredns/` | `kube-system` | Patches the `coredns` ConfigMap Talos's own bootstrap installed, so pods resolve four `*.lab.pcenicni.dev` hostnames to Traefik's in-cluster IP directly instead of falling through to public DNS - see [SSO / authentik](#sso--authentik). |
 | `ingress-apps` | Raw manifests in `dev/manifests/ingress-apps/` | `default` (each resource sets its own namespace) | `Ingress` resources for ArgoCD, Headlamp, Grafana, and authentik. Each resource routes traffic through Traefik and requests a certificate from the `letsencrypt-prod` cluster issuer. |
 | `media-forward-auth` | Raw manifests in `dev/manifests/media-forward-auth/` | `media` | Traefik `Middleware` for the media stack's authentik SSO - see [SSO: authentik forward-auth](#sso-authentik-forward-auth-domain-level). Depends on `authentik-outpost` having synced first. |
 | `metallb-pool` | Raw manifests in `dev/manifests/metallb-pool/` | `metallb-system` | MetalLB `IPAddressPool` and `L2Advertisement` resources. These resources give MetalLB the address range `192.168.10.240`–`192.168.10.245` to assign to `LoadBalancer` services. |
 | `oidc-rbac` | Raw manifests in `dev/manifests/oidc-rbac/` | `default` (all resources are cluster-scoped) | `ClusterRoleBinding` resources granting Kubernetes RBAC to the cluster-wide `k8s-human-access` and `headlamp` OIDC identity spaces from the Talos `AuthenticationConfiguration` (live on all three control-plane nodes) - see [Cluster-wide OIDC / RBAC](#cluster-wide-oidc--rbac). |
-| `secrets` | Raw manifests (SOPS-encrypted) in `dev/manifests/secrets/` | `authentik` (each resource sets its own namespace) | `SopsSecret` resources for authentik, Grafana, ArgoCD, and Headlamp's OIDC credentials, ArgoCD's database credentials, pi-hole's API password, and Eclipse Che's OAuth2 client secret (`che-oauth-client-secret`, see [Eclipse Che](#eclipse-che)) - see [Secrets management](#secrets-management). Depends on `sops-secrets-operator` having synced first. |
+| `secrets` | Raw manifests (SOPS-encrypted) in `dev/manifests/secrets/` | `authentik` (each resource sets its own namespace) | `SopsSecret` resources for authentik, Grafana, ArgoCD, and Headlamp's OIDC credentials, ArgoCD's database credentials, pi-hole's API password - see [Secrets management](#secrets-management). Depends on `sops-secrets-operator` having synced first. |
 
 Every Application above uses automated sync with `prune: true` and
 `selfHeal: true`. This setting means ArgoCD applies matching changes
@@ -221,8 +215,7 @@ decrypts, and the Kubernetes API server trusts its issuer via the
 machine config change, applied by hand per `development/talos/README.md` -
 out of scope for this GitOps tree, but done). Headlamp forwards its OIDC
 `id_token` straight to the Kubernetes API server as a Bearer token on every
-request - confirmed against Headlamp's own docs before wiring any of this,
-specifically to avoid repeating the mistake `che` made below.
+request - confirmed against Headlamp's own docs before wiring any of this.
 
 ## Cluster-wide OIDC / RBAC
 
@@ -231,7 +224,7 @@ specifically to avoid repeating the mistake `che` made below.
 control-plane nodes (applied by hand, one node at a time, each with the
 reboot Talos required for the change; confirmed directly via `talosctl
 read /var/lib/kube-apiserver/authentication-config.yaml` on all three
-afterward). It has three JSON Web Token (JWT) authenticator entries that
+afterward). It has two JSON Web Token (JWT) authenticator entries that
 trust this cluster's own authentik as the issuer - see the
 comments in those patch files, and the "Kubernetes human access" blueprint
 entry in `dev/values/authentik-values.yaml`, for the authentik-side
@@ -250,51 +243,19 @@ token from that issuer authenticates but grants zero permissions.
   second front door onto that same access level. Revisit this binding if
   `Kubernetes Admins` ever gains a member who is not the repo owner.
 
-A second entry, `che` (Eclipse Che's dashboard OIDC login), also exists
-here. This repository briefly removed it, on the mistaken conclusion
-(from reading only `pkg/deploy/gateway/gateway.go`) that che-operator
-never forwards a user's own OIDC token to the Kubernetes API server on
-plain Kubernetes. That conclusion was wrong, discovered live the first
-time a real login actually reached this code path: che-dashboard's own
-backend (`packages/dashboard-backend/src/routes/api/helpers/getToken.ts`,
-used by every route via
-`kubeConfigProvider.getKubeConfig(getToken(request))`) builds its
-Kubernetes API client straight from the browser's forwarded Authorization
-bearer header, on every platform - the `gateway.go` finding was about a
-narrower, unrelated OpenShift-specific check inside the gateway itself,
-not about the dashboard's own token handling. Removing the `che` entry
-left `che-dashboard` presenting a token the apiserver had no way to
-trust, producing a real `401 Unauthorized` ("Unable to list
-devworkspaces"). The entry's `claimMappings` intentionally differ from
-`k8s-human-access`: `username` maps the `name` claim (not `sub`), with no
-prefix, because che-operator itself provisions per-user RBAC for a
-Kubernetes `User` matching that exact claim unprefixed - confirmed live
-by inspecting the `RoleBinding` che-operator had already created, bound
-to `User "authentik Default Admin"` (Authentik's `name` field for the
-`akadmin` account, not `sub`/`preferred_username`/email). The two
-identity spaces still stay separated - not by username shape, but by
-OIDC audience: a `che`-issued token's audience never matches
-`k8s-human-access`'s expected audience, so it can never be used for that
-tighter path regardless of claim mapping. No `oidc-rbac` ClusterRole/
-ClusterRoleBinding exists for `che` identities - che-operator provisions
-namespace-scoped RoleBindings itself per user, through `CheCluster`'s
-`devEnvironments.user.clusterRoles` - see [Eclipse Che](#eclipse-che).
-
 - **`headlamp`** - the Headlamp web dashboard's own OIDC login (see [SSO /
   authentik](#sso--authentik) above). Same `claimMappings` shape as
-  `k8s-human-access` (`sub`/`groups`, no prefix) rather than `che`'s
-  `name`-based one: Headlamp has no equivalent to che-operator's own
-  per-user RBAC provisioning, so this identity space needs a real,
-  generic `oidc-rbac` binding - `headlamp-oidc-cluster-admin`, bound to
+  `k8s-human-access` (`sub`/`groups`, no prefix). This identity space
+  needs a real, generic `oidc-rbac` binding - `headlamp-oidc-cluster-admin`, bound to
   `cluster-admin` for the same reason `k8s-human-access` is (the repo
   owner already has that access today through the X.509 admin
   kubeconfig; this is a second front door onto the same level, not an
-  expansion of it). Verified live, unlike `che`'s first attempt: Headlamp's
+  expansion of it). Verified before this entry was added: Headlamp's
   own docs confirm it forwards its OIDC `id_token` straight to the
   Kubernetes API server as a Bearer token on every request, before this
   entry was added, not after a live failure.
 
-All three `jwt[]` entries' OIDC discovery depends on `kube-apiserver` being
+Both `jwt[]` entries' OIDC discovery depends on `kube-apiserver` being
 able to reach `auth.lab.pcenicni.dev` with a certificate it actually
 trusts - not automatic on this cluster, and worth understanding since it
 failed live twice for two different reasons before working:
@@ -322,149 +283,6 @@ Group *membership* for `Kubernetes Admins` works the same way as every
 other authentik group in this document - see [Granting app access to
 other users](#granting-app-access-to-other-users).
 
-## Eclipse Che
-
-Two Applications, split the same way as cert-manager and
-cluster-issuers - one Application for the operator, one for the custom
-resource:
-
-- **`eclipse-che`** - the che-operator chart (Custom Resource Definitions
-  (CRDs) and the controller only). Single-source, not the usual
-  two-source Helm-chart shape: this chart's `values.yaml` is empty, and
-  nothing in it is templated - see that Application's own comment for
-  details. Depends on `cert-manager` having synced first. The chart's own
-  `che-operator-selfsigned-issuer`/`che-operator-serving-cert` pair (an
-  `Issuer` and a `Certificate` for the operator's own admission and
-  conversion webhook) needs cert-manager's CRDs and controller to already
-  exist.
-- **`che-cluster`** - the `CheCluster` v2 custom resource
-  (`dev/manifests/che-cluster/checluster.yaml`) that configures the Che
-  instance, at `che.lab.pcenicni.dev`. Depends on `eclipse-che` having
-  synced first, for the `CheCluster` CRD itself. It also depends on
-  `authentik`'s blueprint (the "Eclipse Che" OAuth2 provider/application -
-  see [SSO / authentik](#sso--authentik)) and on `secrets`'
-  `che-oauth-client-secret` SopsSecret having synced first, for the OIDC
-  config below to work.
-
-Sized for this cluster's 6GiB-per-node capacity, rather than upstream's
-stock example values:
-
-- `components.cheServer`/`components.dashboard` pin explicit, conservative
-  resource requests and limits, instead of the operator's own defaults
-  (see `checluster.yaml`'s comments for the exact numbers and where they
-  came from). `components.pluginRegistry.openVSXURL` and
-  `components.devfileRegistry.disableInternalRegistry` point at the public
-  upstream registries. This setup replaces an embedded OpenVSX registry, a
-  Postgres database, and an internal devfile-registry pod - upstream's own
-  recommended lightweight config, and a meaningful resource saving here.
-- `devEnvironments.defaultContainerResources` and `.containerResourceCaps`
-  bind every *workspace* container (not the platform components above) to
-  a 512Mi/200m request and a 2Gi/1cpu limit. This is much lower than the
-  512Mi-request/6Gi-limit range some upstream examples use. Adjust these
-  values once a real workspace has run and its true resource footprint is
-  known.
-- `devEnvironments.storage.perUserStrategyPvcConfig.storageClass` sets
-  `local-path` explicitly. `local-path` is this cluster's only
-  StorageClass.
-- `devEnvironments.user.clusterRoles` grants `che-user-workspace-edit` to
-  each Che-provisioned user's own per-user-namespace `ServiceAccount`.
-  `che-user-workspace-edit` is a `ClusterRole` defined as a second
-  document in `checluster.yaml`. It aggregates the built-in `edit`
-  ClusterRole's rule set, through the standard
-  `rbac.authorization.k8s.io/aggregate-to-edit: "true"` selector.
-  che-operator creates the binding automatically, as a namespace-scoped
-  `RoleBinding` - not `cluster-admin` or `admin`. A workspace terminal
-  that runs arbitrary devfile-supplied tooling does not need
-  cluster-scoped or RBAC-escalation permissions to manage ordinary
-  objects in its own namespace. See [Cluster-wide OIDC /
-  RBAC](#cluster-wide-oidc--rbac) above, and the "Per-user delegation
-  model" note below, for why this replaced the apiserver-OIDC approach
-  staged there originally.
-
-**Networking**: che-operator creates its **own** `Ingress` objects,
-derived from `spec.networking.domain`, `hostname`, `annotations`, and
-`ingressClassName`. This differs from every other app in this repository,
-which gets a hand-written `Ingress` in `ingress-apps.yaml`. che-operator's
-own `pkg/deploy/ingress.go` confirms this behavior directly; the CRD field
-names alone do not confirm it. So `ingress-apps.yaml` has no
-`che-cluster` entry. Instead, `checluster.yaml` sets
-`ingressClassName: traefik` and
-`cert-manager.io/cluster-issuer: letsencrypt-prod` directly. This gives
-the same result the hand-written Ingresses in `ingress-apps.yaml` get.
-A pi-hole wildcard DNS entry covers whatever hostname che-operator's
-Ingress ends up using, including per-workspace subdomains, with no
-per-host config at all - see [DNS / external-dns](#dns--external-dns)
-below. `coredns` now has a fifth `che.lab.pcenicni.dev` entry, for the
-same in-cluster-callback reason as the other four - see that
-Application's manifest.
-
-Per-workspace endpoints get their own subdomain under
-`spec.networking.domain` (for example,
-`<user>-<workspace>-<endpoint>.che.lab.pcenicni.dev`). This cluster has no
-wildcard certificate for that subdomain pattern. `checluster.yaml` enables
-`devEnvironments.networking.externalTLSConfig`, with the same
-`cert-manager.io/cluster-issuer` annotation. So cert-manager issues a real
-per-workspace certificate through the DNS-01 challenge instead. Expect a
-delay of roughly one to five minutes before a new workspace's endpoints
-are reachable over TLS for the first time. Watch Let's Encrypt's rate
-limits if users create many workspaces in a short time window. A wildcard
-certificate for `*.che.lab.pcenicni.dev` removes this kind of delay. This
-repository does not add one now, to avoid introducing that machinery
-speculatively. Revisit this decision if the delay becomes a problem in
-practice.
-
-**Still needs a real value from a human before login works**:
-`spec.networking.auth.oAuthClientName` in `checluster.yaml` is an empty
-placeholder. The CheCluster v2 CRD has no secret-reference mechanism for
-this field (unlike `oAuthSecret`, which has one). So this field must hold
-the literal OIDC client_id string, the same way `argocd-config.yaml`'s
-`clientID` and `kube-prometheus-stack-values.yaml`'s `client_id` are
-literal. Enter the same value here as `CHE_OAUTH_CLIENT_ID` in
-`dev/manifests/secrets/authentik-oauth-clients.yaml`. Separately, enter
-the matching `CHE_OAUTH_CLIENT_SECRET` value in
-`dev/manifests/secrets/che-oauth-client-secret.yaml`, and run
-`sops --encrypt --in-place` on that file. See that file's own header for
-the exact steps.
-
-**Per-user delegation model** (this note resolves the open cross-reference
-flagged earlier in this section): che-dashboard's backend genuinely does
-forward a logged-in user's own OIDC token straight to the Kubernetes API
-server for per-request calls (confirmed from its actual source, not
-assumed - see [Cluster-wide OIDC / RBAC](#cluster-wide-oidc--rbac) above
-for the full story, including the wrong conclusion this repository
-briefly drew from a narrower, unrelated check in
-`pkg/deploy/gateway/gateway.go`). The `che` `AuthenticationConfiguration`
-`jwt[]` entry on all three control-plane nodes exists specifically so the
-apiserver trusts those forwarded tokens.
-
-That per-request token use is layered on top of a separate delegation
-chain che-operator also runs, per its own ["Configuring cluster roles for
-users"](https://eclipse.dev/che/docs/stable/secure/configuring-cluster-roles-for-users/)
-documentation, for provisioning: che-operator and che-server run as one
-shared privileged service account. `components.cheServer.clusterRoles`
-grants this service account the built-in `edit` ClusterRole directly - not
-left unset, despite an earlier comment here claiming che-operator's own
-defaults were sufficient. That assumption was wrong too, discovered on
-the very first real per-user namespace provisioning attempt: Kubernetes'
-own RBAC escalation-prevention rule blocked `che` from creating the
-`che-user-workspace-edit` RoleBinding below it without holding `edit`
-directly, and then blocked `che-operator` itself from granting `che`
-that role, for the same reason one level up - fixed with a narrowly
-scoped `bind` verb ClusterRole/ClusterRoleBinding for `che-operator` on
-just the `edit` ClusterRole (RBAC's own documented mechanism for an
-operator granting a role broader than what it holds - see
-`checluster.yaml`'s comments for both fixes). This service account
-provisions a per-user
-namespace and a per-user `ServiceAccount`, with RBAC bound through
-`devEnvironments.user.clusterRoles` (see the sizing list above). This
-model does not rely on apiserver-level OIDC trust of the user's own
-token. authentik's "Eclipse Che" OAuth2Provider is unaffected by any of
-this. It only ever authenticates the Che *dashboard* login, a normal
-`authorization_code` browser flow to `/api/oauth/callback`, which
-che-server itself validates. This provider is never a source of
-apiserver-trusted tokens, and nothing in its blueprint config
-(`dev/values/authentik-values.yaml`) assumes otherwise.
-
 ## DNS / external-dns
 
 `coredns` (above) makes hostnames resolve correctly *from inside* the
@@ -476,10 +294,8 @@ DNS entry on pi-hole (`192.168.1.127`), not from this repo:
 LoadBalancer IP), added directly through pi-hole's own v6 REST API. This
 matches at any subdomain depth (dnsmasq's `address=/domain/ip` is a
 suffix match, not the single-label match a standard DNS `*.domain`
-wildcard would give), which is what lets Eclipse Che's dynamic
-per-workspace hostnames (`<workspace>.che.lab.pcenicni.dev`, and
-deeper) resolve with no extra automation at all - see [Eclipse
-Che](#eclipse-che).
+wildcard would give), so hostnames at any depth under
+`lab.pcenicni.dev` resolve with no extra automation.
 
 Every other `lab.pcenicni.dev` name already in pi-hole's plain "Local DNS
 Records" list (the rest of the home lab - NAS, other VMs, the separate
@@ -715,7 +531,7 @@ expects to run:
   address** instead (what the Homepage pod itself queries) - the
   `coredns` Application (see [SSO / authentik](#sso--authentik) above)
   only patches in-cluster resolution for `auth`/`argocd`/`grafana`/
-  `headlamp`/`che`, so every other `*.lab.pcenicni.dev` host doesn't
+  `headlamp`, so every other `*.lab.pcenicni.dev` host doesn't
   resolve from inside the cluster at all, only from the pi-hole wildcard
   on the LAN.
 - **`widgets.yaml`** - the header info widgets (search bar, date/time) -
@@ -778,7 +594,7 @@ credential:
   then add `HOMEPAGE_VAR_QBITTORRENT_USERNAME`/
   `HOMEPAGE_VAR_QBITTORRENT_PASSWORD`.
 
-Profilarr, Bambuddy, Headlamp, and Eclipse Che also use the `siteMonitor` fallback,
+Profilarr, Bambuddy, and Headlamp also use the `siteMonitor` fallback,
 for a different reason: none of them have a Homepage widget type at all
 (https://gethomepage.dev/widgets/) rather than a missing credential.
 

@@ -39,12 +39,11 @@ sequenceDiagram
 
     | Component | Job |
     |---|---|
-    | **Flannel** | Pod network (Talos default) |
+    | **Cilium** | Pod network (VXLAN) and kube-proxy replacement (eBPF) |
     | **MetalLB** | Gives `LoadBalancer` services addresses `192.168.10.240`-`.245` |
     | **Traefik** | Ingress controller and TLS termination |
     | **CoreDNS patch** | Pods resolve lab hostnames straight to Traefik |
     | **WireGuard** (wg-easy) | Remote access VPN on `192.168.10.244` UDP 51820 |
-    | **Cilium** | <span class="pill wip">Staged</span> replacement for Flannel and kube-proxy |
 
 === "Identity and TLS"
 
@@ -79,8 +78,8 @@ flowchart LR
 ```
 
 Every Application uses automated sync with `prune` and `selfHeal`, so
-manual changes in the cluster are reverted. The exception is `cilium`,
-which syncs by hand only.
+manual changes in the cluster are reverted. The exceptions are `cilium`
+and `network-policies`, which sync by hand only.
 
 ## Storage
 

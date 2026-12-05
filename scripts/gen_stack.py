@@ -40,7 +40,7 @@ APPS = {
     "metallb": ("networking", "LoadBalancer IPs on bare metal"),
     "metallb-pool": ("networking", "Address pool 192.168.10.240-245"),
     "coredns": ("networking", "Resolves lab hostnames to Traefik inside the cluster"),
-    "cilium": ("networking", "Staged CNI replacement for Flannel (manual sync)"),
+    "cilium": ("networking", "CNI and kube-proxy replacement (manual sync)"),
     "wireguard": ("networking", "Remote-access VPN (wg-easy)"),
     "metrics-server": ("networking", "Kubernetes Metrics API"),
     # identity and security
