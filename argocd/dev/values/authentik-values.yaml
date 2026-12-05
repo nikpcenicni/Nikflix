@@ -1630,6 +1630,8 @@ additionalObjects:
               pretend_user_exists: true
               show_matched_user: true
               password_stage: !Find [authentik_stages_password.passwordstage, [name, default-authentication-password]]
+              # Shows "Forgot username or password?" (recovery-flow.yaml).
+              recovery_flow: !Find [authentik_flows.flow, [slug, nikflix-recovery-flow]]
           - model: authentik_flows.flow
             id: flow-nikflix-authentication
             identifiers:
@@ -1748,6 +1750,7 @@ additionalObjects:
               domain: authentik-default
             attrs:
               flow_authentication: !KeyOf flow-nikflix-authentication
+              flow_recovery: !Find [authentik_flows.flow, [slug, nikflix-recovery-flow]]
               # Branding themed after https://pcenicni.dev. Files are in the
               # authentik-branding ConfigMap (../manifests/authentik-branding/),
               # mounted at /web/dist/assets/pcenicni.
@@ -1888,6 +1891,7 @@ additionalObjects:
             attrs:
               default: false
               flow_authentication: !KeyOf flow-nikflix-ca-authentication
+              flow_recovery: !Find [authentik_flows.flow, [slug, nikflix-recovery-flow]]
               flow_invalidation: !Find [authentik_flows.flow, [slug, default-invalidation-flow]]
               flow_user_settings: !Find [authentik_flows.flow, [slug, default-user-settings-flow]]
               branding_title: Nikflix
