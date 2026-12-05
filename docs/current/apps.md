@@ -72,5 +72,6 @@ Jellyfin runs on the Mac Mini, outside the cluster.
 |---|---|---|---|---|
 | homepage | `homepage` | Admin dashboard | `dash.` | forward-auth |
 | vikunja | `vikunja` | Task manager | `vikunja.` | OIDC |
+| ntfy | `ntfy` | Push notifications for alerts and apps | `ntfy.` | Own login |
 | helpdesk | `helpdesk` | Frappe Helpdesk (chart `erpnext` + `ghcr.io/frappe/helpdesk`), own MariaDB + Valkey | `helpdesk.` | OIDC (authentik) + own login |
 | opengym | `opengym` | Workout tracker | `gym.` | Passkeys |
