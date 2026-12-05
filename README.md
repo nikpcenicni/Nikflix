@@ -60,7 +60,7 @@ the full commands and checks for each step.
 - **Media:** Seerr, Sonarr, Radarr, Prowlarr, qBittorrent (through a VPN),
   SABnzbd, Bazarr, Profilarr. Jellyfin runs on a Mac Mini outside the
   cluster.
-- **Other:** Homepage, Vikunja, OpenGym, Spoolman, Bambuddy.
+- **Other:** Homepage, Vikunja, OpenGym, Spoolman.
 
 The [applications reference](https://pcenicni.dev/Nikflix/current/apps/)
 lists every Application with its namespace, URL, and login method.
@@ -98,7 +98,7 @@ Each Proxmox node has two NICs, each on its own switch in Rack 1:
 |---|---|
 | `192.168.10.121`-`.126` | Talos dev VMs (CP and worker, helium/neon/argon) |
 | `192.168.10.160:6443` | Kubernetes API endpoint |
-| `192.168.10.240`-`.245` | MetalLB pool. `.240` Traefik, `.244` WireGuard, `.245` Bambuddy |
+| `192.168.10.240`-`.245` | MetalLB pool. `.240` Traefik, `.244` WireGuard |
 | `192.168.1.127` | Pi-hole. Wildcard `*.lab.pcenicni.dev` → `192.168.10.240` |
 | `192.168.50.105` | Interim NAS (NFS for the media stack) |
 

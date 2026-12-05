@@ -732,7 +732,7 @@ additionalObjects:
 
           # Non-media apps behind the same domain-level forward-auth
           # Middleware. Each needs its own proxy provider on the outpost,
-          # or the outpost answers 400 "no app for hostname" (these four
+          # or the outpost answers 400 "no app for hostname" (these
           # were missed when #45 moved to per-app entries).
           - model: authentik_providers_proxy.proxyprovider
             id: provider-homepage
@@ -754,27 +754,6 @@ additionalObjects:
               provider: !KeyOf provider-homepage
               policy_engine_mode: any
               meta_launch_url: "https://dash.lab.pcenicni.dev"
-
-          - model: authentik_providers_proxy.proxyprovider
-            id: provider-bambuddy
-            identifiers:
-              name: "Bambuddy"
-            attrs:
-              name: "Bambuddy"
-              mode: forward_single
-              external_host: "https://bambuddy.lab.pcenicni.dev"
-              authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
-              invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
-          - model: authentik_core.application
-            id: application-bambuddy
-            identifiers:
-              slug: bambuddy
-            attrs:
-              name: Bambuddy
-              slug: bambuddy
-              provider: !KeyOf provider-bambuddy
-              policy_engine_mode: any
-              meta_launch_url: "https://bambuddy.lab.pcenicni.dev"
 
           - model: authentik_providers_proxy.proxyprovider
             id: provider-spoolman
@@ -837,6 +816,5 @@ additionalObjects:
                 - !Find [authentik_providers_proxy.proxyprovider, [name, "Profilarr"]]
                 - !Find [authentik_providers_proxy.proxyprovider, [name, "Seerr"]]
                 - !Find [authentik_providers_proxy.proxyprovider, [name, "Homepage"]]
-                - !Find [authentik_providers_proxy.proxyprovider, [name, "Bambuddy"]]
                 - !Find [authentik_providers_proxy.proxyprovider, [name, "Spoolman"]]
                 - !Find [authentik_providers_proxy.proxyprovider, [name, "WireGuard"]]

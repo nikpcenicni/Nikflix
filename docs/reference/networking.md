@@ -185,7 +185,6 @@ The production design reserves `192.168.10.101`-`.107`. See
 | `192.168.10.240`-`.245` | MetalLB pool for `LoadBalancer` services | `argocd/dev/manifests/metallb-pool/` |
 | `192.168.10.240` | Traefik ingress (every `*.lab.pcenicni.dev` host) | First address MetalLB assigns |
 | `192.168.10.244` | WireGuard VPN (`wg.lab.pcenicni.dev`) | `argocd/dev/values/wireguard-values.yaml` |
-| `192.168.10.245` | Bambuddy virtual printer | `argocd/dev/values/bambuddy-values.yaml` |
 
 ### Other devices the cluster depends on
 

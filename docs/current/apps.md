@@ -69,4 +69,3 @@ Jellyfin runs on the Mac Mini, outside the cluster.
 | vikunja | `vikunja` | Task manager | `vikunja.` | OIDC |
 | opengym | `opengym` | Workout tracker | `gym.` | Passkeys |
 | spoolman | `spoolman` | Filament inventory | `spoolman.` | forward-auth |
-| bambuddy | `bambuddy` | Bambu printer manager; virtual printer on `192.168.10.245` | `bambuddy.` | forward-auth |
