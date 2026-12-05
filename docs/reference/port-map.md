@@ -221,9 +221,16 @@ Rack 3, then delete this section.
       `nic2` is down with no address, and both corosync links are
       connected on every node. `nic0` and `nic1` already had the right
       names.
-- [ ] Delete VLAN 80 in UniFi once nothing else uses it.
-- [ ] Set the native VLANs on Flex A (100) and Flex B (10) in UniFi, then
-      set **Verified** in the tables.
+- [x] Delete VLAN 80 in UniFi (gone by the 2026-12-05 scan).
+- [x] Native VLANs, from the UniFi scan (2026-12-05): the `nic0` ports
+      are on the **Cloud Gateway Fiber** ports 1-3 (native corosync, tagged
+      Block All), the `nic1` ports on Flex `…:84:20` ports 1-3 (native
+      Management). The `nic2` ports (USB adapters, kept) are on Flex
+      `…:b8:da` ports 1-3. See
+      [Set the corosync switch ports](networking.md#set-the-corosync-switch-ports).
+- [ ] Fix the other gaps from the UniFi scan, including the **LDAPS
+      internet forward that Jellyfin uses**. See
+      [Known issues](networking.md#known-issues-unifi-scan-2026-12-05).
 - [x] Record the MACs of `nic0` and `nic1` on each node (2026-12-05):
 
       | Node | `nic0` (1GbE, RTL8111) | `nic1` (2.5GbE, RTL8125) |
@@ -265,3 +272,4 @@ Rack 3, then delete this section.
 | 2026-12-05 | Public ingress: DMZ reverse proxy `192.168.60.10` (planned), Jellyfin published as `nikflix.ca` |
 | 2026-12-05 | Pangolin removed. The DMZ reverse proxy replaces it. Delete its wildcard record |
 | 2026-12-05 | `nic2` retired on all three nodes (config removed, link down). Only VLAN 80's UniFi deletion is left |
+| 2026-12-05 | `nic2` kept after all (USB adapters, pinned by MAC). LLDP and a UniFi scan found the real ports: `nic0` on the gateway ports 1-3, `nic1` and `nic2` on two Flex switches. Talos VM reservations added, VLAN 10 DHCP pool `.130`-`.159`, AMP forward removed. Remaining gaps, including the LDAPS forward, in [Known issues](networking.md#known-issues-unifi-scan-2026-12-05) |
