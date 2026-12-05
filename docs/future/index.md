@@ -8,8 +8,8 @@ The full production design is in
 
 | Area | Today | Target |
 |---|---|---|
-| Proxmox nodes | 3 (helium, neon, argon) | 6 (+ krypton, xenon, radon) and a QDevice tie-breaker |
-| Kubernetes | `dev-noble`: 6 small VMs, 2 per node | Production: 3 control plane on old nodes, 3 workers on new nodes |
+| Proxmox nodes | 3 (helium, neon, argon) | 7 (+ krypton, xenon, radon, oganesson). Odd count, so no QDevice |
+| Kubernetes | `dev-noble`: 6 small VMs, 2 per node | Production: 3 control plane on old nodes, 4 workers on new nodes |
 | Persistent storage | `local-path` (node-local, not replicated) | Longhorn on a dedicated SSD per node, replicated over VLAN 10 (2.5GbE) |
 | Backups | App exports by hand | Longhorn snapshots to S3 (Garage or SeaweedFS) on the NAS |
 | CNI | Flannel + kube-proxy | Cilium with kube-proxy replacement, NetworkPolicy enforced |
@@ -53,16 +53,16 @@ Longhorn on the three control-plane VMs to prove the storage path.
 </div>
 
 <div class="step" markdown>
-### Phase 2 - Add krypton, xenon, radon <span class="pill plan">Planned</span> { data-toc-label="Phase 2 - Add krypton, xenon, radon" }
-Rack, cable, and join them with the
-[add-a-node tutorial](../tutorials/add-a-node.md). Add a QDevice so a
-3-3 split cannot drop quorum.
+### Phase 2 - Add krypton, xenon, radon, oganesson <span class="pill plan">Planned</span> { data-toc-label="Phase 2 - Add krypton, xenon, radon, oganesson" }
+They are already racked and cabled in Rack 1 (U12 to U15). Join them with
+the [add-a-node tutorial](../tutorials/add-a-node.md). At 7 nodes the
+vote count is odd, so the cluster needs no QDevice.
 </div>
 
 <div class="step" markdown>
 ### Phase 3 - Worker VMs and full Longhorn <span class="pill plan">Planned</span> { data-toc-label="Phase 3 - Worker VMs and full Longhorn" }
-Install the 2 TB SSDs first. Join three worker VMs, taint the control
-plane, and spread Longhorn across all six SSDs.
+Install the Longhorn SSDs first. Join four worker VMs, taint the control
+plane, and spread Longhorn across all seven SSDs.
 </div>
 
 <div class="step" markdown>

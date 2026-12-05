@@ -44,7 +44,7 @@ back after a failure.
 
     ---
 
-    The roadmap: a six-node production cluster, Longhorn storage,
+    The roadmap: a seven-node production cluster, Longhorn storage,
     Cilium, and external access.
 
     [:octicons-arrow-right-24: Roadmap](future/index.md)
