@@ -7,16 +7,22 @@ why the network has this design.
 
 ## VLANs
 
-| VLAN | Name | Subnet | Gateway | Tagging on node ports | Carries |
+The VLANs are grouped by role, and ordered by trust inside each group.
+The VLAN ID always matches the third octet of the subnet. See
+[VLAN layout](#vlan-layout) for the rules and the migration from today's
+UniFi setup.
+
+| VLAN | UniFi name | Subnet | Zone | Carries | Status |
 |---|---|---|---|---|---|
-| 10 | Management | `192.168.10.0/24` | `192.168.10.1` | Native (untagged) on `nic1` | Proxmox GUI/API/SSH, Talos VMs, Kubernetes API and pod traffic, MetalLB service IPs, storage traffic (NFS, Longhorn later), corosync fallback (`link1`) |
-| 100 | Corosync | `10.10.100.0/24` | `.1` exists, nodes do not use it | Native (untagged) on `nic0` | Proxmox cluster heartbeat (`link0`) only |
-| 1 | Default LAN | `192.168.1.0/24` | `192.168.1.1` | - | Wired household devices, Pi-hole (`192.168.1.127`) |
-| 20 | Wi-Fi (planned) | `192.168.20.0/24` | `192.168.20.1` | - | Trusted household Wi-Fi clients. See [Client networks](#client-networks) |
-| 30 | IoT (planned) | `192.168.30.0/24` | `192.168.30.1` | - | Smart-home devices. See [Client networks](#client-networks) |
-| 40 | Guest (planned) | `192.168.40.0/24` | `192.168.40.1` | - | Visitor Wi-Fi, internet only. See [Client networks](#client-networks) |
-| 50 | Legacy NAS | `192.168.50.0/24` | - | - | Interim OpenMediaVault NAS that serves the media NFS shares |
-| 80 | Storage (retired) | `192.168.80.0/24` | - | Not on any node port | Nothing. The nodes no longer have a storage NIC. Delete the network in UniFi when nothing else uses it |
+| 1 | Default | `192.168.1.0/24` | Infrastructure | UniFi devices, Pi-hole (`192.168.1.127`) | Exists. Move household devices off it |
+| 10 | Management | `192.168.10.0/24` | Lab | Proxmox GUI/API/SSH (`nic1`, native), Talos VMs, Kubernetes, MetalLB, storage traffic, target NAS, corosync fallback (`link1`) | Exists |
+| 20 | Primary | `192.168.20.0/24` | Trusted clients | Household computers and phones, wired and Wi-Fi | Exists |
+| 30 | IoT | `192.168.30.0/24` | Restricted clients | Smart-home devices | Planned: move from VLAN 40 |
+| 40 | Guest | `192.168.40.0/24` | Untrusted clients | Visitor Wi-Fi, internet only | Planned: create after IoT moves |
+| 50 | Internal | `192.168.50.0/24` | Servers | Interim OpenMediaVault NAS (`192.168.50.105`) | Exists. Review when the MS-03 replaces the NAS |
+| 60 | DMZ | `192.168.60.0/24` | Exposed | Services reachable from the internet | Exists |
+| 80 | Storage | `192.168.80.0/24` | - | Nothing (retired) | Delete |
+| 100 | corosync | `10.10.100.0/24` | Cluster-only | Proxmox cluster heartbeat (`link0`, `nic0`, native). Not routed | Exists |
 
 !!! warning "Native VLANs, not tagged trunks"
     Every node-facing switch port sends and expects **untagged** frames.
@@ -46,7 +52,7 @@ VLAN 80. See [Proxmox cluster architecture](architecture/proxmox.md#per-node-net
 
 | Storage | Network | Path from the nodes |
 |---|---|---|
-| Interim NAS (OpenMediaVault, `192.168.50.105`) | VLAN 50 | Routed through the Cloud Gateway Fiber |
+| Interim NAS (OpenMediaVault, `192.168.50.105`) | VLAN 50 (Internal) | Routed through the Cloud Gateway Fiber |
 | Target NAS (Minisforum MS-03, [Rack 2](../hardware/rack-2-nas.md)) | VLAN 10 (planned) | Same subnet as the nodes, through the core switch. No routing |
 | Longhorn replication (not deployed) | VLAN 10 | Node to node on Flex B |
 
@@ -55,23 +61,50 @@ and does not pass the gateway's routing or its Intrusion Prevention
 System (IPS). The IPS once blocked NFS from one node to the interim NAS
 on VLAN 50.
 
-## Client networks
+## VLAN layout
 
-The household networks for Wi-Fi, smart-home, and guest devices. The
-VLAN ID matches the third octet of the subnet, the same as VLANs 10 and
-50.
+### Rules
 
-!!! note "Planned allocations"
-    VLANs 20, 30, and 40 are planned. Confirm them against the UniFi
-    console before you create them. If a network already exists with other
-    values, record the real values here instead.
+| VLAN IDs | Zone | Rule |
+|---|---|---|
+| 1 | Infrastructure | Network equipment and shared infrastructure services only (UniFi devices, Pi-hole). No user devices |
+| 10-19 | Lab | The Proxmox cluster, its VMs, Kubernetes, and storage the cluster uses |
+| 20-49 | Clients | User devices, most trusted first: 20 trusted, 30 restricted (IoT), 40 untrusted (guest) |
+| 50-69 | Servers | Servers outside the cluster (50), then services exposed to the internet (60) |
+| 100+ | Cluster-only | Networks that only cluster nodes use. Not routed, no DHCP |
 
-| Network | VLAN | Subnet | Gateway | Reserved (static) | DHCP pool | DNS | SSID |
-|---|---|---|---|---|---|---|---|
-| Default LAN | 1 | `192.168.1.0/24` | `.1` | `.2`-`.99` | `.100`-`.254` | Pi-hole `192.168.1.127` | - (wired) |
-| Wi-Fi | 20 | `192.168.20.0/24` | `.1` | `.2`-`.99` | `.100`-`.254` | Pi-hole `192.168.1.127` | Household SSID, WPA3 |
-| IoT | 30 | `192.168.30.0/24` | `.1` | `.2`-`.99` | `.100`-`.254` | Pi-hole `192.168.1.127` | IoT SSID, WPA2/WPA3, 2.4 GHz enabled |
-| Guest | 40 | `192.168.40.0/24` | `.1` | none | `.100`-`.254` | Gateway | Guest SSID, WPA2/WPA3 |
+Each subnet is `192.168.<VLAN>.0/24`, except the cluster-only networks,
+which use `10.10.<VLAN>.0/24`. On every subnet, `.1` is the gateway,
+`.2`-`.99` is for static addresses and DHCP reservations, and `.100`-`.254`
+is the DHCP pool. VLAN 10 keeps its own reservations (see
+[IP address plan](#ip-address-plan)), and VLAN 100 has no DHCP.
+
+### Migration from today's UniFi setup
+
+Today, IoT is on VLAN 40 and there is no guest network. VLAN 10 and VLAN
+100 do not change: renumbering them means new addresses for the whole
+cluster. Do the steps in this order:
+
+1. **Create VLAN 30 (IoT)**, `192.168.30.0/24`. Point the IoT SSID at it.
+   Devices on DHCP move on their next lease. Update any DHCP reservations
+   and any IP addresses that Home Assistant or other integrations use.
+2. **Delete the old IoT network (VLAN 40)** when no device is left on it.
+   Then **create VLAN 40 (Guest)**, `192.168.40.0/24`, with UniFi guest
+   isolation and a guest SSID.
+3. **Delete VLAN 80 (Storage)** after `ansible-playbook
+   playbooks/network.yml` removes the old `nic2` config from the nodes.
+4. **Move household devices off VLAN 1.** Set the switch port profiles of
+   wired household devices to Primary (VLAN 20). Keep UniFi devices and
+   Pi-hole on VLAN 1.
+5. **Set the firewall rules** in [Access between networks](#access-between-networks).
+
+### Client networks
+
+| Network | VLAN | Subnet | DNS | SSID |
+|---|---|---|---|---|
+| Primary | 20 | `192.168.20.0/24` | Pi-hole `192.168.1.127` | Household SSID, WPA3 |
+| IoT | 30 | `192.168.30.0/24` | Pi-hole `192.168.1.127` | IoT SSID, WPA2/WPA3, 2.4 GHz enabled |
+| Guest | 40 | `192.168.40.0/24` | Gateway | Guest SSID, WPA2/WPA3 |
 
 The U7 Lite access point broadcasts the three SSIDs. Its switch port
 carries VLAN 1 native, with VLANs 20, 30, and 40 tagged.
@@ -79,26 +112,36 @@ carries VLAN 1 native, with VLANs 20, 30, and 40 tagged.
 ### Access between networks
 
 Set these rules in the UniFi firewall (zone-based firewall). Return
-traffic for an allowed connection is always allowed.
+traffic for an allowed connection is always allowed. VLAN 100 is not
+routed, so it is not in the table.
 
-| From \ To | Internet | Default LAN (1) | Management (10) | Wi-Fi (20) | IoT (30) | Guest (40) |
-|---|---|---|---|---|---|---|
-| **Default LAN (1)** | Allow | - | Allow | Allow | Allow | Block |
-| **Wi-Fi (20)** | Allow | DNS only (Pi-hole) | Lab services only: Traefik `192.168.10.240` (80, 443), Jellyfin on the Mac Mini | - | Allow (control and casting) | Block |
-| **IoT (30)** | Allow | DNS only (Pi-hole) | Block | Block | - | Block |
-| **Guest (40)** | Allow | Block | Block | Block | Block | - |
+| From \ To | Internet | Infra (1) | Mgmt (10) | Primary (20) | IoT (30) | Guest (40) | Internal (50) | DMZ (60) |
+|---|---|---|---|---|---|---|---|---|
+| **Infra (1)** | Allow | - | Block | Block | Block | Block | Block | Block |
+| **Mgmt (10)** | Allow | Allow | - | Block | Allow | Block | Allow (NFS) | Allow |
+| **Primary (20)** | Allow | DNS only | Lab services only | - | Allow | Block | Allow (SMB) | Allow |
+| **IoT (30)** | Allow | DNS only | Block | Block | - | Block | Block | Block |
+| **Guest (40)** | Allow | Block | Block | Block | Block | - | Block | Block |
+| **Internal (50)** | Allow | DNS only | Block | Block | Block | Block | - | Block |
+| **DMZ (60)** | Allow | DNS only | Block | Block | Block | Block | Block | - |
 
-- **Management (10)** stays admin-only. To manage Proxmox, Talos, or
-  UniFi from a Wi-Fi device, use the WireGuard VPN, or make the rule
-  above match only your admin devices.
-- **IoT (30)** cannot start a connection to any other private network. If
-  Home Assistant runs on a different VLAN, allow Home Assistant to IoT,
-  not IoT to Home Assistant.
+- **Lab services only** means Traefik `192.168.10.240` (80, 443) and
+  Jellyfin on the Mac Mini. To manage Proxmox, Talos, or UniFi from
+  Primary, use the WireGuard VPN, or make the rule match only your admin
+  devices.
+- **Mgmt (10) to Internal (50)** carries NFS from the Talos VMs to the
+  interim NAS. Keep the IPS detection exclusion for this path (see
+  [Storage traffic and the NAS](#storage-traffic-and-the-nas)).
+- **Mgmt (10) to IoT (30)** lets Home Assistant control IoT devices, if it
+  runs in the cluster. IoT cannot start a connection to any private
+  network.
+- **DMZ (60)** cannot start a connection to any private network. Expose
+  services there, not on VLAN 10.
 - **Guest (40)** uses UniFi guest isolation and client device isolation.
   It does not use Pi-hole, so it never sees the `*.lab.pcenicni.dev`
   wildcard.
 - **mDNS:** turn on the mDNS reflector for VLANs 20 and 30 only, so
-  Wi-Fi devices can find cast and AirPlay targets on IoT.
+  Primary devices can find cast and AirPlay targets on IoT.
 
 ## IP address plan
 
