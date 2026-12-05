@@ -435,6 +435,10 @@ in git:
 | SABnzbd | `/data/usenet/incomplete`, `/data/usenet/complete`, categories `tv`/`movies`/`music`/`books` |
 | Sonarr / Radarr | root `/data/media/tv` / `/data/media/movies`; qBittorrent + SABnzbd download clients, category `tv` / `movies` |
 | Seerr | Sonarr/Radarr servers defaulting to those roots, profile 1080p Balanced |
+| Sonarr naming (TRaSH, Plex/Emby id style - matches the existing library) | series `{Series TitleYear} {tvdb-{TvdbId}}`, `Season {season:00}`, standard/daily/anime episode formats from TRaSH (anime: absolute number, bit depth, audio languages), multi-episode *Prefixed Range*, smart colon replacement |
+| Radarr naming (TRaSH) | folder `{Movie CleanTitle} ({Release Year}) {tmdb-{TmdbId}}`, file with `{tmdb-}`, `{edition-}`, custom formats, quality, HDR, audio, codec, release group |
+| Sonarr / Radarr media management | rename on, import extra files (`srt`), propers/repacks *Do not prefer* (custom formats decide), hardlinks preferred (copies until the single `/data` export exists) |
+| Anime roots | Sonarr `/data/media/anime`. Radarr `/data/media/movies-anime` is **not added yet**: the NAS folder is `root:root 755`. On the NAS: `chown 1000:100 .../media/movies-anime && chmod 2775 .../media/movies-anime`, then add the root folder |
 
 qBittorrent skips its WebUI login for the pod network
 (`[WebUI] AuthSubnetWhitelist=10.244.0.0/16` in `qBittorrent.conf`), so
