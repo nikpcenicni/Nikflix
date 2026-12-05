@@ -304,7 +304,7 @@ UniFi (*Client Devices*, filter *Fixed IP*).
 
 | Issue | Why it matters | Fix |
 |---|---|---|
-| **LDAPS is forwarded from the internet:** WAN 636 → `192.168.50.190` | Jellyfin needs LDAPS for its logins, so the forward stays for now. But any host on the internet can reach the LDAP server | Jellyfin (Mac mini `192.168.50.155`) and the LDAP server are on the same VLAN. Add a Pi-hole record `ldaps.pcenicni.ca` → `192.168.50.190`, make the Mac mini use only Pi-hole for DNS (the Internal network also hands out `1.1.1.1`), test a Jellyfin login, then turn off the forward. Until then, limit the forward's source IPs if you can |
+| **LDAPS is forwarded from the internet:** WAN 636 → `192.168.50.190` (legacy authentik) | Any host on the internet can reach the legacy LDAP server. Since 2026-12-05 Jellyfin uses the cluster's LDAP outpost (`ldaps://ldap.lab.pcenicni.dev:636` via Traefik, LAN only, allow-listed to the Mac mini), so nothing needs this forward | Delete the forward when the legacy authentik is retired (after one to two weeks without Jellyfin login problems) |
 | The `ldap` forward (WAN 386) still exists, turned off | Nothing listens on 386 (plain LDAP is on 389) | Delete it |
 | All VLANs are in one firewall zone ("Internal") | Nothing in [Access between networks](#access-between-networks) is enforced: IoT and the DMZ can reach Management and the NAS | Create the zones and rules, after the [migration](#migration-from-todays-unifi-setup) |
 | Corosync (VLAN 100) is routed (gateway `.1`, internet on) | The design says not routed | Turn off internet access for the network, or block it in the firewall |
@@ -505,7 +505,7 @@ inbound port forward is needed for those certificates.
 
 | WAN port | Goes to | What it is |
 |---|---|---|
-| TCP 80, 443 | `192.168.60.20` | Nginx Proxy Manager (a VM on `mercury`, DMZ VLAN 60). It publishes the legacy stack's web services, for example `auth.pcenicni.ca` and `jellyfin.pcenicni.ca` |
+| TCP 80, 443 | `192.168.60.20` | Nginx Proxy Manager (a VM on `mercury`, DMZ VLAN 60). It publishes the legacy stack's web services, for example `auth.pcenicni.ca`, `nikflix.ca` (Jellyfin) and `jellyfin.pcenicni.ca` |
 | TCP/UDP 636 | `192.168.50.190` | LDAPS for Jellyfin's logins (to fix later) |
 | UDP 51820 | `192.168.10.244` | WireGuard VPN (a firewall policy, not a port forward) |
 
