@@ -289,13 +289,6 @@ configMaps:
                 href: https://gym.lab.pcenicni.dev
                 description: Gym & bodyweight workout tracker
                 siteMonitor: http://opengym.opengym.svc.cluster.local:80
-            - Spoolman:
-                icon: spoolman.png
-                href: https://spoolman.lab.pcenicni.dev
-                description: Filament spool inventory
-                widget:
-                  type: spoolman
-                  url: http://spoolman.spoolman.svc.cluster.local:8000
         - Monitoring:
             - Cluster:
                 icon: kubernetes.png

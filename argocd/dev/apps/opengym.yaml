@@ -1,6 +1,6 @@
 # openGym - self-hosted gym/bodyweight workout tracker
 # (duartesantos8/opengym). Values in ../values/opengym-values.yaml. Same
-# two-source bjw-s/app-template shape as spoolman/profilarr/etc.
+# two-source bjw-s/app-template shape as maintainerr/profilarr/etc.
 #
 # Two containers in one pod: `api` (Go backend, port 3000) and `web`
 # (nginx frontend, port 80). They communicate over localhost since they

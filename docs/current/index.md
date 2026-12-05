@@ -35,7 +35,7 @@ development cluster, <code>dev-noble</code>.</p>
 
     ---
 
-    The media stack, Homepage, Vikunja, Spoolman, and every other
+    The media stack, Homepage, Vikunja, Helpdesk, and every other
     Application with its URL.
 
 </div>
@@ -60,7 +60,7 @@ flowchart TB
     end
     subgraph apps["Applications"]
         direction LR
-        Media["Media stack"] ~~~ Home["Homepage"] ~~~ Other["Vikunja · Spoolman · ..."]
+        Media["Media stack"] ~~~ Home["Homepage"] ~~~ Other["Vikunja · Helpdesk · ..."]
     end
     NAS[("NAS · NFS")]
     MM["Mac Mini · Jellyfin"]

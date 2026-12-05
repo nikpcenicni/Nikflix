@@ -26,12 +26,12 @@ uses.
 
 !!! danger "Application data is not backed up by this repository"
     Every app (authentik's PostgreSQL, the *arr databases, Vikunja,
-    Spoolman, Grafana, and others) stores its data on `local-path`
+    Helpdesk's MariaDB, Grafana, and others) stores its data on `local-path`
     volumes **inside the Talos VM disk** on the node that runs the pod.
     If you lose a VM disk, you lose that data. Longhorn and its S3
     backups are planned but not built. Until then, back up the
     important apps' own exports (for example Sonarr/Radarr
-    *System → Backup*, Spoolman's nightly backup file) to the NAS.
+    *System → Backup*) to the NAS.
 
 ## Pick your scenario
 
