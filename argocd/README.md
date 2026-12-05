@@ -538,8 +538,11 @@ SABnzbd (Config > Servers).
     existing one.
 - **Maintainerr** - configured 2026-12-05 (stored in its own database on
   its PVC, not in git):
-  - Media server: Jellyfin "Openflix" (`jellyfin.pcenicni.ca`), plus
-    Seerr (`pcenicni.ca`) and Tracearr - the *other* stack's, set by hand.
+  - Media server: Jellyfin "Openflix" (`jellyfin.pcenicni.ca`) and
+    Tracearr - the *other* stack's, set by hand.
+  - Seerr: this cluster's (`http://seerr.media.svc.cluster.local:5055`,
+    API key from Seerr's Settings > General). Changed from the other
+    stack's Seerr on 2026-12-05.
   - Sonarr/Radarr: this cluster's (`Sonarr (dev)`, `Radarr (dev)`, in-cluster
     Service URLs). They manage none of the Openflix library, so any
     Sonarr/Radarr action would find nothing to act on.
