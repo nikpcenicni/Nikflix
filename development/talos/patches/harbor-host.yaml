@@ -1,0 +1,15 @@
+# Harbor host entry - apply to ALL six nodes, together with the node's own
+# patch (same as patches/cilium.yaml and patches/kubelet-image-gc.yaml).
+#
+# The nodes do not use Pi-hole, and public DNS has no *.lab.pcenicni.dev
+# record, so containerd could not resolve registry.lab.pcenicni.dev to pull
+# images from Harbor. This entry points it at Traefik (MetalLB
+# 192.168.10.240), which routes it to Harbor with its Let's Encrypt
+# certificate. First needed 2026-12-05 for the Tracearr image (see
+# argocd/dev/values/tracearr-values.yaml). Applies without a reboot.
+machine:
+  network:
+    extraHostEntries:
+      - ip: 192.168.10.240
+        aliases:
+          - registry.lab.pcenicni.dev
