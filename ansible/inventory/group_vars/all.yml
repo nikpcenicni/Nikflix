@@ -54,9 +54,14 @@ auditd_enabled: true
 pve_corosync_vlan: 100
 pve_corosync_subnet_prefix: 24
 
-# The 2.5GbE NIC (nic1/vmbr0, VLAN 10) carries management, VM, and storage
-# traffic, and the corosync fallback link. The storage network (VLAN 80 on
-# nic2) is retired - roles/network/tasks/retire_storage.yml removes it.
+# The 2.5GbE NIC (nic1/vmbr0, VLAN 10) carries management and VM traffic,
+# and the corosync fallback link.
+#
+# Storage network: nic2 (USB 2.5GbE, r1-storage switch), cluster-only like
+# corosync - native VLAN on the switch port, no gateway, no DHCP. Per-node
+# pve_storage_ip is in inventory/host_vars/<host>.yml.
+pve_storage_vlan: 110
+pve_storage_subnet_prefix: 24
 #
 # To pin a NIC name to a MAC after a NIC swap, set this in host_vars (see
 # roles/network/tasks/nic_naming.yml). Applies at the next reboot.

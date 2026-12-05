@@ -141,6 +141,7 @@ def load_proxmox():
             "id": name,
             "mgmt_ip": hv["ansible_host"],
             "corosync_ip": host_vars.get("pve_corosync_ip"),
+            "storage_ip": host_vars.get("pve_storage_ip"),
             "nic_overrides": sorted((host_vars.get("pve_nic_mac_overrides") or {}).keys()),
             "founder": i == 0,
             "status": "running",
@@ -157,9 +158,11 @@ def load_proxmox():
         "vlans": [
             {"id": 10, "name": "Management", "subnet": "192.168.10.0/24", "nic": "nic1 / vmbr0 (2.5GbE)",
              "switch": "r1-mgmt (USW Flex 2.5G 8), ports 1-3",
-             "carries": "Proxmox GUI/API, Talos VMs, K8s API, MetalLB, storage traffic, corosync fallback (link1)"},
+             "carries": "Proxmox GUI/API, Talos VMs, K8s API, MetalLB, VM storage traffic, corosync fallback (link1)"},
             {"id": gv.get("pve_corosync_vlan", 100), "name": "Corosync", "subnet": "10.10.100.0/24", "nic": "nic0 (1GbE)",
              "switch": "Cloud Gateway Fiber, ports 1-3", "carries": "Proxmox cluster heartbeat (link0) only"},
+            {"id": gv.get("pve_storage_vlan", 110), "name": "Storage", "subnet": "10.10.110.0/24", "nic": "nic2 (USB 2.5GbE)",
+             "switch": "r1-storage (USW Flex 2.5G 8), ports 1-3", "carries": "Storage traffic between the Proxmox hosts (nodes only for now)"},
         ],
         "nodes": nodes,
     }

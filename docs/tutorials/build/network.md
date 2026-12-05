@@ -8,10 +8,8 @@ Each node has two cluster NICs, each on its own switch. In this lab:
 | NIC | Connects to | Native VLAN | Carries |
 |---|---|---|---|
 | `nic0` 1GbE onboard | Cloud Gateway Fiber, ports 1-3 | 100 (tagged: Block All) | Corosync only |
-| `nic1` 2.5GbE M.2 → `vmbr0` | `r1-mgmt` (USW Flex 2.5G 8), ports 1-3 | 10 | Management, VMs, Kubernetes, storage, corosync fallback |
-
-A third NIC (`nic2`, USB) per node goes to a second Flex switch. It has
-no job yet, so this step does not need it.
+| `nic1` 2.5GbE M.2 → `vmbr0` | `r1-mgmt` (USW Flex 2.5G 8), ports 1-3 | 10 | Management, VMs, Kubernetes, VM storage traffic, corosync fallback |
+| `nic2` USB 2.5GbE | `r1-storage` (USW Flex 2.5G 8), ports 1-3 | 110 (tagged: Block All) | Storage between the hosts |
 
 ## Procedure
 
@@ -22,12 +20,14 @@ no job yet, so this step does not need it.
     |---|---|---|---|
     | Management | 10 | `192.168.10.0/24` | On, pool `.130`-`.159` only (turn off *Auto-Scale Network* to edit it). This keeps the nodes, VMs, API address and MetalLB pool outside the pool |
     | Corosync | 100 | `10.10.100.0/24` | Off |
+    | storage | 110 | `10.10.110.0/24` | Off. Router: *Third-party Gateway* (VLAN only, not routed) |
 
 2. Set the native VLAN of each node-facing port, as in the
    [port map](../../reference/networking.md#physical-port-map):
 
     - `nic0` ports → native VLAN **100**, tagged VLANs **Block All**.
     - `nic1` ports → native VLAN **10**.
+    - `nic2` ports → native VLAN **110**, tagged VLANs **Block All**.
 
 3. Cable each node: `nic0` (1GbE onboard) to a corosync port, `nic1`
    (2.5GbE M.2) to the management switch. Use the same port number for

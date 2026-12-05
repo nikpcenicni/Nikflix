@@ -1,0 +1,47 @@
+---
+# Storage network on nic2 (the USB 2.5GbE adapter, cabled to the r1-storage
+# switch). VLAN pve_storage_vlan is the native (untagged) VLAN on those
+# switch ports, so the IP goes straight on nic2, like corosync on nic0 - no
+# 802.1Q sub-interface. Cluster-only network: no gateway, no DHCP, not
+# routed. Only the Proxmox hosts use it for now; when VMs or the NAS join,
+# turn nic2 into a bridge (vmbr1) instead.
+
+# The installer wrote an `iface <name> inet manual` placeholder for every
+# NIC it found. Keep nic2's (the GUI shows it) and drop the one for its old
+# enx<MAC> name (the name is pinned to nic2 now - see nic_naming.yml).
+- name: Declare nic2 in /etc/network/interfaces
+  ansible.builtin.lineinfile:
+    path: /etc/network/interfaces
+    line: "iface nic2 inet manual"
+    insertafter: '^iface nic0 inet manual'
+
+- name: Remove placeholders for old enx<MAC> NIC names
+  ansible.builtin.lineinfile:
+    path: /etc/network/interfaces
+    regexp: '^iface enx[0-9a-f]{12} inet manual\s*$'
+    state: absent
+
+- name: Configure the storage interface
+  ansible.builtin.template:
+    src: storage.j2
+    dest: /etc/network/interfaces.d/storage
+    owner: root
+    group: root
+    mode: "0644"
+  register: storage_iface_conf
+
+# Same as corosync.yml: ifreload only touches interfaces whose config
+# changed, so nic1/vmbr0 (management) is not affected.
+- name: Apply network config
+  ansible.builtin.command: ifreload -a
+  when: storage_iface_conf.changed
+
+- name: Verify storage interface is up with its address
+  ansible.builtin.command: "ip -br addr show nic2"
+  register: storage_iface_state
+  changed_when: false
+  # Nothing is applied in --check mode, so there is nothing to verify.
+  when: not ansible_check_mode
+  until: "'UP' in storage_iface_state.stdout and pve_storage_ip in storage_iface_state.stdout"
+  retries: 5
+  delay: 2

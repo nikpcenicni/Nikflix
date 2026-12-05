@@ -27,6 +27,29 @@
   ansible.builtin.command: update-initramfs -u -k all
   when: nic_link_files.changed
 
+# A pinned NIC that is still up under another name (for example
+# enx00e04c680159 before the first reboot) can be renamed live - but only
+# if it carries nothing: no IPv4 address and no bridge (master). This can
+# never touch nic1, which carries vmbr0. Otherwise the reboot does it.
+- name: Rename idle pinned NICs live
+  ansible.builtin.shell: |
+    set -eu
+    want={{ item.key }}; mac={{ item.value | lower }}
+    [ -e "/sys/class/net/$want" ] && exit 0
+    cur=$(grep -lx "$mac" /sys/class/net/*/address 2>/dev/null | head -1 | cut -d/ -f5)
+    [ -n "$cur" ] || exit 0
+    if ip -4 -o addr show dev "$cur" | grep -q . || [ -e "/sys/class/net/$cur/master" ]; then
+      echo "busy:$cur"; exit 0
+    fi
+    ip link set "$cur" down
+    ip link set "$cur" name "$want"
+    echo "renamed:$cur"
+  loop: "{{ pve_nic_mac_overrides | default({}) | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  register: nic_live_rename
+  changed_when: "'renamed:' in nic_live_rename.stdout"
+
 - name: Report that a reboot applies the new NIC names
   ansible.builtin.debug:
     msg: "NIC naming rules changed on {{ inventory_hostname }}. Reboot the node to apply them."

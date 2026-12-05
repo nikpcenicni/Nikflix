@@ -27,6 +27,7 @@ These are the networks configured in UniFi today.
 | 50 | Internal | `192.168.50.0/24` | `.6`-`.95` | Pi-hole, then `1.1.1.1`; domain `lab.pcenicni.dev` | Off | Servers outside the cluster: the `mercury` Proxmox host and its VMs (OMV NAS, legacy authentik, legacy media stack), Mac mini |
 | 60 | DMZ | `192.168.60.0/24` | `.6`-`.254` | Pi-hole | On | Nginx Proxy Manager `192.168.60.20` (public reverse proxy) |
 | 100 | corosync | `10.10.100.0/24` | DHCP off | - | Off | Proxmox cluster heartbeat (`link0`, `nic0`) |
+| 110 | storage | `10.10.110.0/24` | DHCP off | - | Off | Storage traffic between the Proxmox hosts (`nic2`). **Not in UniFi yet**: see [Set up the storage network](#set-up-the-storage-network) |
 
 - There is no VLAN 30 and no guest network. VLAN 80 (storage) is
   deleted.
@@ -55,19 +56,21 @@ the SSIDs.
 | IoT SSID | IOT (40) | WPA2 | 2.4 GHz |
 | Printer SSID (hidden) | Internal (50) | WPA2 | 2.4 GHz |
 
-### Why two networks per node
+### Networks per node
 
-Each node has two cluster NICs, and each port carries one native VLAN.
-So the cluster uses two networks:
+Each node has three NICs, and each port carries one native VLAN. So the
+cluster uses three networks:
 
 - **Corosync (VLAN 100) on the 1GbE NIC.** Corosync needs low and steady
   latency, not bandwidth. A dedicated link with no other traffic gives it
   that. If the link fails, corosync falls back to `link1` on VLAN 10.
-- **Everything else (VLAN 10) on the 2.5GbE NIC.** VM, Kubernetes, and
-  storage traffic need bandwidth, and share this link.
-
-Each node also has a third NIC (`nic2`, a USB 2.5GbE adapter) that is
-cabled but has no job yet. See [Per-node cabling](#per-node-cabling).
+- **Management, VMs and Kubernetes (VLAN 10) on the 2.5GbE M.2 NIC.**
+  This link needs bandwidth. The Talos VMs' storage traffic (NFS to the
+  NAS) also uses it for now.
+- **Storage between the hosts (VLAN 110) on the USB 2.5GbE NIC
+  (`nic2`).** Cluster-only like corosync: no gateway, no DHCP. Only the
+  Proxmox hosts are on it for now (`10.10.110.10`, `.20`, `.30`). When the
+  VMs or the NAS join, `nic2` becomes a bridge (`vmbr1`).
 
 ### Storage traffic and the NAS
 
@@ -75,7 +78,8 @@ cabled but has no job yet. See [Per-node cabling](#per-node-cabling).
 |---|---|---|
 | Interim NAS (OpenMediaVault VM on `mercury`, `192.168.50.105`) | VLAN 50 (Internal) | Routed through the Cloud Gateway Fiber |
 | Target NAS (Minisforum MS-03, [Rack 2](../hardware/rack-2-nas.md)) | VLAN 10 (planned) | Same subnet as the nodes. No routing |
-| Longhorn replication (not deployed) | VLAN 10 | Node to node on the management Flex switch |
+| Between the Proxmox hosts | VLAN 110 (storage) | Node to node on `r1-storage`, `nic2`. No routing |
+| Longhorn replication (not deployed) | VLAN 110 when the VMs join it; VLAN 10 until then | Node to node |
 
 Put the target NAS on VLAN 10. Then NFS traffic stays on the switches
 and does not pass the gateway's routing or its Intrusion Prevention
@@ -203,15 +207,15 @@ in the table.
 
 The node addresses are static (set on the node, not by DHCP).
 
-| Node | Location | Management (VLAN 10, `nic1` / `vmbr0`) | Corosync (VLAN 100, `nic0`) | Status |
-|---|---|---|---|---|
-| helium | Rack 1, U9 | `192.168.10.10` | `10.10.100.10` | Active, cluster founder |
-| neon | Rack 1, U10 | `192.168.10.20` | `10.10.100.20` | Active |
-| argon | Rack 1, U11 | `192.168.10.30` | `10.10.100.30` | Active |
-| krypton | Rack 1, U12 | `192.168.10.40` | `10.10.100.40` | Planned |
-| xenon | Rack 1, U13 | `192.168.10.50` | `10.10.100.50` | Planned |
-| radon | Rack 1, U14 | `192.168.10.60` | `10.10.100.60` | Planned |
-| oganesson | Rack 1, U15 | `192.168.10.70` | `10.10.100.70` | Planned |
+| Node | Location | Management (VLAN 10, `nic1` / `vmbr0`) | Corosync (VLAN 100, `nic0`) | Storage (VLAN 110, `nic2`) | Status |
+|---|---|---|---|---|---|
+| helium | Rack 1, U9 | `192.168.10.10` | `10.10.100.10` | `10.10.110.10` | Active, cluster founder |
+| neon | Rack 1, U10 | `192.168.10.20` | `10.10.100.20` | `10.10.110.20` | Active |
+| argon | Rack 1, U11 | `192.168.10.30` | `10.10.100.30` | `10.10.110.30` | Active |
+| krypton | Rack 1, U12 | `192.168.10.40` | `10.10.100.40` | `10.10.110.40` | Planned |
+| xenon | Rack 1, U13 | `192.168.10.50` | `10.10.100.50` | `10.10.110.50` | Planned |
+| radon | Rack 1, U14 | `192.168.10.60` | `10.10.100.60` | `10.10.110.60` | Planned |
+| oganesson | Rack 1, U15 | `192.168.10.70` | `10.10.100.70` | `10.10.110.70` | Planned |
 
 ### Talos VMs (development cluster)
 
@@ -303,7 +307,7 @@ UniFi (*Client Devices*, filter *Fixed IP*).
 | Wi-Fi is WPA2 only; no guest SSID; the printer SSID is on the server VLAN 50 | Weaker Wi-Fi security; printer on the server network | WPA3 (transition mode), guest SSID, move the printer to IoT |
 | mDNS is on for Default, Primary, IOT and DMZ | The design says 20 and 30 only | Turn it off for Default and DMZ |
 | About 15 stale DHCP reservations | Old Talos VMs and old node addresses on VLANs 1 and 50. For example, "Krypton" `192.168.1.70` is helium's `nic0` MAC | Delete them |
-| The `nic2` ports send VLAN 10 untagged and every other VLAN tagged | `nic2` has no job yet | Allow only the VLAN `nic2` will need |
+| The storage network (VLAN 110) is not in UniFi yet. The `r1-storage` ports send VLAN 10 untagged and every other VLAN tagged | The storage addresses work, but on VLAN 10's segment | [Set up the storage network](#set-up-the-storage-network) |
 | Argon's `nic2` links at 1 Gb/s | The others link at 2.5 Gb/s | Check the cable |
 | Gateway port 5 has a 10G link, but UniFi shows no LAN device or client on it | It is the gateway's 10G RJ45 port, the usual WAN port on this model, so it is probably the Ebox or Internet 2 uplink | Confirm which WAN uses it, then record it |
 
@@ -329,7 +333,7 @@ graph TB
     subgraph nodes["helium · neon · argon"]
         N0["nic0 · 1GbE · corosync"]
         N1["nic1 · 2.5GbE · vmbr0"]
-        N2["nic2 · USB 2.5GbE · no job"]
+        N2["nic2 · USB 2.5GbE · storage"]
     end
     WAN --- GW
     GW ---|"SFP+ 1 ↔ SFP+ 2 · 10G"| Core
@@ -341,7 +345,7 @@ graph TB
     Core ---|"SFP+ 1 · 10G"| FP
     Core ---|"port 1 · 10G"| MAC
     FM ---|"ports 1–3 · native VLAN 10"| N1
-    FN ---|"ports 1–3 · native VLAN 10"| N2
+    FN ---|"ports 1–3 · VLAN 110 (planned)"| N2
     FP ---|"port 8 · 2.5G"| F5
     F5 ---|"port 2 · 1G"| LT
     LT ---|"port 2"| U6
@@ -356,21 +360,23 @@ Verified with LLDP on each node and with the UniFi port tables
 |---|---|---|---|---|---|---|
 | helium | `nic0` | 1GbE onboard | Cloud Gateway Fiber, port 1 | 100 | 1G | `10.10.100.10` |
 | helium | `nic1` (`vmbr0`) | 2.5GbE M.2 adapter | `r1-mgmt`, port 1 | 10 | 2.5G | `192.168.10.10` |
-| helium | `nic2` | USB 2.5GbE adapter | `r1-storage`, port 1 | 10 (all others tagged) | 2.5G | none |
+| helium | `nic2` | USB 2.5GbE adapter | `r1-storage`, port 1 | 10 today, 110 planned | 2.5G | `10.10.110.10` |
 | neon | `nic0` | 1GbE onboard | Cloud Gateway Fiber, port 2 | 100 | 1G | `10.10.100.20` |
 | neon | `nic1` (`vmbr0`) | 2.5GbE M.2 adapter | `r1-mgmt`, port 2 | 10 | 2.5G | `192.168.10.20` |
-| neon | `nic2` | USB 2.5GbE adapter | `r1-storage`, port 2 | 10 (all others tagged) | 2.5G | none |
+| neon | `nic2` | USB 2.5GbE adapter | `r1-storage`, port 2 | 10 today, 110 planned | 2.5G | `10.10.110.20` |
 | argon | `nic0` | 1GbE onboard | Cloud Gateway Fiber, port 3 | 100 | 1G | `10.10.100.30` |
 | argon | `nic1` (`vmbr0`) | 2.5GbE M.2 adapter | `r1-mgmt`, port 3 | 10 | 2.5G | `192.168.10.30` |
-| argon | `nic2` | USB 2.5GbE adapter | `r1-storage`, port 3 | 10 (all others tagged) | 1G | none |
+| argon | `nic2` | USB 2.5GbE adapter | `r1-storage`, port 3 | 10 today, 110 planned | 1G | `10.10.110.30` |
 
 The node side of each link calls the gateway ports `eth0` to `eth2` in
 LLDP; UniFi shows them as ports 1 to 3.
 
-`nic2` is cabled but has no address and no job. The `network` role pins
-the name `nic2` to each adapter's MAC (`pve_nic_mac_overrides` in
-`ansible/inventory/host_vars/`). Before `nic2` gets a job, set its
-switch ports to only the VLAN it needs.
+`nic2` carries the storage network. The `network` role pins the name
+`nic2` to each adapter's MAC (`pve_nic_mac_overrides` in
+`ansible/inventory/host_vars/`) and puts the storage address on it
+(`pve_storage_ip`). Until the `r1-storage` ports are moved to VLAN 110,
+the storage addresses share VLAN 10's segment. They work, but they are
+not separated yet.
 
 ### Per-switch port assignments
 
@@ -445,6 +451,33 @@ port settings. The cluster keeps quorum on `link1` while you fix it.
 If instead `link1` goes down, or the node's `192.168.10.x` address stops
 answering, you changed the `nic1` (management) port: set it back to
 Native VLAN Management (10) at once.
+
+### Set up the storage network
+
+The nodes already have their storage addresses (Ansible, 2026-12-05).
+Only the UniFi side is left:
+
+1. **Create the network.** *Settings → Networks → New Virtual Network*:
+    - Name `storage`, VLAN ID **110**.
+    - Router: **Third-party Gateway** (UniFi calls this a VLAN-only
+      network). UniFi then gives it no gateway and no DHCP, so it is not
+      routed, as the design wants.
+2. **Move the `r1-storage` ports, one at a time** (ports 1 to 3):
+    - Native VLAN / Network: **storage (110)**.
+    - Tagged VLAN Management: **Block All**.
+3. **Check** after all three ports are done. While only some ports are
+   moved, the storage pings between moved and unmoved nodes fail. That is
+   expected, and nothing uses the network yet. Corosync and management
+   are not affected:
+
+    ```sh
+    for ip in 10.10.110.10 10.10.110.20 10.10.110.30; do
+      ping -c2 -W2 -I nic2 $ip >/dev/null && echo "$ip ok" || echo "$ip FAIL"
+    done
+    timeout 10 tcpdump -nn -e -i nic2 -c 10    # no "vlan" in the lines
+    ```
+
+Do not touch the `r1-mgmt` ports: they carry management and the VMs.
 
 ## DNS
 
