@@ -169,3 +169,101 @@ spec:
     - ports:
         - port: 443
           protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-intra-namespace
+  namespace: ballast
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: {}
+  egress:
+    - to:
+        - podSelector: {}
+---
+# Kubernetes API server. Cilium rewrites the kubernetes Service
+# (10.96.0.1:443) to a control-plane node IP on 6443; with
+# policyCIDRMatchMode=nodes this ipBlock matches those node IPs.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-kube-apiserver-egress
+  namespace: ballast
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 192.168.10.0/24
+      ports:
+        - port: 6443
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-webhook-ingress
+  namespace: ballast
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    # From any source, port only. The caller is kube-apiserver, which runs
+    # in the host network namespace of a control-plane node - it is not a
+    # pod in kube-system, so a namespaceSelector never matches it. The
+    # webhook itself is TLS-authenticated.
+    - ports:
+        - port: 9443
+          protocol: TCP
+---
+# Homepage widgets and siteMonitor checks call this namespace's Services.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-homepage-ingress
+  namespace: bambuddy
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: homepage
+---
+# Bambuddy's virtual printer is a MetalLB LoadBalancer Service
+# (192.168.10.245). The slicer connects from the LAN; Cilium SNATs
+# traffic forwarded between nodes to the node IP, which is also in
+# 192.168.0.0/16.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-lan-ingress
+  namespace: bambuddy
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 192.168.0.0/16
+---
+# Homepage widgets and siteMonitor checks call this namespace's Services.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-homepage-ingress
+  namespace: opengym
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: homepage

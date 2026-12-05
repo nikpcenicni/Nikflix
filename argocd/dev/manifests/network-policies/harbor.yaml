@@ -89,3 +89,22 @@ spec:
     - ports:
         - port: 443
           protocol: TCP
+---
+# Calls to *.lab.pcenicni.dev (e.g. OIDC against auth.lab.pcenicni.dev).
+# CoreDNS points those names at Traefik's LoadBalancer IP, and Cilium's
+# socket load balancer rewrites the connection to the Traefik pod itself
+# (port 8443, not 443) before policy is checked - so a plain "port 443"
+# egress rule does not cover it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-traefik-egress
+  namespace: harbor
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik

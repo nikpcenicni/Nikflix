@@ -56,12 +56,15 @@ Each app namespace starts with `default-deny-all`. It then allows only:
 
 Policies are in `argocd/dev/manifests/network-policies/`.
 
-!!! warning "Not applied yet"
-    Cilium enforces NetworkPolicy, but these policies are not in the
-    cluster. They broke ArgoCD and the admission webhooks when Cilium
-    went live, so they were removed and the `network-policies`
-    Application is set to manual sync. Fix and test them before you sync
-    it again. See the note in `argocd/dev/apps/network-policies.yaml`.
+Cilium enforces them. To find what a policy blocks, run
+`kubectl -n kube-system exec ds/cilium -- cilium-dbg monitor --type drop`
+on the node that runs the pod.
+
+!!! note "Two Cilium rules to remember"
+    - Admission webhooks are called by kube-apiserver from the host
+      network, so allow webhook ingress by port, not by namespace.
+    - Pods that call `*.lab.pcenicni.dev` (OIDC) reach the Traefik pod
+      on port 8443, so they need egress to the `traefik` namespace.
 
 ## Who can log in where
 
