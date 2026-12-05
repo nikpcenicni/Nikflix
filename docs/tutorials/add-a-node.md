@@ -22,7 +22,8 @@ Follow the `.10 / .20 / .30` pattern. In UniFi, reserve outside DHCP:
 | `nic1` 2.5GbE | Flex 2.5GbE #1 | 10 |
 | `nic2` 2.5GbE | Flex 2.5GbE #2 | 80 |
 
-Record the port numbers in the
+Record each cable on the rack page for the node's rack (see
+[Racks](../hardware/README.md)). Record the native VLAN of each port in the
 [port table](../reference/port-map.md#per-switch-port-tables).
 
 ## 3. Install Proxmox
