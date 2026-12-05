@@ -100,8 +100,15 @@ in `~/.config/ntfy/credentials` on the admin Mac
 (`NTFY_ADMIN_PASSWORD`). Sign in with it as in
 [step 2](#2-sign-in), then subscribe to the topics above.
 
-Today `nik` is the only account that can read. The `publisher` account
-can only send, to `lab-*` topics, with one token per app.
+Accounts that can read today:
+
+| Account | Reads | Role |
+|---|---|---|
+| `nik` | Everything | Admin |
+| `gsdavidp` | Every `lab-*` topic (read-only) | User |
+
+The `publisher` account can only send, to `lab-*` topics, with one token
+per app. Passwords are in `~/.config/ntfy/credentials` on the admin Mac.
 
 ### Give someone access
 
