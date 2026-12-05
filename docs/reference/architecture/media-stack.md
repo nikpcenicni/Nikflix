@@ -170,8 +170,15 @@ has no separate ingress layer.
 
 The Mac Mini running Jellyfin is not part of the Talos or Proxmox network
 design in [proxmox.md](proxmox.md) or [talos.md](talos.md) at all. The
-Mac Mini sits on VLAN 10, the general management and LAN network,
-alongside client devices and the Talos VMs' own management IP addresses.
+Mac Mini sits on VLAN 10 (Management), alongside the Talos VMs' own
+management IP addresses.
+
+**Remote access.** Jellyfin is public at `nikflix.ca`. The Mac Mini stays
+on VLAN 10. A reverse proxy in the DMZ (VLAN 60) takes the internet
+traffic, and one firewall rule lets that proxy reach only the Mac Mini's
+Jellyfin port. Jellyfin handles its own login, so its client apps keep
+working. See
+[Networking: Inbound from the internet](../networking.md#inbound-from-the-internet).
 
 The *arr stack's NFS traffic also runs over VLAN 10. See
 [Storage](#storage-shared-nas-library) above.
