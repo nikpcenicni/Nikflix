@@ -1854,6 +1854,17 @@ additionalObjects:
                 a:hover, .pf-c-button.pf-m-link:hover { text-decoration: underline; }
                 .pf-c-login__main-footer-band, .pf-c-login__footer, .pf-c-list.pf-m-inline a { color: var(--nx-muted); }
                 .pf-c-login__main-footer-band { border-top: 0; background: transparent; }
+                /* The footer links are global (System settings); hide the pcenicni.dev one here. */
+                a[href*="pcenicni.dev"] { display: none !important; }
+                /* Never wider than the screen: the wordmark scales down. */
+                img { max-width: 100%; height: auto; }
+                .pf-c-login__main { max-width: 100%; box-sizing: border-box; }
+                /* Phones: plain black page, no card, like streaming-app logins. */
+                @media (max-width: 767px) {
+                  :root, :host { --ak-dark-background-light: #000000; --ak-dark-background-lighter: #000000; }
+                  .pf-c-login__main { background-color: transparent !important; padding: 0.5rem 0 0; }
+                  .pf-c-login__main-header .pf-c-title { font-size: 1.75rem; }
+                }
       # Notifications to ntfy (topic lab-auth): configuration errors,
       # exceptions, system exceptions and update notices, for the
       # authentik Admins group. A webhook transport with two mappings
