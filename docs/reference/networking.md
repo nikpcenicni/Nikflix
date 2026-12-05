@@ -105,6 +105,18 @@ Custom policies:
 | (block a TV's internet access) | Block | One TV, by MAC | External | On |
 | (block a TV's ad traffic) × 2 | Block | One TV, by MAC | External, web | Off |
 
+## Remote access (VPN)
+
+Two VPNs reach the lab. Both need lab names (`*.lab.pcenicni.dev`) to
+resolve. Only the Pi-hole (`192.168.1.127`) knows them: public DNS does
+not, and the UniFi gateway answers NXDOMAIN (it has one lab record,
+`openmediavault`).
+
+| VPN | Clients | DNS the clients use | What makes lab names work |
+|---|---|---|---|
+| UniFi Teleport (WiFiman app) | `192.168.3.0/24`, "Vpn" zone (allowed to Internal) | The gateway | A gateway DNS record of type *Forward Domain*: `lab.pcenicni.dev` → `192.168.1.127` |
+| WireGuard (wg-easy, `wg.lab.pcenicni.dev`) | `10.8.0.0/24`, NAT to the node's address | The Pi-hole (`WG_DEFAULT_DNS`) | Nothing else. Download the config again after a DNS change |
+
 Port forwards on the gateway:
 
 | Name | Protocol | WAN port | To | State |
@@ -553,7 +565,7 @@ comes back.
 |---|---|---|
 | TCP 80, 443 | `192.168.60.20` | Nginx Proxy Manager (a VM on `mercury`, DMZ VLAN 60). It publishes the legacy stack's web services, for example `auth.pcenicni.ca`, `nikflix.ca` (Jellyfin) and `jellyfin.pcenicni.ca` |
 | TCP/UDP 636 | `192.168.50.190` | LDAPS for Jellyfin's logins (to fix later) |
-| UDP 51820 | `192.168.10.244` | WireGuard VPN (a firewall policy, not a port forward) |
+| UDP 51820 | `192.168.10.244` | WireGuard VPN. **Needs a port forward** (UDP 51820 → `192.168.10.244:51820`). On 2026-12-05 there was only a firewall policy, which does not forward the port, so no WireGuard peer had ever connected |
 
 The DMZ network is in the same firewall zone as everything else, so the
 proxy can reach every internal network today. That is the gap
