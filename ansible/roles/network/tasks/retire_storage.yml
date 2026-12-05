@@ -3,6 +3,11 @@
 # NICs: nic0 (1GbE) for corosync on VLAN 100, and nic1/vmbr0 (2.5GbE) for
 # everything else on VLAN 10. Remove the old nic2 config from nodes that
 # still have it. Safe to re-run: it does nothing once a node is clean.
+#
+# The old USB storage adapters can still be plugged in (neon and argon had
+# them on 2026-12-05). Unplug them: while one is present, the Proxmox GUI
+# lists it, and a network apply from the GUI can write its placeholder
+# back into /etc/network/interfaces.
 
 - name: Remove the retired storage interface config
   ansible.builtin.file:
@@ -25,3 +30,15 @@
 - name: Clear the retired storage address from nic2
   ansible.builtin.shell: ip addr flush dev nic2 && ip link set nic2 down
   when: storage_iface_removed.changed
+
+# The installer wrote an `iface <name> inet manual` placeholder in
+# /etc/network/interfaces for every NIC it found, including the retired
+# storage adapter (nic2, or its enx<MAC> name before the naming rule).
+# Only nic0 and nic1 belong on a node now, so remove the other placeholders.
+# A placeholder only declares the interface; removing it changes no live
+# link, so no ifreload is needed.
+- name: Remove placeholders for retired NICs from /etc/network/interfaces
+  ansible.builtin.lineinfile:
+    path: /etc/network/interfaces
+    regexp: '^iface (nic[2-9]|enx[0-9a-f]{12}) inet manual\s*$'
+    state: absent
