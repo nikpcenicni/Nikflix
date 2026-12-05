@@ -1,13 +1,10 @@
-# PAUSED (2026-12-04): sync is manual. These policies were written while
-# the cluster ran Flannel, which does not enforce NetworkPolicy, so they
-# were never tested. When Cilium went live they broke the cluster, e.g.:
-#   - argocd: default-deny-all with no intra-namespace allow, so the
-#     application-controller could not reach repo-server (8081) or redis
-#     (6379).
-#   - kube-apiserver -> admission webhook pods (9443) dropped.
-# They were deleted from the cluster. Fix them, test each namespace with
-# `cilium-dbg monitor --type drop`, then sync by hand and put the
-# automated syncPolicy back.
+# Enforced by Cilium since 2026-12-04. Each namespace was tested with
+# `cilium-dbg monitor --type drop` before automated sync was restored. Two
+# Cilium behaviours shape these policies (see the comments in the files):
+#   - kube-apiserver calls webhooks from the host network, so webhook
+#     ingress is allowed by port, not by namespace.
+#   - Calls to *.lab.pcenicni.dev are rewritten to the Traefik pod (port
+#     8443), so OIDC callers need egress to the traefik namespace.
 #
 # Kubernetes NetworkPolicy resources - one file per namespace under
 # ../manifests/network-policies/. Requires a NetworkPolicy-capable CNI
@@ -33,5 +30,7 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: default
-  # No automated sync - see the PAUSED note at the top of this file.
-  syncPolicy: {}
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

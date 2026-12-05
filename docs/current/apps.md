@@ -2,7 +2,7 @@
 
 ArgoCD deploys every Application below from `argocd/dev/apps/`. Every
 Application syncs automatically with `prune` and `selfHeal`, except
-`cilium` and `network-policies` (manual). Per-Application details are in the
+`cilium` (manual). Per-Application details are in the
 [argocd README](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#applications-dev).
 
 All web URLs are under `lab.pcenicni.dev` and resolve to Traefik at
@@ -27,7 +27,7 @@ in front of the app.
 | cilium | `kube-system` | `cilium` chart (manual sync) | - | - |
 | metrics-server | `kube-system` | `metrics-server` chart | - | - |
 | kyverno | `kyverno` | `kyverno` chart + policies in `manifests/kyverno-policies/` | - | - |
-| network-policies | (per namespace) | NetworkPolicy manifests (manual sync, not applied) | - | - |
+| network-policies | (per namespace) | NetworkPolicy manifests, enforced by Cilium | - | - |
 | oidc-rbac | cluster-scoped | ClusterRoleBindings for OIDC users | - | - |
 | ballast | `ballast` | `ballast` chart (auto-rightsizing) | - | - |
 | harbor | `harbor` | `harbor` chart | `registry.` | OIDC |
