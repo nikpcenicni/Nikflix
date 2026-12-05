@@ -69,7 +69,9 @@ Each Proxmox node runs two Talos VMs:
 | `talos-dev-cp-<node>` | 3 | 4 GiB | 20 GB | 20 GB |
 | `talos-dev-worker-<node>` | 3 | 9 GiB | 40 GB | 20 GB |
 
-This sizing uses 13 GiB of each host's 15.46 GiB, which leaves about 2.5 GiB
-for Proxmox (its own use peaks at about 1.1 GiB). The control planes were
+This sizing uses 13 GiB of each host's 15.46 GiB. Each VM's QEMU process
+uses its full size, and Proxmox itself uses about 1.3-1.8 GiB, so about
+1-1.7 GiB stays available per host. Each host also has 8 GiB of swap and
+KSM, so memory pressure causes swapping, not a killed VM. The control planes were
 reduced from 6 GiB on 2026-12-05 after a load test: they peak at about
 2.9 GiB.

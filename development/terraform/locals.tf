@@ -25,8 +25,11 @@ locals {
   # margin even once the Proxmox host OS's own overhead is counted.
   #
   # Rebalanced 2026-12-05: control planes 6 -> 4GiB, workers 6 -> 9GiB
-  # (13GiB of VMs per host, ~2.5GiB left for Proxmox; hosts have 15.46GiB
-  # usable and Proxmox/QEMU overhead peaked at ~1.1GiB). Measured before the
+  # (13GiB of VMs per host; hosts have 15.46GiB usable). Measured after the
+  # change: each QEMU process uses its full VM size and Proxmox's own
+  # overhead is ~1.3-1.8GiB, so only ~1-1.7GiB stays available per host.
+  # Each host has 8GiB of swap and KSM (ksmtuned) behind that, so pressure
+  # means swapping, not the host OOM-killing a VM - but watch it. Measured before the
   # change: control planes peaked at 2.9GiB (cp-argon), and restarting the
   # ArgoCD application controller with a hard refresh of every app added
   # only ~0.16GiB. A control-plane reboot shifts its API clients to the
