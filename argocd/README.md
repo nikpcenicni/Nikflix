@@ -166,7 +166,7 @@ groups:
 | `media-forward-auth` | Raw manifests in `dev/manifests/media-forward-auth/` | `media` | Traefik `Middleware` for the media stack's authentik SSO - see [SSO: authentik forward-auth](#sso-authentik-forward-auth-domain-level). Depends on `authentik-outpost` having synced first. |
 | `metallb-pool` | Raw manifests in `dev/manifests/metallb-pool/` | `metallb-system` | MetalLB `IPAddressPool` and `L2Advertisement` resources. These resources give MetalLB the address range `192.168.10.240`–`192.168.10.245` to assign to `LoadBalancer` services. |
 | `oidc-rbac` | Raw manifests in `dev/manifests/oidc-rbac/` | `default` (all resources are cluster-scoped) | `ClusterRoleBinding` resources granting Kubernetes RBAC to the cluster-wide `k8s-human-access` and `headlamp` OIDC identity spaces from the Talos `AuthenticationConfiguration` (live on all three control-plane nodes) - see [Cluster-wide OIDC / RBAC](#cluster-wide-oidc--rbac). |
-| `secrets` | Raw manifests (SOPS-encrypted) in `dev/manifests/secrets/` | `authentik` (each resource sets its own namespace) | `SopsSecret` resources for authentik, Grafana, ArgoCD, and Headlamp's OIDC credentials, ArgoCD's database credentials, pi-hole's API password - see [Secrets management](#secrets-management). Depends on `sops-secrets-operator` having synced first. |
+| `secrets` | Raw manifests (SOPS-encrypted) in `dev/manifests/secrets/` | `authentik` (each resource sets its own namespace) | `SopsSecret` resources for authentik, Grafana, ArgoCD, and Headlamp's OIDC credentials, ArgoCD's database credentials - see [Secrets management](#secrets-management). Depends on `sops-secrets-operator` having synced first. |
 
 Every Application above uses automated sync with `prune: true` and
 `selfHeal: true`. This setting means ArgoCD applies matching changes
@@ -319,6 +319,12 @@ the wildcard is the whole story. The removed Application's old
 `policy: upsert-only`/`registry: noop` reasoning (this pi-hole has many
 hand-managed entries with no per-record ownership tracking to safely
 diff against) still applies whenever it comes back.
+
+Its pi-hole API credentials (`dev/manifests/secrets/pihole.yaml`, a
+SopsSecret for the `external-dns` namespace) were removed too: with no
+`external-dns` namespace, that SopsSecret failed every `secrets` sync.
+Restore it from git history (commit `4a10390`) when external-dns
+comes back.
 
 ## Media stack
 

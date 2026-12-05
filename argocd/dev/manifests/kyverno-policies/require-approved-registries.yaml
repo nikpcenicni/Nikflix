@@ -31,9 +31,9 @@ spec:
                 - kube-system
                 - kube-public
       validate:
-        message: "Image '{{ element.image }}' must come from an approved registry (registry.lab.pcenicni.dev, ghcr.io, quay.io, registry.k8s.io, docker.io)."
+        message: "Every image must come from an approved registry (registry.lab.pcenicni.dev, ghcr.io, quay.io, registry.k8s.io, docker.io)."
         foreach:
-          - list: "request.object.spec.initContainers + request.object.spec.containers"
+          - list: "request.object.spec.[ephemeralContainers, initContainers, containers][]"
             deny:
               conditions:
                 all:

@@ -31,7 +31,7 @@ spec:
                 - kube-system
                 - kube-public
       validate:
-        message: "Container '{{ element.name }}' has no memory limit. Add resources.limits.memory."
+        message: "Every container needs a memory limit. Add resources.limits.memory."
         foreach:
           - list: "request.object.spec.containers"
             deny:

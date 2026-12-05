@@ -41,7 +41,8 @@ All commands run from `development/talos/`.
     ```sh
     talosctl apply-config --insecure -n <vm-ip> \
       -f controlplane.yaml --config-patch @patches/cp-<node>.yaml \
-      --config-patch @patches/cilium.yaml
+      --config-patch @patches/cilium.yaml \
+      --config-patch @patches/kubelet-image-gc.yaml
     ```
 
     For each worker VM:
@@ -49,7 +50,8 @@ All commands run from `development/talos/`.
     ```sh
     talosctl apply-config --insecure -n <vm-ip> \
       -f worker.yaml --config-patch @patches/worker-<node>.yaml \
-      --config-patch @patches/cilium.yaml
+      --config-patch @patches/cilium.yaml \
+      --config-patch @patches/kubelet-image-gc.yaml
     ```
 
 4. **Bootstrap etcd, once, on one control-plane node only:**

@@ -48,7 +48,9 @@ controllers:
       main:
         image:
           repository: ghcr.io/gethomepage/homepage
-          tag: latest
+          # Pinned (was `latest`) so Renovate tracks upgrades and a pod
+          # restart cannot silently change the version.
+          tag: v2.9.1
         env:
           TZ: "Etc/UTC"
           # Homepage validates the incoming Host header against this list
@@ -429,6 +431,9 @@ configMaps:
                   type: authentik
                   url: http://authentik-server.authentik.svc.cluster.local:80
                   key: "{{ "{{HOMEPAGE_VAR_AUTHENTIK_API_KEY}}" }}"
+                  # authentik >= 2025.8 removed the per_month events
+                  # endpoint that widget version 1 calls (HTTP 404).
+                  version: 2
             - Headlamp:
                 icon: kubernetes.png
                 href: https://headlamp.lab.pcenicni.dev
