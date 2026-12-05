@@ -73,6 +73,7 @@ APPS = {
     "sabnzbd": ("media", "Usenet client"),
     "bazarr": ("media", "Subtitles"),
     "bazarr-anime": ("media", "Subtitles for the anime instances"),
+    "seerr-request-router": ("media", "Routes anime requests in Seerr to the anime instances"),
     "profilarr": ("media", "Quality profiles for Sonarr and Radarr"),
     # household apps
     "homepage": ("apps", "Admin dashboard for every app"),
