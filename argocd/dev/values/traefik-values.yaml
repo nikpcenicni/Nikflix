@@ -25,3 +25,13 @@ ports:
     forwardedHeaders:
       trustedIPs:
         - 192.168.60.20/32
+  # LDAPS for Jellyfin's LDAP plugin: ldaps://ldap.lab.pcenicni.dev:636
+  # (the *.lab wildcard already points here). TCP, TLS passed through to
+  # the authentik LDAP outpost, which holds the certificate. Routed and
+  # IP-restricted by ../manifests/authentik-outpost/jellyfin-ldap.yaml.
+  ldaps:
+    port: 6636
+    expose:
+      default: true
+    exposedPort: 636
+    protocol: TCP
