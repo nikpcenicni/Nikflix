@@ -14,8 +14,8 @@
 #   - Pi-hole: local records for these names -> 192.168.60.20, so LAN
 #     clients take the same path and get the same certificate.
 #
-# notify.nikflix.ca (ntfy-provisioner) has its Ingress in
-# ../ntfy-provisioner/ingress.yaml, same path and the same NPM setup.
+# gotify, igotify and notify.nikflix.ca have their Ingress in
+# ../gotify/ingress.yaml, same path and the same NPM setup.
 #
 # The *.lab.pcenicni.dev Ingresses stay as they are for LAN/admin use.
 # See docs/reference/networking.md#published-services.
@@ -109,28 +109,3 @@ spec:
                 name: rewindarr
                 port:
                   number: 8383
----
-# ntfy: its own login only (anonymous access denied, no sign-up), so the
-# phone apps work away from home. Long-lived streams and WebSockets: turn
-# on "Websockets Support" in the NPM proxy host. ntfy-values.yaml has the
-# rate-limit and trusted-proxy settings.
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: ntfy-public
-  namespace: ntfy
-  annotations:
-    traefik.ingress.kubernetes.io/router.entrypoints: web
-spec:
-  ingressClassName: traefik
-  rules:
-    - host: ntfy.nikflix.ca
-      http:
-        paths:
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: ntfy
-                port:
-                  name: http

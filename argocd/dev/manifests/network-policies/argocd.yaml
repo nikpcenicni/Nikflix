@@ -131,25 +131,6 @@ spec:
             matchLabels:
               kubernetes.io/metadata.name: traefik
 ---
-# Notifications: publish to ntfy in cluster
-# (http://ntfy.ntfy.svc.cluster.local). See ntfy.yaml.
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-ntfy-egress
-  namespace: argocd
-spec:
-  podSelector: {}
-  policyTypes: [Egress]
-  egress:
-    - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: ntfy
-      ports:
-        - port: 8080
-          protocol: TCP
----
 # Notifications: post to Gotify in the cluster
 # (http://gotify.gotify.svc.cluster.local). See gotify.yaml.
 apiVersion: networking.k8s.io/v1

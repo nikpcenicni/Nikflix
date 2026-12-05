@@ -564,19 +564,24 @@ key in the secret.
 
 ## Notifications
 
-Every media app sends notifications to ntfy (`ntfy.lab.pcenicni.dev`),
-set in each app's own database:
+Every media app sends notifications to Gotify
+(`http://gotify.gotify.svc.cluster.local`), set in each app's own
+database. gotify-bridge forwards them to every admin.
 
-| Topic | Apps |
+| Gotify application | Apps |
 |---|---|
-| `lab-media` | Sonarr, Radarr (and anime), Prowlarr, SABnzbd, Maintainerr, Profilarr |
-| `lab-subtitles` | Bazarr (and anime) |
-| `lab-requests` | Seerr |
+| Media | Sonarr, Radarr (and anime), Prowlarr, SABnzbd, Maintainerr, Profilarr |
+| Subtitles | Bazarr (and anime) |
+| Requests | Seerr |
 
-Events, tokens and how to set them again are in the
-[argocd README's Notifications (ntfy) section](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#notifications-ntfy).
-When you rebuild an app, add its ntfy connection again with the `media`
-token from `~/.config/ntfy/credentials`.
+Events and how to set them again are in the
+[argocd README's Notifications (Gotify) section](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#notifications-gotify).
+When you rebuild an app, add its Gotify connection again with the token
+from the `gotify-lab-tokens` Secret (`kubectl -n gotify get secret
+gotify-lab-tokens`, keys `MEDIA`, `SUBTITLES`, `REQUESTS`).
+
+Seerr also sends every request and issue update to n8n (*Settings →
+Notifications → Webhook*), which tells the requester personally.
 
 ## Rebuild an app
 

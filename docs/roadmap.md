@@ -23,8 +23,8 @@ cluster, Longhorn, backups), see [Future stack](future/index.md#roadmap).
 | Jellyfin logins | <span class="pill ok">Done</span> | Jellyfin's LDAP plugin uses the cluster's LDAP outpost (`ldaps://ldap.lab.pcenicni.dev:636`, LAN only) |
 | Public access | <span class="pill wip">In progress</span> | `nikflix.ca` (Jellyfin), `auth`, `help` and `request.nikflix.ca` through Nginx Proxy Manager in the DMZ. The old `jellyfin.pcenicni.ca` still works as an alias. Legacy services still on `*.pcenicni.ca` |
 | Media stack | <span class="pill wip">In progress</span> | Sonarr, Radarr and Bazarr (each with an anime instance), Prowlarr, Profilarr, qBittorrent (VPN), SABnzbd, Seerr with the anime request router, Maintainerr, Tracearr and Rewindarr (both moved from the legacy stack 2026-12-05). Not downloading yet: no indexers, no Usenet provider |
-| Notifications | <span class="pill ok">Done</span> | ntfy at `ntfy.lab.pcenicni.dev`: Grafana alerts, ArgoCD, authentik, media apps, Proxmox |
-| Monitoring | <span class="pill ok">Done</span> | Prometheus, Grafana (SSO), alert rules to ntfy |
+| Notifications | <span class="pill ok">Done</span> | Gotify at `gotify.nikflix.ca` (authentik sign-in, iGotify for iPhones): Grafana alerts, ArgoCD, authentik, media apps, Proxmox, Help Desk and request updates |
+| Monitoring | <span class="pill ok">Done</span> | Prometheus, Grafana (SSO), alert rules to Gotify |
 | Network (UniFi) | <span class="pill wip">In progress</span> | VLANs, DHCP reservations and device names are correct. All VLANs are still in one firewall zone |
 | Storage | <span class="pill wip">In progress</span> | Kubernetes uses `local-path` (not replicated). Interim OpenMediaVault NAS on VLAN 50 |
 | Backups | <span class="pill plan">Planned</span> | Each app's own backup, copied by hand. See [Disaster recovery](operations/disaster-recovery.md) |
@@ -61,9 +61,10 @@ visibility, branding, password reset by email. See
 </div>
 
 <div class="step ok" markdown>
-### Notifications with ntfy <span class="pill ok">Done</span> { data-toc-label="Notifications with ntfy" }
-One ntfy server for Grafana, ArgoCD, authentik, the media apps and
-Proxmox.
+### Notifications with Gotify <span class="pill ok">Done</span> { data-toc-label="Notifications with Gotify" }
+One Gotify server for Grafana, ArgoCD, authentik, the media apps,
+Proxmox and n8n, with authentik sign-in and personal updates for users.
+Replaced ntfy on 2026-12-05.
 </div>
 
 <div class="step ok" markdown>

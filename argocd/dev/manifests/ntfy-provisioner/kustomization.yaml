@@ -1,7 +1,0 @@
-# ntfy-provisioner is replaced by gotify-bridge (../gotify/). Its resources
-# are empty so ArgoCD prunes them; this folder and its Application are
-# removed together with ntfy.
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-namespace: ntfy
-resources: []

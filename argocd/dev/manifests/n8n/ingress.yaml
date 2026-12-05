@@ -1,6 +1,6 @@
 # n8n.lab.pcenicni.dev, behind authentik forward-auth: only Lab Admins (the
 # "n8n" application's policy in the authentik blueprint). This covers the
-# editor and the approval forms (/form-waiting/...) the ntfy notifications
+# editor and the approval forms (/form-waiting/...) the Gotify notifications
 # link to. n8n then asks for its own login for the editor.
 apiVersion: networking.k8s.io/v1
 kind: Ingress

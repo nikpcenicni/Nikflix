@@ -21,10 +21,10 @@
 #     the real values and break login for everyone.
 #   - Secret/argocd-notifications-secret - same reasoning, for
 #     argocd-notifications-controller's own credential storage. Now a
-#     SopsSecret (../secrets/argocd-notifications.yaml) holding the ntfy
+#     SopsSecret (../secrets/argocd-notifications.yaml) holding the Gotify
 #     token.
 #   - ConfigMap/argocd-notifications-cm - managed by argocd-config
-#     (../argocd-config/), which adds the ntfy webhook, triggers and
+#     (../argocd-config/), which adds the Gotify webhook, triggers and
 #     subscriptions.
 #
 # To upgrade ArgoCD: download the new version's install.yaml from the same

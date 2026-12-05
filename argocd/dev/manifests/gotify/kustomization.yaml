@@ -1,4 +1,4 @@
-# Gotify - push notifications for admins and users (replaces ntfy).
+# Gotify - push notifications for admins and users.
 #   gotify          the server. Sign-in with authentik (OIDC); accounts are
 #                   created on first sign-in; authentik Admins and Lab Admins
 #                   are Gotify admins.

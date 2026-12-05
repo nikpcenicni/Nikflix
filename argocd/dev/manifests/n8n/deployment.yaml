@@ -1,7 +1,7 @@
 # n8n (https://n8n.io) runs the self-service approval workflows:
 #   Helpdesk ticket (template "Invite a new user" / "Family group change")
-#   -> Frappe webhook -> n8n checks the request -> ntfy push (topic
-#   lab-approvals) with a link to an approval form -> an admin approves or
+#   -> Frappe webhook -> n8n checks the request -> Gotify push (lab
+#   application Approvals, forwarded to every admin) with a link to an approval form -> an admin approves or
 #   denies -> n8n makes the change in authentik and answers the ticket.
 #
 # The workflows are in git (workflows/*.json, built by
@@ -9,7 +9,7 @@
 # start and publishes (activates) them, so edits made in the n8n editor
 # are overwritten at the next restart: change the JSON files instead.
 #
-# The workflows call authentik, Helpdesk and ntfy from Code nodes with the
+# The workflows call authentik, Helpdesk, Gotify and gotify-bridge from Code nodes with the
 # values below and from the n8n Secret (../secrets/n8n.yaml), read with
 # $env - so N8N_BLOCK_ENV_ACCESS_IN_NODE is false. Only Lab Admins reach the
 # editor (forward-auth), and n8n has its own login on top: the owner is
@@ -110,10 +110,6 @@ spec:
               value: http://helpdesk.helpdesk.svc.cluster.local:8080
             - name: HELPDESK_PUBLIC_URL
               value: https://help.nikflix.ca
-            - name: NTFY_URL
-              value: http://ntfy.ntfy.svc.cluster.local
-            - name: NTFY_TOPIC
-              value: lab-approvals
             - name: GOTIFY_URL
               value: http://gotify.gotify.svc.cluster.local
             - name: GOTIFY_BRIDGE_URL
@@ -132,8 +128,6 @@ spec:
               valueFrom: {secretKeyRef: {name: n8n, key: FRAPPE_API_SECRET}}
             - name: AUTHENTIK_TOKEN
               valueFrom: {secretKeyRef: {name: n8n, key: AUTHENTIK_TOKEN}}
-            - name: NTFY_TOKEN
-              valueFrom: {secretKeyRef: {name: n8n, key: NTFY_TOKEN}}
             - name: GOTIFY_APPROVALS_TOKEN
               valueFrom: {secretKeyRef: {name: n8n, key: GOTIFY_APPROVALS_TOKEN}}
             - name: GOTIFY_BRIDGE_TOKEN

@@ -127,7 +127,7 @@ nav:
           - Manage secrets: tutorials/secrets.md
           - Add a Proxmox node: tutorials/add-a-node.md
           - Upgrade Talos: tutorials/upgrade-talos.md
-          - Get notifications (ntfy): tutorials/notifications.md
+          - Get notifications (Gotify): tutorials/notifications.md
   - Operations:
       - operations/index.md
       - Disaster recovery: operations/disaster-recovery.md
