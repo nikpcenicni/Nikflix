@@ -62,7 +62,8 @@ The order and the migration are in
 | argon | HP EliteDesk 800 Mini | Proxmox node | `192.168.10.30` | Rack 1, U11 | Ansible inventory, Rack 1 |
 | krypton, xenon, radon, oganesson | HP EliteDesk 800 Mini | Planned Proxmox nodes | `192.168.10.40`, `.50`, `.60`, `.70` | Rack 1, U12–U15 | Rack 1, proxmox.md |
 | Raspberry Pi × 8 | TBD | TBD (Pi-holes and Home Assistant may be among them) | TBD | Rack 1, U4–U5 | Rack 1 |
-| Mac Mini | Mac Mini M4 | Jellyfin | TBD | Rack 2, U1–U2 | Rack 2, media-stack.md |
+| Mac Mini | Mac Mini M4 | Jellyfin, public as `nikflix.ca` | VLAN 10, TBD | Rack 2, U1–U2 | Rack 2, media-stack.md |
+| DMZ reverse proxy | Raspberry Pi (TBD which) | Public entry point for web services | `192.168.60.10` (planned) | Rack 1, U4–U5 | networking.md |
 | MS-03 | Minisforum MS-03 + LSI 9400-16e | Storage host for the 24-bay SAS shelves | TBD | Rack 2, U3–U4 | Rack 2 |
 | NAS 1, NAS 2 | TBD | 10GbE storage on core ports 2 and 3 | TBD | TBD | Rack 1 |
 | NAS (OMV, interim) | TBD | NFS for the media stack | `192.168.50.105` | TBD | argocd README |
@@ -170,7 +171,7 @@ Ports 6 to 8 go to Panel A with no device behind them.
 
 | Port | Connected device | Native VLAN | Tagged VLANs | Speed | Verified |
 |---|---|---|---|---|---|
-| 1–8 | Raspberry Pi 1–8 | TBD | TBD | 1G | no |
+| 1–8 | Raspberry Pi 1–8. One of them is the DMZ reverse proxy (native VLAN 60) | TBD | TBD | 1G | no |
 | SFP+ uplink | Core switch SFP+ 9 | TBD | all | 10G | no |
 
 ### Cloud Gateway Fiber
@@ -235,6 +236,12 @@ Rack 3, then delete this section.
       IoT from 40 to 30, Guest on 40, delete Storage (80), household
       devices off VLAN 1, then the firewall rules.
 - [ ] Record the U7 Lite switch port (native VLAN 1, tagged 20, 30, 40).
+- [ ] **Publish Jellyfin at `nikflix.ca`** (see
+      [Inbound from the internet](networking.md#inbound-from-the-internet)):
+      pick the proxy Pi and set its Flex PoE port to native VLAN 60;
+      reserve a fixed VLAN 10 address for the Mac Mini; install Caddy;
+      forward WAN TCP 443 to `192.168.60.10`; add the firewall rule
+      `192.168.60.10` → Mac Mini `8096`; add the `nikflix.ca` DNS records.
 
 ## Change log
 
@@ -246,3 +253,4 @@ Rack 3, then delete this section.
 | 2026-12-05 | Ansible, Terraform, and the network docs moved to two NICs. VLAN 80 retired in code |
 | 2026-12-05 | Added planned client VLANs 20 (Wi-Fi), 30 (IoT), and 40 (Guest). Planned nodes krypton, xenon, radon, oganesson mapped to Rack 1 U12–U15 |
 | 2026-12-05 | VLAN plan matched to the real UniFi networks (Default 1, Management 10, Primary 20, IOT 40, Internal 50, DMZ 60, Storage 80, corosync 100). Logical layout: IoT moves to 30, Guest added on 40, Storage deleted |
+| 2026-12-05 | Public ingress: DMZ reverse proxy `192.168.60.10` (planned), Jellyfin published as `nikflix.ca` |

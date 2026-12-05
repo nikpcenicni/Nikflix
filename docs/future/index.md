@@ -15,7 +15,7 @@ The full production design is in
 | CNI | Flannel + kube-proxy | Cilium with kube-proxy replacement, NetworkPolicy enforced |
 | NAS | Interim OMV on VLAN 50 | Target NAS (MS-03, Rack 2) on VLAN 10 (NFS for Talos, SMB for the Mac Mini) |
 | DNS automation | Pi-hole wildcard by hand | external-dns, scoped to externally exposed apps |
-| External access | WireGuard only | authentik at `auth.pcenicni.dev` and `auth.nikflix.ca` |
+| External access | WireGuard only | Jellyfin at `nikflix.ca` through a DMZ reverse proxy; authentik at `auth.pcenicni.dev` and `auth.nikflix.ca` |
 | Kyverno | 1 policy enforced, 2 audit | All policies enforced |
 
 ## Roadmap
@@ -80,8 +80,10 @@ app data.
 
 <div class="step" markdown>
 ### External access <span class="pill plan">Planned</span> { data-toc-label="External access" }
-Expose authentik publicly, then bring back external-dns scoped to the
-public apps only.
+Publish Jellyfin at `nikflix.ca` through a reverse proxy in the DMZ
+(see [Inbound from the internet](../reference/networking.md#inbound-from-the-internet)).
+Then expose authentik the same way, and bring back external-dns scoped to
+the public apps only.
 </div>
 
 </div>

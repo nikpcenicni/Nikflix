@@ -65,6 +65,7 @@ that are still open.</p>
 | Certificate issuer | Let's Encrypt via Cloudflare DNS-01 | - | <span class="pill ok">Decided</span> |
 | VPN for torrents | PIA through a gluetun sidecar | - | <span class="pill ok">Decided</span> |
 | NAS protocols | NFS for Talos, SMB for the Mac Mini | - | <span class="pill ok">Decided</span> |
+| Public web ingress | One reverse proxy in the DMZ (VLAN 60); services stay internal, one firewall rule each | - | <span class="pill ok">Decided</span> |
 
 Have a question that is not here?
 [Open an issue](https://github.com/nikpcenicni/Nikflix/issues/new).

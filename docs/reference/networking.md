@@ -123,7 +123,7 @@ routed, so it is not in the table.
 | **IoT (30)** | Allow | DNS only | Block | Block | - | Block | Block | Block |
 | **Guest (40)** | Allow | Block | Block | Block | Block | - | Block | Block |
 | **Internal (50)** | Allow | DNS only | Block | Block | Block | Block | - | Block |
-| **DMZ (60)** | Allow | DNS only | Block | Block | Block | Block | Block | - |
+| **DMZ (60)** | Allow | DNS only | Published services only | Block | Block | Block | Block | - |
 
 - **Lab services only** means Traefik `192.168.10.240` (80, 443) and
   Jellyfin on the Mac Mini. To manage Proxmox, Talos, or UniFi from
@@ -135,8 +135,12 @@ routed, so it is not in the table.
 - **Mgmt (10) to IoT (30)** lets Home Assistant control IoT devices, if it
   runs in the cluster. IoT cannot start a connection to any private
   network.
-- **DMZ (60)** cannot start a connection to any private network. Expose
-  services there, not on VLAN 10.
+- **DMZ (60)** holds the public reverse proxy. **Published services
+  only** means one rule per public service, from the proxy's address to
+  that service's address and port, for example `192.168.60.10` to the
+  Mac Mini's Jellyfin port `8096`. Nothing else in the DMZ can start a
+  connection to a private network. See
+  [Inbound from the internet](#inbound-from-the-internet).
 - **Guest (40)** uses UniFi guest isolation and client device isolation.
   It does not use Pi-hole, so it never sees the `*.lab.pcenicni.dev`
   wildcard.
@@ -189,7 +193,8 @@ The production design reserves `192.168.10.101`-`.107`. See
 |---|---|---|
 | Pi-hole (primary) | `192.168.1.127` | LAN DNS. Holds the `*.lab.pcenicni.dev` → `192.168.10.240` wildcard |
 | Interim NAS (OpenMediaVault) | `192.168.50.105` | NFS exports `/export/media`, `/export/torrents`, `/export/usenet` for the media stack |
-| Mac Mini M4 ([Rack 2](../hardware/rack-2-nas.md)) | DHCP / reserved in UniFi | Runs Jellyfin outside the cluster. 10GbE to core switch port 1 |
+| Mac Mini M4 ([Rack 2](../hardware/rack-2-nas.md)) | VLAN 10, fixed reservation TBD | Runs Jellyfin outside the cluster. 10GbE to core switch port 1. Published as `nikflix.ca` through the DMZ reverse proxy |
+| DMZ reverse proxy (Raspberry Pi, Rack 1) | `192.168.60.10` (planned) | Public entry point for web services. See [Inbound from the internet](#inbound-from-the-internet) |
 | Minisforum MS-03 ([Rack 2](../hardware/rack-2-nas.md)) | TBD (VLAN 10 planned) | Target NAS: 24-bay SAS shelves through an LSI 9400-16e HBA |
 
 ## Physical port map
@@ -255,9 +260,72 @@ needed for certificates.
 
 ## Inbound from the internet
 
-Every web app is LAN-only. The only service built for outside access is
-WireGuard (UDP `51820` on `192.168.10.244`). To use it from outside,
-forward WAN UDP 51820 to `192.168.10.244:51820` on the gateway.
+All public web services enter through one reverse proxy in the DMZ
+(VLAN 60). The services themselves stay on their internal networks. The
+proxy reaches each one through a single firewall rule for that service's
+address and port. If the proxy is compromised, the attacker can reach
+only those published ports, not the rest of the lab.
+
+```mermaid
+flowchart LR
+    Internet(("Internet")) -->|"TCP 443"| GW["Cloud Gateway Fiber<br/>port forward"]
+    subgraph DMZ["DMZ · VLAN 60"]
+        RP["Reverse proxy<br/>192.168.60.10<br/>Caddy · TLS"]
+    end
+    subgraph MGMT["Management · VLAN 10"]
+        JF["Mac Mini · Jellyfin<br/>:8096"]
+    end
+    GW --> RP
+    RP -->|"firewall rule:<br/>192.168.60.10 → Mac Mini:8096 only"| JF
+    RP -.-x|"blocked"| Other["Proxmox, Talos,<br/>Kubernetes, NAS"]
+```
+
+### Published services
+
+| Public name | Service | Internal target | Notes |
+|---|---|---|---|
+| `nikflix.ca` | Jellyfin | Mac Mini (VLAN 10), port `8096` | Jellyfin handles its own login, so its apps keep working. The proxy does not add authentik forward-auth |
+
+### Reverse proxy
+
+| Item | Value |
+|---|---|
+| Host | One Raspberry Pi in [Rack 1](../hardware/rack-1-compute.md) (which one is TBD), on a Flex 2.5GbE PoE port with native VLAN 60 |
+| Address | `192.168.60.10` (planned), static |
+| Software | Caddy (planned). It gets Let's Encrypt certificates and redirects HTTP to HTTPS |
+| Port forwards on the gateway | WAN TCP 443 → `192.168.60.10:443`. Also WAN TCP 80 → `192.168.60.10:80` if the certificates use the HTTP-01 challenge |
+
+A Proxmox VM cannot be the proxy, because node ports carry only one
+native VLAN (VLAN 10), and tagged VLANs do not work on them.
+
+### DNS for public services
+
+| Who asks | Record | Points at |
+|---|---|---|
+| Internet | `nikflix.ca` `A` record | The WAN IP address. Set it **DNS only**, not proxied: Cloudflare's proxy does not allow video streaming |
+| LAN clients | Pi-hole local record for `nikflix.ca` | `192.168.60.10`, so LAN traffic does not leave through the gateway and come back |
+
+### Add another public service
+
+1. Add a route for the new name to the reverse proxy.
+2. Add one firewall rule: `192.168.60.10` to the service's address and
+   port only.
+3. Add the public DNS record and the Pi-hole local record.
+4. Add a row to [Published services](#published-services).
+
+### Hardening
+
+- Turn on Jellyfin's login-attempt limit, and use strong passwords for
+  every Jellyfin user. Turn off the admin account for remote logins if
+  you do not need it.
+- Run fail2ban or CrowdSec on the proxy against the proxy's access log.
+- Keep UniFi IPS on for WAN traffic to the DMZ.
+
+### Other inbound traffic
+
+WireGuard (UDP `51820` on `192.168.10.244`) is the only other port
+forward: WAN UDP 51820 → `192.168.10.244:51820`. It is a VPN, not a web
+service, so it does not go through the reverse proxy.
 
 !!! note "Change for your lab"
     Replace the subnets, node IPs, MetalLB range, the Pi-hole wildcard,
