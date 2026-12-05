@@ -269,7 +269,7 @@ UniFi can show `.244` against a Talos worker's MAC address.
 | Mac mini | `192.168.50.155` (reserved, VLAN 50) | Core switch port 1 (10G) | Runs Jellyfin outside the cluster |
 | Home Assistant | `192.168.40.33` (VLAN 40) | Flex 2.5G 8 PoE, port 1 | Home automation. Raspberry Pi 4, 4 GB, PoE |
 | Pi-hole (secondary × 2, planned) | TBD (VLAN 1) | Flex 2.5G 8 PoE, ports 3 and 4 | Backup LAN DNS. Raspberry Pi 5, 2 GB, PoE. Settings copied from the primary with Nebula Sync |
-| k3s DMZ cluster (4 × Raspberry Pi 5 4 GB, planned) | TBD (VLAN 60) | Flex 2.5G 8 PoE, ports 5–8 | Public reverse proxy and DMZ services. Replaces Nginx Proxy Manager |
+| k3s DMZ cluster (4 × Raspberry Pi 5 4 GB, planned) | TBD (VLAN 60), plus one proxy virtual IP | Flex 2.5G 8 PoE, ports 5–8 | Public reverse proxy and DMZ services. Replaces Nginx Proxy Manager |
 | Minisforum MS-03 ([Rack 2](../hardware/rack-2-nas.md)) | TBD (VLAN 10 planned) | Not connected yet | Target NAS: 24-bay SAS shelves through an LSI 9400-16e HBA |
 
 ### Other DHCP reservations
@@ -534,6 +534,21 @@ Nginx Proxy Manager stays until the cluster is ready. Either way, the
 rule is the same: one firewall rule per published service, from the
 proxy's address to that service's address and port, once the DMZ is its
 own zone.
+
+The k3s cluster is one cluster of four nodes. There is no separate
+routing host. The planned layout:
+
+| Part | Plan |
+|---|---|
+| Nodes | Three servers (slots 5–7) run etcd and the DMZ services. One agent (slot 8) is the edge node |
+| Edge node | Slot 8. Label `node-role.kubernetes.io/edge=true`, taint `edge=true:NoSchedule`. Only the proxy runs on it |
+| Proxy | The ingress controller (for example Traefik, which k3s includes), two replicas. The replicas tolerate the edge taint, prefer the edge node, and must be on different nodes. Thus one replica is on the edge node and one is on a server |
+| Proxy address | One virtual IP on VLAN 60 (kube-vip or MetalLB in L2 mode). If a node fails, the address moves to a node that operates |
+| WAN forward | WAN TCP 80 and 443 go to the virtual IP, not to a node address |
+| LAN DNS | The Pi-hole local records for public names (for example `nikflix.ca`) point at the virtual IP |
+
+There is no second proxy in front of the cluster. If the edge node fails,
+the replica on a server node continues to receive traffic.
 
 ### DNS for public services
 
