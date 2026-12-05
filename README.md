@@ -60,7 +60,7 @@ the full commands and checks for each step.
 - **Media:** Seerr, Sonarr, Radarr, Prowlarr, qBittorrent (through a VPN),
   SABnzbd, Bazarr, Profilarr. Jellyfin runs on a Mac Mini outside the
   cluster.
-- **Other:** Homepage, Vikunja, OpenGym, Spoolman.
+- **Other:** Homepage, Vikunja, OpenGym, Helpdesk.
 
 The [applications reference](https://pcenicni.dev/Nikflix/current/apps/)
 lists every Application with its namespace, URL, and login method.

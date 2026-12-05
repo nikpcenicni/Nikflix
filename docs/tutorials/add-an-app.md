@@ -2,7 +2,8 @@
 
 <p class="lead">Deploy a new web app the same way every existing app is
 deployed. The example adds an app called <code>myapp</code> with the
-bjw-s <code>app-template</code> chart. Spoolman is a good real-world
+bjw-s <code>app-template</code> chart. Maintainerr
+(<code>argocd/dev/values/maintainerr-values.yaml</code>) is a good real-world
 reference.</p>
 
 **You need:** a cluster from [Build the lab](build/index.md), and a
@@ -104,7 +105,7 @@ No DNS work is needed. The Pi-hole wildcard already sends
 
 ## 3. Add NetworkPolicies
 
-Copy `argocd/dev/manifests/network-policies/spoolman.yaml` to
+Copy `argocd/dev/manifests/network-policies/vikunja.yaml` to
 `myapp.yaml`. Change the namespace, and add any egress the app needs.
 
 ## 4. Add a Homepage tile

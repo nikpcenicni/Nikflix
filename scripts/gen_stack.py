@@ -75,7 +75,6 @@ APPS = {
     "vikunja": ("apps", "Task manager"),
     "helpdesk": ("apps", "Ticketing (Frappe Helpdesk)"),
     "opengym": ("apps", "Workout tracker"),
-    "spoolman": ("apps", "3D-printer filament inventory"),
 }
 
 CATEGORIES = {
