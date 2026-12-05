@@ -90,6 +90,14 @@ global:
           key: VIKUNJA_OAUTH_CLIENT_SECRET
     # Frappe Helpdesk - own SopsSecret (../manifests/secrets/helpdesk-oidc.yaml).
     # optional, so authentik still starts if it syncs before the Secret.
+    # ntfy publisher token for the notifications.yaml blueprint - own
+    # SopsSecret (../manifests/secrets/authentik-ntfy.yaml).
+    - name: NTFY_AUTHENTIK_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: authentik-ntfy
+          key: NTFY_AUTHENTIK_TOKEN
+          optional: true
     - name: HELPDESK_OAUTH_CLIENT_ID
       valueFrom:
         secretKeyRef:
@@ -1523,3 +1531,102 @@ additionalObjects:
               domain: authentik-default
             attrs:
               flow_authentication: !KeyOf flow-nikflix-authentication
+      # Notifications to ntfy (topic lab-auth): configuration errors,
+      # exceptions, system exceptions and update notices, for the
+      # authentik Admins group. A webhook transport with two mappings
+      # (ntfy JSON body, Bearer token header). Own rule rather than an
+      # edit to the default-notify-* rules, which authentik's built-in
+      # events blueprint manages.
+      notifications.yaml: |
+        version: 1
+        metadata:
+          name: Nikflix - notifications to ntfy
+        entries:
+          - model: authentik_events.notificationwebhookmapping
+            id: mapping-ntfy-body
+            identifiers:
+              name: "ntfy: message body"
+            attrs:
+              name: "ntfy: message body"
+              expression: |
+                sev = notification.severity
+                action = notification.event.action if notification.event else "notification"
+                return {
+                    "topic": "lab-auth",
+                    "title": "authentik: " + action.replace("_", " "),
+                    "message": notification.body or action,
+                    "priority": 4 if sev == "alert" else 3,
+                    "tags": ["rotating_light" if sev == "alert" else "warning"],
+                    "click": "https://auth.lab.pcenicni.dev/if/admin/#/events/log",
+                }
+          - model: authentik_events.notificationwebhookmapping
+            id: mapping-ntfy-headers
+            identifiers:
+              name: "ntfy: auth header"
+            attrs:
+              name: "ntfy: auth header"
+              expression: !Format ["return {'Authorization': 'Bearer %s'}", !Env NTFY_AUTHENTIK_TOKEN]
+          - model: authentik_events.notificationtransport
+            id: transport-ntfy
+            identifiers:
+              name: ntfy
+            attrs:
+              name: ntfy
+              mode: webhook
+              webhook_url: http://ntfy.ntfy.svc.cluster.local
+              send_once: true
+              webhook_mapping_body: !KeyOf mapping-ntfy-body
+              webhook_mapping_headers: !KeyOf mapping-ntfy-headers
+          - model: authentik_policies_event_matcher.eventmatcherpolicy
+            id: match-system-exception
+            identifiers:
+              name: nikflix-match-system-exception
+            attrs:
+              name: nikflix-match-system-exception
+              action: system_exception
+          - model: authentik_events.notificationrule
+            id: rule-ntfy
+            identifiers:
+              name: nikflix-notify-ntfy
+            attrs:
+              name: nikflix-notify-ntfy
+              severity: alert
+              policy_engine_mode: any
+              destination_group: !Find [authentik_core.group, [name, "authentik Admins"]]
+              transports:
+                - !KeyOf transport-ntfy
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !KeyOf rule-ntfy
+              policy: !Find [authentik_policies_event_matcher.eventmatcherpolicy, [name, default-match-configuration-error]]
+            attrs:
+              order: 0
+              enabled: true
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !KeyOf rule-ntfy
+              policy: !Find [authentik_policies_event_matcher.eventmatcherpolicy, [name, default-match-policy-exception]]
+            attrs:
+              order: 10
+              enabled: true
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !KeyOf rule-ntfy
+              policy: !Find [authentik_policies_event_matcher.eventmatcherpolicy, [name, default-match-property-mapping-exception]]
+            attrs:
+              order: 20
+              enabled: true
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !KeyOf rule-ntfy
+              policy: !Find [authentik_policies_event_matcher.eventmatcherpolicy, [name, default-match-update]]
+            attrs:
+              order: 30
+              enabled: true
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !KeyOf rule-ntfy
+              policy: !KeyOf match-system-exception
+            attrs:
+              order: 40
+              enabled: true
