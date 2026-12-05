@@ -22,7 +22,7 @@ back after a failure.
 <div class="nf-stats" markdown>
 <div class="nf-stat"><b>3</b><span>Proxmox nodes</span></div>
 <div class="nf-stat"><b>6</b><span>Talos VMs</span></div>
-<div class="nf-stat"><b>41</b><span>ArgoCD Applications</span></div>
+<div class="nf-stat"><b>52</b><span>ArgoCD Applications</span></div>
 <div class="nf-stat"><b>7</b><span>VLANs</span></div>
 <div class="nf-stat"><b>0</b><span>Plaintext secrets in git</span></div>
 </div>
@@ -40,6 +40,15 @@ back after a failure.
 
     [:octicons-arrow-right-24: Current stack](current/index.md)
 
+-   :material-account-group-outline:{ .lg .middle } **Services**
+
+    ---
+
+    The services users sign in to (Nikflix, Requests, Help Desk,
+    notifications), how they reach them, and how each one is run.
+
+    [:octicons-arrow-right-24: Services](services/index.md)
+
 -   :material-map-check-outline:{ .lg .middle } **Roadmap**
 
     ---
@@ -53,10 +62,10 @@ back after a failure.
 
     ---
 
-    The roadmap: a seven-node production cluster, Longhorn storage,
-    Cilium, and external access.
+    The target: a seven-node production cluster, Longhorn storage, and
+    backups to the NAS.
 
-    [:octicons-arrow-right-24: Roadmap](future/index.md)
+    [:octicons-arrow-right-24: Future stack](future/index.md)
 
 -   :material-school-outline:{ .lg .middle } **Tutorials**
 
@@ -100,7 +109,7 @@ back after a failure.
 ```mermaid
 flowchart LR
     subgraph net["Network · UniFi"]
-        V["VLAN 10 mgmt + storage<br/>VLAN 100 corosync"]
+        V["VLAN 10 mgmt<br/>VLAN 100 corosync<br/>VLAN 110 storage"]
     end
     subgraph pve["Proxmox 'noble'"]
         H["helium · neon · argon"]
@@ -109,7 +118,7 @@ flowchart LR
         T["3 control plane<br/>3 worker"]
     end
     subgraph git["GitOps"]
-        A["ArgoCD<br/>41 Applications"]
+        A["ArgoCD<br/>52 Applications"]
     end
     net -->|Ansible| pve -->|Terraform + talosctl| k8s
     git -->|syncs| k8s
@@ -121,5 +130,6 @@ flowchart LR
 | Proxmox cluster `noble` | Ansible | <span class="pill ok">Running</span> |
 | Development cluster `dev-noble` | Terraform + Talos | <span class="pill ok">Running</span> |
 | Platform and apps | ArgoCD + SOPS | <span class="pill ok">Running</span> |
+| Public access (`nikflix.ca`) | Nginx Proxy Manager in the DMZ, set by hand | <span class="pill wip">In progress</span> |
 | Production cluster | Terraform + Talos | <span class="pill plan">Planned</span> |
 | Longhorn storage | ArgoCD | <span class="pill plan">Planned</span> |

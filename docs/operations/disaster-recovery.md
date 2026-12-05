@@ -22,6 +22,7 @@ uses.
 | `development/terraform/terraform.tfstate` | Workstation (git-ignored) | See [Terraform state is lost](#terraform-state-is-lost) |
 | Cloudflare API token | Password manager | Create a new one in Cloudflare (low impact) |
 | authentik `akadmin` password | Password manager | Reset with `ak create_recovery_key` in the authentik worker pod |
+| Help Desk knowledge base export (`helpdesk-kb-<date>.json`) | Your workstation, after each article change | Every user guide must be written again. See [Export the articles](../services/help-desk.md#export-the-articles) |
 | NAS data (media library) | NAS | Not recoverable from this repository |
 
 !!! danger "Application data is not backed up by this repository"
@@ -32,8 +33,9 @@ uses.
     backups are planned but not built. Until then, back up the
     important apps' own exports (for example Sonarr/Radarr
     *System → Backup*) to the NAS. The media apps' settings are recorded
-    in [Media stack settings](media-stack.md), with the order to set them
-    up again.
+    in [Media stack settings](../services/media-stack.md), with the order to set them
+    up again. The Help Desk settings that are not in git are listed in
+    [Help Desk](../services/help-desk.md#settings-that-are-not-in-git).
 
 ## Pick your scenario
 

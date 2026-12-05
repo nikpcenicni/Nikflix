@@ -1,0 +1,110 @@
+# Help Desk
+
+<p class="lead">Nikflix Help Desk is where users open tickets and read the
+user guides. This page is for admins: how the site is set up, which
+settings are not in git, and the knowledge base.</p>
+
+| | |
+|---|---|
+| Software | Frappe Helpdesk, image `ghcr.io/frappe/helpdesk`, Frappe's `erpnext` Helm chart |
+| Application | `argocd/dev/apps/helpdesk.yaml`, values in `argocd/dev/values/helpdesk-values.yaml` |
+| Addresses | `https://help.nikflix.ca` (public), `https://helpdesk.lab.pcenicni.dev` (LAN) |
+| Frappe site name | `helpdesk.lab.pcenicni.dev` (use it in every `bench --site` command) |
+| User portal | `/help` (tickets and knowledge base) |
+| Agent desk | `/helpdesk` (agents only) |
+| Sign-in | authentik only (**Login with authentik**). Username and password login is off |
+| Outgoing email | `noreply@nikflix.ca` through Fastmail. No incoming email: users reply in the portal |
+| Data | MariaDB and the `sites` volume, both on `local-path` |
+
+## Users and agents
+
+- **Users** sign in with their Nikflix account. Helpdesk creates their
+  profile at the first sign-in (a *Website User*, matched by email).
+- **Agents** are added by hand in *Helpdesk > Admin > Agents*.
+- **n8n** works on tickets as the agent `n8n@example.com` (API key only).
+  See [Help Desk requests](help-desk-requests.md).
+
+Ticket types: *Question*, *Incident*, *Bug* (and Frappe's *Unspecified*).
+The Help Desk article *Getting help: opening a ticket* tells users which
+one to choose.
+
+## Settings that are not in git
+
+Most of the Help Desk set-up is data in the site's database. If you
+rebuild the site, set these again. The exact values are in the comments
+at the top of `argocd/dev/values/helpdesk-values.yaml`.
+
+| Setting | Where | How to restore |
+|---|---|---|
+| authentik login (Social Login Key `authentik`) | Frappe database | By hand, values in the values file |
+| `host_name` = `https://help.nikflix.ca` | Site config | `bench set-config` |
+| Username and password login off | System Settings | By hand |
+| Email Account *Nikflix Help Desk* | Frappe database | By hand, with a new Fastmail app password |
+| Branding (name, logo, favicon, email footer) | HD Settings, Website Settings, Email Account | By hand |
+| Request templates, `nf_` fields, pickers | Frappe database | [`scripts/helpdesk/request_templates.py`](https://github.com/nikpcenicni/Nikflix/blob/main/scripts/helpdesk/request_templates.py) |
+| n8n webhooks and agent | Frappe database | The `helpdesk-directory-sync` CronJob puts them back |
+| Agents | Frappe database | By hand |
+| **Knowledge base articles** | Frappe database | **From the latest export only.** See below |
+
+!!! warning "The knowledge base has no copy outside the Help Desk"
+    The articles are not in git (this repository is public, and the
+    articles are for signed-in users only), and the Help Desk database
+    is on `local-path` with no backup. If the database is lost, the
+    articles are lost. Until there is a backup, export the articles
+    after each change, and keep the export with the other files in
+    [What you must have before a disaster](../operations/disaster-recovery.md#what-you-must-have-before-a-disaster).
+
+## Knowledge base
+
+The knowledge base holds every guide for users. Rules:
+
+- One task or topic per article. The title says what the user wants to
+  do ("Requesting a show or movie"), not the name of the app.
+- Write for users, not admins: no host names on `lab.pcenicni.dev`, no
+  cluster terms.
+- Link to other articles with a real link (`/help/articles/<id>`), not
+  only with the title.
+- End with what to do when it does not work: usually, open a ticket.
+- When a user-facing change goes live, change the article on the same
+  day. Pages on this site name the article by title and do not copy its
+  steps.
+
+### Catalogue
+
+| Category | Article | Covers |
+|---|---|---|
+| Getting started | Welcome: what you can use | Each service and its address |
+| Getting started | Signing in to your account | One account; Help Desk, Jellyfin and Seerr sign-in; MFA and passkeys |
+| Getting started | Changing or resetting your password | Change, forgotten password, when an admin must help |
+| Getting started | Getting notifications on your phone | Gotify set-up page, Gotify and iGotify apps, test |
+| Watching with Jellyfin | Watching on Nikflix (Jellyfin) | Web and apps, old address, audio, subtitles, anime |
+| Watching with Jellyfin | Recommended Jellyfin apps | Apps for each device |
+| Watching with Jellyfin | Your watch stats and Rewind | `rewind.nikflix.ca`, sign-in, sharing |
+| Requesting shows and movies | Requesting a show or movie | Seerr, approval, language rules, problems with a title |
+| Getting help | Getting help: opening a ticket | Ticket types, what to include, no sign-in |
+| Getting help | Inviting someone to Nikflix | The *Invite a new user* request, what the new user gets |
+| Getting help | Family groups | What a family group is, the *Family group change* request |
+
+Keep this table current when you add, rename or remove an article.
+
+### Export the articles
+
+Run this from the repository root. It writes every article, with its
+category and status, to a JSON file. Keep the file outside the lab, not
+in git.
+
+```sh
+export KUBECONFIG=development/talos/kubeconfig
+echo 'import frappe, json; open("/tmp/kb.json","w").write(json.dumps([frappe.get_doc("HD Article", a).as_dict() for a in frappe.get_all("HD Article", pluck="name")], default=str))' \
+  | kubectl -n helpdesk exec -i deploy/helpdesk-gunicorn -- bash -lc \
+    'cd /home/frappe/frappe-bench && bench --site helpdesk.lab.pcenicni.dev console' >/dev/null
+kubectl -n helpdesk exec deploy/helpdesk-gunicorn -- cat /tmp/kb.json > helpdesk-kb-$(date +%F).json
+```
+
+## Related pages
+
+- [Help Desk requests](help-desk-requests.md): the invite and family
+  group forms, approvals, and n8n.
+- [Notifications](notifications.md): ticket updates on users' phones.
+- [Public cluster apps on nikflix.ca](../reference/networking.md#public-cluster-apps-on-nikflixca):
+  how `help.nikflix.ca` is published.

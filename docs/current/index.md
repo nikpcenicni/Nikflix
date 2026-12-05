@@ -35,8 +35,8 @@ development cluster, <code>dev-noble</code>.</p>
 
     ---
 
-    The media stack, Homepage, Vikunja, Helpdesk, and every other
-    Application with its URL.
+    The media stack, Homepage, Vikunja, Help Desk, Gotify, n8n, and every
+    other Application with its URL.
 
 </div>
 
@@ -77,8 +77,9 @@ flowchart TB
 | Kubernetes cluster | `dev-noble` · Talos `v1.13.7` · 3 control plane + 3 worker |
 | API endpoint | `https://192.168.10.160:6443` |
 | Ingress | Traefik on `192.168.10.240`, `*.lab.pcenicni.dev` |
+| Public access | `nikflix.ca` (Jellyfin) and `auth`, `help`, `request`, `rewind`, `notify`, `inotify.nikflix.ca`, through Nginx Proxy Manager in the DMZ. See [Services](../services/index.md) |
 | TLS | Let's Encrypt, DNS-01 through Cloudflare |
-| Identity | authentik at `auth.lab.pcenicni.dev` (OIDC and forward-auth) |
+| Identity | authentik at `auth.nikflix.ca` (public) and `auth.lab.pcenicni.dev` (OIDC, forward-auth, and LDAP for Jellyfin) |
 | Secrets | SOPS + age, decrypted in-cluster by sops-secrets-operator |
 | CNI | Cilium with kube-proxy replacement; NetworkPolicies enforced |
 | App storage | `local-path` on each VM; media over NFS from the NAS |

@@ -20,7 +20,7 @@ application's own database. This step covers the by-hand settings.
 The media apps store their settings in `local-path` volumes on the node.
 Set up each app through its web UI. The full settings, and the order to
 set them in, are in
-[Media stack settings](../../operations/media-stack.md#rebuild-an-app).
+[Media stack settings](../../services/media-stack.md#rebuild-an-app).
 
 | App | URL | What to set |
 |---|---|---|
@@ -40,7 +40,7 @@ The NAS must export `/export/media`, `/export/torrents`, and
 `/export/usenet` to `192.168.10.0/24`. The media folders must belong to
 the `media` user and group (`1004`/`1004`), and every media app must run
 as them. See
-[NAS user and group](../../operations/media-stack.md#nas-user-and-group).
+[NAS user and group](../../services/media-stack.md#nas-user-and-group).
 See the
 [media stack storage notes](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#storage-nas-backed-not-longhorn).
 

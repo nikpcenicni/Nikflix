@@ -3,6 +3,11 @@
 <p class="lead">Replace Flannel and kube-proxy with Cilium on the dev
 cluster. One planned outage of about 15 minutes.</p>
 
+!!! success "Done on 2026-12-04"
+    This migration is finished. The cluster runs Cilium 1.20 with no
+    kube-proxy. Keep this page to roll back, or to do the same change on
+    the production cluster.
+
 !!! warning "Plan an outage window"
     Flannel and Cilium both use VXLAN on UDP 8472, so they cannot run side
     by side. From step 3 until all nodes are rebooted (step 5), pod-to-pod

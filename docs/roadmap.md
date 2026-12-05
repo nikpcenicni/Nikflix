@@ -21,7 +21,7 @@ cluster, Longhorn, backups), see [Future stack](future/index.md#roadmap).
 | Policy | <span class="pill wip">In progress</span> | Kyverno: 1 policy enforced, 2 in audit mode |
 | Identity (authentik 2026.11) | <span class="pill ok">Done</span> | 51 users migrated from the legacy authentik. Every app restricted to groups. App list grouped (Media, Admin, Apps); lab apps hidden on `auth.nikflix.ca`. Single-page login, password reset by email, pcenicni.dev and Nikflix branding |
 | Jellyfin logins | <span class="pill ok">Done</span> | Jellyfin's LDAP plugin uses the cluster's LDAP outpost (`ldaps://ldap.lab.pcenicni.dev:636`, LAN only) |
-| Public access | <span class="pill wip">In progress</span> | `nikflix.ca` (Jellyfin), `auth`, `help` and `request.nikflix.ca` through Nginx Proxy Manager in the DMZ. The old `jellyfin.pcenicni.ca` still works as an alias. Legacy services still on `*.pcenicni.ca` |
+| Public access | <span class="pill wip">In progress</span> | `nikflix.ca` (Jellyfin), `auth`, `help`, `request`, `rewind`, `notify` and `inotify.nikflix.ca` through Nginx Proxy Manager in the DMZ. The old `jellyfin.pcenicni.ca` still works as an alias. Legacy services still on `*.pcenicni.ca` |
 | Media stack | <span class="pill wip">In progress</span> | Sonarr, Radarr and Bazarr (each with an anime instance), Prowlarr, Profilarr, qBittorrent (VPN), SABnzbd, Seerr with the anime request router, Maintainerr, Tracearr and Rewindarr (both moved from the legacy stack 2026-12-05). Not downloading yet: no indexers, no Usenet provider |
 | Notifications | <span class="pill ok">Done</span> | Gotify at `notify.nikflix.ca` (authentik sign-in, iGotify for iPhones): Grafana alerts, ArgoCD, authentik, media apps, Proxmox, Help Desk and request updates |
 | Monitoring | <span class="pill ok">Done</span> | Prometheus, Grafana (SSO), alert rules to Gotify |
@@ -37,13 +37,13 @@ cluster, Longhorn, backups), see [Future stack](future/index.md#roadmap).
 ### Rewindarr moved to the cluster <span class="pill ok">Done</span> { data-toc-label="Rewindarr moved" }
 For users at `rewind.nikflix.ca` (public since 2026-12-05) and
 `rewind.lab.pcenicni.dev`. Reads from the cluster Tracearr. See
-[Rewindarr](operations/media-stack.md#rewindarr).
+[Rewindarr](services/media-stack.md#rewindarr).
 </div>
 
 <div class="step ok" markdown>
 ### Tracearr moved to the cluster <span class="pill ok">Done</span> { data-toc-label="Tracearr moved" }
 All history copied (5,785 sessions). LAN only, Lab Admins. See
-[Tracearr](operations/media-stack.md#tracearr).
+[Tracearr](services/media-stack.md#tracearr).
 </div>
 
 <div class="step ok" markdown>
@@ -71,7 +71,7 @@ Replaced ntfy on 2026-12-05.
 ### Anime instances and request routing <span class="pill ok">Done</span> { data-toc-label="Anime instances" }
 Sonarr, Radarr and Bazarr for anime. A CronJob moves pending anime
 requests in Seerr to the anime servers. English audio required, French
-second where possible. See [Media stack settings](operations/media-stack.md).
+second where possible. See [Media stack settings](services/media-stack.md).
 </div>
 
 <div class="step ok" markdown>
@@ -106,20 +106,20 @@ that access.
 | Tell users the new Jellyfin address `https://nikflix.ca`, and that passkeys must be registered again | — | — |
 | After 30–60 days, remove the `jellyfin.pcenicni.ca` alias (check Nginx Proxy Manager logs first) | Nginx Proxy Manager | [Public cluster apps](reference/networking.md#public-cluster-apps-on-nikflixca) |
 | Decide what happens to the legacy Seerr (it still uses the old Jellyfin address) | — | — |
-| Later, delete the stopped legacy Rewindarr container and its Komodo stack on the arrs VM (its config stays in `/mnt/config/rewindarr`) | arrs VM | [Rewindarr](operations/media-stack.md#rewindarr) |
-| Remove the public `tracearr.pcenicni.ca` host from Nginx Proxy Manager (Tracearr is LAN only now). Later, delete the stopped legacy Tracearr container and its volumes on `monitor`, and its Komodo stack | Nginx Proxy Manager, `monitor` | [Tracearr](operations/media-stack.md#tracearr) |
+| Later, delete the stopped legacy Rewindarr container and its Komodo stack on the arrs VM (its config stays in `/mnt/config/rewindarr`) | arrs VM | [Rewindarr](services/media-stack.md#rewindarr) |
+| Remove the public `tracearr.pcenicni.ca` host from Nginx Proxy Manager (Tracearr is LAN only now). Later, delete the stopped legacy Tracearr container and its volumes on `monitor`, and its Komodo stack | Nginx Proxy Manager, `monitor` | [Tracearr](services/media-stack.md#tracearr) |
 
 ### 3. Media stack go-live
 
 | Item | Needs | Details |
 |---|---|---|
-| Create the `media` user and group on the NAS, and move both stacks to it | NAS | [Open items](operations/media-stack.md#open-items) |
-| Then add the Radarr (anime) root folder, and add *Radarr (anime)* to Seerr | Repo (after the NAS step) | [Open items](operations/media-stack.md#open-items) |
-| Add indexers to Prowlarr | Indexer accounts | [Open items](operations/media-stack.md#open-items) |
-| Add a Usenet provider to SABnzbd | Provider account | [Open items](operations/media-stack.md#open-items) |
-| One NAS export for the parent of `torrents`, `usenet` and `media`, so imports are hardlinks | NAS | [Open items](operations/media-stack.md#open-items) |
-| Import the anime series into Sonarr (anime) | Repo | [Open items](operations/media-stack.md#open-items) |
-| Subtitle providers in both Bazarr instances (mute the `lab-subtitles` topic first) | Provider accounts | [Open items](operations/media-stack.md#open-items) |
+| Create the `media` user and group on the NAS, and move both stacks to it | NAS | [Open items](services/media-stack.md#open-items) |
+| Then add the Radarr (anime) root folder, and add *Radarr (anime)* to Seerr | Repo (after the NAS step) | [Open items](services/media-stack.md#open-items) |
+| Add indexers to Prowlarr | Indexer accounts | [Open items](services/media-stack.md#open-items) |
+| Add a Usenet provider to SABnzbd | Provider account | [Open items](services/media-stack.md#open-items) |
+| One NAS export for the parent of `torrents`, `usenet` and `media`, so imports are hardlinks | NAS | [Open items](services/media-stack.md#open-items) |
+| Import the anime series into Sonarr (anime) | Repo | [Open items](services/media-stack.md#open-items) |
+| Subtitle providers in both Bazarr instances (the first searches send many *Subtitles* messages to Gotify) | Provider accounts | [Open items](services/media-stack.md#open-items) |
 
 ### 4. Network
 
@@ -143,7 +143,17 @@ that access.
 | Two Pi-hole secondaries (slots 3–4) with Nebula Sync | Hardware, UniFi | [Port map: open items](reference/port-map.md#open-items) |
 | k3s DMZ cluster (slots 5–8) and the `r1-services` PoE budget check | Hardware, UniFi | [Port map: open items](reference/port-map.md#open-items) |
 
-### 6. Platform (long term)
+### 6. Documentation
+
+| Item | Needs | Details |
+|---|---|---|
+| Back up the Help Desk knowledge base (today only a manual export exists), or keep its source in a private repository | Decision | [Help Desk](services/help-desk.md#settings-that-are-not-in-git) |
+| Move the admin sections of `argocd/README.md` (SSO and app access, Jellyfin LDAP, Homepage, the authentik admin account) to *Services* pages, and leave the README about the `argocd/` folder | Repo | [Writing the docs](reference/writing-docs.md#rules-for-folder-readmes) |
+| Add a *Services* page for Identity (authentik): app access by group, login page, user lifecycle | Repo | [Services](services/index.md) |
+| Rename the Help Desk sign-in button from *Login with authentik* to *Sign in with Nikflix*, as on the Gotify setup page, then update the Help Desk articles | Help Desk admin | [Help Desk](services/help-desk.md) |
+| Remove Frappe's sample Help Desk teams *Product Experts* and *Billing* | Help Desk admin | [Help Desk](services/help-desk.md) |
+
+### 7. Platform (long term)
 
 | Item | Status | Details |
 |---|---|---|

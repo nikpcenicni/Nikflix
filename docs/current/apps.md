@@ -6,7 +6,9 @@ Application syncs automatically with `prune` and `selfHeal`, except
 [argocd README](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#applications-dev).
 
 All web URLs are under `lab.pcenicni.dev` and resolve to Traefik at
-`192.168.10.240`. **SSO** shows how users log in: *OIDC* is the app's
+`192.168.10.240`. A few apps also have a public name on `nikflix.ca`,
+shown in the URL column: see [Services](../services/index.md) for how
+users reach them. **SSO** shows how users log in: *OIDC* is the app's
 own authentik login, *forward-auth* is the shared authentik middleware
 in front of the app.
 
@@ -15,12 +17,14 @@ in front of the app.
 | Application | Namespace | Source | URL | SSO |
 |---|---|---|---|---|
 | argocd, argocd-config | `argocd` | Vendored manifest + config patches | `argocd.` | OIDC |
-| authentik, authentik-outpost | `authentik` | `authentik` chart + manifests | `auth.` | - |
+| authentik, authentik-outpost | `authentik` | `authentik` chart + manifests (forward-auth and LDAP outposts) | `auth.`, public `auth.nikflix.ca` | - |
+| authentik-branding | `authentik` | ConfigMap with the logo, favicon, background and fonts of the login page | - | - |
 | secrets | (per secret) | SOPS-encrypted `SopsSecret` manifests | - | - |
 | sops-secrets-operator | `sops` | `sops-secrets-operator` chart | - | - |
 | cert-manager, cluster-issuers | `cert-manager` | `cert-manager` chart + ClusterIssuers (Let's Encrypt, Cloudflare DNS-01) | - | - |
 | traefik | `traefik` | `traefik` chart | - | - |
-| ingress-apps | (per ingress) | Ingress manifests for ArgoCD, authentik, Grafana, Headlamp | - | - |
+| ingress-apps | (per ingress) | Ingress manifests for ArgoCD, authentik, Grafana, Headlamp, and the public `nikflix.ca` names | - | - |
+| cf-ddns | `cf-ddns` | Keeps the Cloudflare records of the WAN IP current (`nikflix.ca`, `vpn.pcenicni.dev`) | - | - |
 | media-forward-auth | `media` | Traefik Middleware for forward-auth | - | - |
 | metallb, metallb-pool | `metallb-system` | `metallb` chart + pool `192.168.10.240-245` | - | - |
 | coredns | `kube-system` | ConfigMap patch | - | - |
@@ -42,6 +46,7 @@ in front of the app.
 | loki | `monitoring` | Single-binary, filesystem storage | - | - |
 | alloy | `monitoring` | DaemonSet log shipper → Loki | - | - |
 | prometheus-pve-exporter | `monitoring` | Scrapes the Proxmox API at `192.168.10.10:8006` | - | - |
+| sla | `monitoring` | Blackbox probes of every service, a 400-day Prometheus, and the **Uptime & SLA** dashboard in Grafana | - | - |
 
 ## Media stack
 
@@ -50,7 +55,7 @@ on `local-path`. Media and downloads are NFS from `192.168.50.105`.
 
 | Application | Purpose | URL | SSO |
 |---|---|---|---|
-| seerr | Request portal | `seerr.` | Own login |
+| seerr | Request portal | `seerr.`, public `request.nikflix.ca` | Jellyfin account |
 | maintainerr | Rule-based library cleanup (Jellyfin, Seerr, Sonarr, Radarr) | `maintainerr.` | forward-auth |
 | sonarr | TV | `sonarr.` | forward-auth |
 | radarr | Movies | `radarr.` | forward-auth |
@@ -63,6 +68,8 @@ on `local-path`. Media and downloads are NFS from `192.168.50.105`.
 | bazarr-anime | Subtitles for anime | `bazarr-anime.` | forward-auth |
 | seerr-request-router | Sends anime requests in Seerr to the anime Sonarr/Radarr (CronJob) | - | - |
 | profilarr | Quality profiles | `profilarr.` | forward-auth |
+| tracearr | Playback monitoring for Jellyfin (streams, history) | `tracearr.` | forward-auth (Lab Admins) |
+| rewindarr | Each user's watch statistics and yearly Rewind | `rewind.`, public `rewind.nikflix.ca` | Jellyfin account |
 
 Jellyfin runs on the Mac Mini, outside the cluster.
 
@@ -72,6 +79,8 @@ Jellyfin runs on the Mac Mini, outside the cluster.
 |---|---|---|---|---|
 | homepage | `homepage` | Admin dashboard | `dash.` | forward-auth |
 | vikunja | `vikunja` | Task manager | `vikunja.` | OIDC |
-| Gotify | `gotify` | Push notifications for alerts, approvals and users (iGotify for iPhones) | `gotify.` | authentik (OIDC) |
-| helpdesk | `helpdesk` | Frappe Helpdesk (chart `erpnext` + `ghcr.io/frappe/helpdesk`), own MariaDB + Valkey | `helpdesk.` | OIDC (authentik) + own login |
+| gotify | `gotify` | Push notifications for alerts, approvals and users, the gotify-bridge setup page, and iGotify for iPhones | `gotify.`, public `notify.nikflix.ca`, `inotify.nikflix.ca` | OIDC |
+| helpdesk | `helpdesk` | Frappe Helpdesk (chart `erpnext` + `ghcr.io/frappe/helpdesk`), own MariaDB + Valkey | `helpdesk.`, public `help.nikflix.ca` | OIDC only |
+| helpdesk-directory-sync | `helpdesk` | CronJob: copies authentik accounts and family groups into the Help Desk request forms | - | - |
+| n8n | `n8n` | Carries out approved Help Desk requests, and sends ticket and request updates to Gotify | `n8n.` | forward-auth + own login |
 | opengym | `opengym` | Workout tracker | `gym.` | Passkeys |
