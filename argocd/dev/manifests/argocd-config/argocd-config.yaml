@@ -152,3 +152,57 @@ data:
   # Ingress (see ../ingress-apps/). Without this, argocd-server redirects
   # HTTP->HTTPS itself and double-TLS breaks.
   server.insecure: "true"
+---
+# Notifications: ArgoCD -> ntfy (topic lab-argocd). The webhook publishes
+# with ntfy's JSON API; $ntfy-token comes from argocd-notifications-secret
+# (../secrets/argocd-notifications.yaml). The global subscription sends
+# every Application's sync failures and Degraded health. Removed from
+# ../argocd/install.yaml in favour of this file, like argocd-cm.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-notifications-cm
+  namespace: argocd
+  labels:
+    app.kubernetes.io/component: notifications-controller
+    app.kubernetes.io/name: argocd-notifications-controller
+    app.kubernetes.io/part-of: argocd
+data:
+  context: |
+    argocdUrl: https://argocd.lab.pcenicni.dev
+  service.webhook.ntfy: |
+    url: http://ntfy.ntfy.svc.cluster.local
+    headers:
+      - name: Authorization
+        value: Bearer $ntfy-token
+      - name: Content-Type
+        value: application/json
+  template.app-sync-failed: |
+    webhook:
+      ntfy:
+        method: POST
+        body: |
+          {"topic": "lab-argocd", "priority": 4, "tags": ["x"],
+           "title": "{{.app.metadata.name}}: sync failed",
+           "message": {{ toJson (.app.status.operationState.message | default "Sync failed") }},
+           "click": "{{.context.argocdUrl}}/applications/argocd/{{.app.metadata.name}}"}
+  template.app-health-degraded: |
+    webhook:
+      ntfy:
+        method: POST
+        body: |
+          {"topic": "lab-argocd", "priority": 4, "tags": ["warning"],
+           "title": "{{.app.metadata.name}} is degraded",
+           "message": "Health is {{.app.status.health.status}}. Sync status: {{.app.status.sync.status}}.",
+           "click": "{{.context.argocdUrl}}/applications/argocd/{{.app.metadata.name}}"}
+  trigger.on-sync-failed: |
+    - description: Application syncing has failed
+      send: [app-sync-failed]
+      when: app.status.operationState != nil and app.status.operationState.phase in ['Error', 'Failed']
+  trigger.on-health-degraded: |
+    - description: Application has degraded
+      send: [app-health-degraded]
+      when: app.status.health.status == 'Degraded'
+  subscriptions: |
+    - recipients: [ntfy]
+      triggers: [on-sync-failed, on-health-degraded]
