@@ -1304,6 +1304,9 @@ additionalObjects:
               slug: media-stack
             attrs:
               group: Media
+              # Plumbing, not a page to open: hidden from the app list
+              # (meta_hide). It still works for its sign-ins.
+              meta_hide: true
           - model: authentik_core.application
             identifiers:
               slug: profilarr
@@ -1374,6 +1377,9 @@ additionalObjects:
               slug: k8s-human-access
             attrs:
               group: Admin
+              # Plumbing, not a page to open: hidden from the app list
+              # (meta_hide). It still works for its sign-ins.
+              meta_hide: true
           - model: authentik_core.application
             identifiers:
               slug: wireguard
