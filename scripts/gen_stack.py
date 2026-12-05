@@ -156,7 +156,7 @@ def load_proxmox():
         "cluster": gv.get("pve_cluster_name", "noble"),
         "vlans": [
             {"id": 10, "name": "Management", "subnet": "192.168.10.0/24", "nic": "nic1 / vmbr0 (2.5GbE)",
-             "switch": "Flex Mgmt (USW Flex 2.5G 8), ports 1-3",
+             "switch": "r1-mgmt (USW Flex 2.5G 8), ports 1-3",
              "carries": "Proxmox GUI/API, Talos VMs, K8s API, MetalLB, storage traffic, corosync fallback (link1)"},
             {"id": gv.get("pve_corosync_vlan", 100), "name": "Corosync", "subnet": "10.10.100.0/24", "nic": "nic0 (1GbE)",
              "switch": "Cloud Gateway Fiber, ports 1-3", "carries": "Proxmox cluster heartbeat (link0) only"},

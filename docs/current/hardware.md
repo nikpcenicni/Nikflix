@@ -37,11 +37,11 @@ As UniFi shows it (scan of 2026-12-05):
 | Device | Role |
 |---|---|
 | UniFi Cloud Gateway Fiber | Router, two WANs. Ports 1-3 carry each node's `nic0` (corosync, VLAN 100). SFP+ 2 goes to the `mercury` Proxmox host |
-| UniFi Switch Pro XG 8 PoE | Core switch ([Rack 1, U1](../hardware/rack-1-compute.md)) |
-| UniFi Flex 2.5G 8 (*Flex Mgmt*) | Management network, VLAN 10: each node's `nic1` |
-| UniFi Flex 2.5G 8 (*Flex nic2*) | Each node's third NIC (`nic2`, USB). No job yet |
-| UniFi Flex 2.5G 8 PoE | Pi-hole, Home Assistant, household switches ([Rack 1, U3](../hardware/rack-1-compute.md)) |
-| Household: Flex 2.5G 5, USW-Lite-8-PoE, U7 Lite and U6+ access points | Clients and Wi-Fi |
+| `r1-core` (USW Pro XG 8 PoE) | Core switch ([Rack 1, U1](../hardware/rack-1-compute.md)) |
+| `r1-mgmt` (USW Flex 2.5G 8) | Management network, VLAN 10: each node's `nic1` |
+| `r1-storage` (USW Flex 2.5G 8) | Each node's third NIC (`nic2`, USB). No job yet |
+| `r1-services` (USW Flex 2.5G 8 PoE) | Pi-hole, Home Assistant, household switches ([Rack 1, U3](../hardware/rack-1-compute.md)) |
+| Household: `office-sw`, `livingroom-sw`, `ap-bedroom`, `ap-livingroom` | Clients and Wi-Fi |
 
 Each node's corosync NIC is on the gateway, and its management NIC on
 its own Flex switch, so a fault or a busy link on the management network

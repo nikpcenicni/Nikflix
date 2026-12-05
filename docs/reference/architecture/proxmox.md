@@ -125,9 +125,9 @@ As UniFi and LLDP show it (2026-12-05):
 ```mermaid
 graph TB
     GW["UniFi Cloud Gateway Fiber<br/>router"]
-    Core["UniFi Switch Pro XG 8 PoE<br/>core switch · Rack 1, U1"]
-    FM["USW Flex 2.5G 8 · Flex Mgmt<br/>VLAN 10 (management)"]
-    FN["USW Flex 2.5G 8 · Flex nic2<br/>nic2 (no job yet)"]
+    Core["r1-core<br/>core switch · Rack 1, U1"]
+    FM["r1-mgmt<br/>VLAN 10 (management)"]
+    FN["r1-storage<br/>nic2 (no job yet)"]
 
     GW <-->|"fiber · 10G"| Core
     Core <-->|"port 8 · 10G"| FM
@@ -164,7 +164,7 @@ graph TB
 
 The corosync NICs (`nic0`) connect straight to the gateway's ports 1 to
 3, which carry only VLAN 100, untagged. The management NICs (`nic1`)
-are all on Flex Mgmt, so node-to-node management traffic does not cross
+are all on `r1-mgmt`, so node-to-node management traffic does not cross
 an inter-switch link. All of this equipment belongs to the same
 UniFi-managed network. This shared network is why the live gateway and
 multicast Domain Name System (mDNS) reflection occur (see

@@ -32,7 +32,7 @@ what is connected to it.</p>
 | VLAN | UniFi name | Subnet | Native on |
 |---|---|---|---|
 | 1 | Default | `192.168.1.0/24` | Switch uplinks, AP ports, gateway port 4, Pi-hole port |
-| 10 | Management | `192.168.10.0/24` | Node `nic1` (Flex Mgmt ports 1-6), node `nic2` (Flex nic2 ports 1-3) |
+| 10 | Management | `192.168.10.0/24` | Node `nic1` (`r1-mgmt` ports 1-6), node `nic2` (`r1-storage` ports 1-3) |
 | 20 | Primary | `192.168.20.0/24` | Household wired devices |
 | 40 | IOT | `192.168.40.0/24` | Home Assistant, one media device |
 | 50 | Internal | `192.168.50.0/24` | Mac mini (core port 1), `mercury` (gateway SFP+ 2) |
@@ -47,19 +47,21 @@ Details (DHCP pools, DNS, mDNS) are in [Networking: VLANs](networking.md#vlans).
 
 | UniFi name | Model | MAC | Mgmt IP (VLAN 1) | Firmware | Uplink | Rack |
 |---|---|---|---|---|---|---|
-| UniFi Cloud Gateway Fiber | UCG-Fiber | `a8:9c:6c:84:2e:10` | gateway | UniFi OS 6.0.19 | WAN | Not in Rack 1 or 2 |
-| USW Pro XG 8 PoE | USW-Pro-XG-8-PoE | `8c:ed:e1:b0:4c:74` | `192.168.1.78` | 7.6.11 | Gateway SFP+ 1 (10G) | Rack 1, U1 |
-| USW Flex 2.5G 8 PoE | USW-Flex-2.5G-8-PoE | `a8:9c:6c:0a:86:76` | `192.168.1.30` | 2.1.8 | Core SFP+ 1 (10G) | Rack 1, U3 |
-| USW Flex 2.5G 8 (**Flex Mgmt**) | USW-Flex-2.5G-8 | `a8:9c:6c:80:84:20` | `192.168.1.149` | 2.1.8 | Core port 8 (10G) | Rack 1, U6 or U8 (not verified) |
-| USW Flex 2.5G 8 (**Flex nic2**) | USW-Flex-2.5G-8 | `a8:9c:6c:80:b8:da` | `192.168.1.183` | 2.1.8 | Core port 7 (10G) | Rack 1, U6 or U8 (not verified) |
-| USW Flex 2.5G 5 | USW-Flex-2.5G-5 | `8c:ed:e1:12:5c:00` | `192.168.1.141` | 2.1.8 | Flex 2.5G 8 PoE port 8 (2.5G) | Not in Rack 1 or 2 |
-| USW-Lite-8-PoE | USW-Lite-8-PoE | `1c:6a:1b:9b:fa:c7` | `192.168.1.244` | 7.6.11 | Flex 2.5G 5 port 2 (1G) | Not in Rack 1 or 2 |
-| U7 Lite | U7 Lite | `8c:30:66:3e:46:08` | `192.168.1.226` | 8.8.14 | Gateway port 4 (2.5G, PoE) | - |
-| Access Point U6+ | U6+ | `f4:e2:c6:6c:5c:f4` | `192.168.1.154` | 6.7.54 | USW-Lite-8-PoE port 2 (PoE) | - |
+| UniFi Cloud Gateway Fiber (default name) | UCG-Fiber | `a8:9c:6c:84:2e:10` | gateway | UniFi OS 6.0.19 | WAN | Not in Rack 1 or 2 |
+| `r1-core` | USW-Pro-XG-8-PoE | `8c:ed:e1:b0:4c:74` | `192.168.1.78` | 7.6.11 | Gateway SFP+ 1 (10G) | Rack 1, U1 |
+| `r1-services` | USW-Flex-2.5G-8-PoE | `a8:9c:6c:0a:86:76` | `192.168.1.30` | 2.1.8 | Core SFP+ 1 (10G) | Rack 1, U3 |
+| `r1-mgmt` | USW-Flex-2.5G-8 | `a8:9c:6c:80:84:20` | `192.168.1.149` | 2.1.8 | Core port 8 (10G) | Rack 1, U6 or U8 (not verified) |
+| `r1-storage` | USW-Flex-2.5G-8 | `a8:9c:6c:80:b8:da` | `192.168.1.183` | 2.1.8 | Core port 7 (10G) | Rack 1, U6 or U8 (not verified) |
+| `office-sw` | USW-Flex-2.5G-5 | `8c:ed:e1:12:5c:00` | `192.168.1.141` | 2.1.8 | `r1-services` port 8 (2.5G) | Not in Rack 1 or 2 |
+| `livingroom-sw` | USW-Lite-8-PoE | `1c:6a:1b:9b:fa:c7` | `192.168.1.244` | 7.6.11 | `office-sw` port 2 (1G) | Not in Rack 1 or 2 |
+| `ap-bedroom` | U7 Lite | `8c:30:66:3e:46:08` | `192.168.1.226` | 8.8.14 | Gateway port 4 (2.5G, PoE) | - |
+| `ap-livingroom` | U6+ | `f4:e2:c6:6c:5c:f4` | `192.168.1.154` | 6.7.54 | `livingroom-sw` port 2 (PoE) | - |
 
-The two USW Flex 2.5G 8 switches have the same name in UniFi. This page
-calls them **Flex Mgmt** and **Flex nic2**, by job. Rename them in UniFi
-to match.
+Devices are named `<place>-<role>`, lowercase with hyphens (set
+2026-12-05). `r1-` is Rack 1. UniFi sends the name in LLDP, so a node sees
+for example `Port 1 r1-mgmt` on its `nic1`. `r1-storage` is the switch for
+the nodes' third NIC (`nic2`), which has no job yet. The gateway keeps
+its default name.
 
 ### Other hosts
 
@@ -86,22 +88,22 @@ because tagged sub-interfaces did not pass traffic (see
 | NIC | Hardware | Switch | Native VLAN | Network | Carries |
 |---|---|---|---|---|---|
 | `nic0` | 1GbE onboard (RTL8111) | Cloud Gateway Fiber, ports 1-3 | 100 | corosync | Corosync `link0` only |
-| `nic1` / `vmbr0` | 2.5GbE M.2 adapter (RTL8125) | Flex Mgmt, ports 1-3 | 10 | Management | Proxmox GUI/API/SSH, Talos VMs, Kubernetes, MetalLB, storage traffic, corosync `link1` fallback |
-| `nic2` | USB 2.5GbE adapter (RTL8156) | Flex nic2, ports 1-3 | 10 (all others tagged) | - | Nothing yet. No address |
+| `nic1` / `vmbr0` | 2.5GbE M.2 adapter (RTL8125) | `r1-mgmt`, ports 1-3 | 10 | Management | Proxmox GUI/API/SSH, Talos VMs, Kubernetes, MetalLB, storage traffic, corosync `link1` fallback |
+| `nic2` | USB 2.5GbE adapter (RTL8156) | `r1-storage`, ports 1-3 | 10 (all others tagged) | - | Nothing yet. No address |
 
 ### Per-node NICs
 
 | Node | Slot | NIC | MAC | Switch and port | Native VLAN | Speed | IP | Verified |
 |---|---|---|---|---|---|---|---|---|
 | helium | U9 | `nic0` | `e8:d8:d1:4c:16:32` | Gateway port 1 | 100 | 1G | `10.10.100.10` | yes |
-| helium | U9 | `nic1` / `vmbr0` | `00:e0:4c:68:14:73` | Flex Mgmt port 1 | 10 | 2.5G | `192.168.10.10` | yes |
-| helium | U9 | `nic2` | `00:e0:4c:68:01:59` | Flex nic2 port 1 | 10 | 2.5G | - | yes |
+| helium | U9 | `nic1` / `vmbr0` | `00:e0:4c:68:14:73` | `r1-mgmt` port 1 | 10 | 2.5G | `192.168.10.10` | yes |
+| helium | U9 | `nic2` | `00:e0:4c:68:01:59` | `r1-storage` port 1 | 10 | 2.5G | - | yes |
 | neon | U10 | `nic0` | `e8:d8:d1:40:3f:0e` | Gateway port 2 | 100 | 1G | `10.10.100.20` | yes |
-| neon | U10 | `nic1` / `vmbr0` | `00:e0:4c:68:19:f7` | Flex Mgmt port 2 | 10 | 2.5G | `192.168.10.20` | yes |
-| neon | U10 | `nic2` | `00:e0:4c:68:00:fb` | Flex nic2 port 2 | 10 | 2.5G | - | yes |
+| neon | U10 | `nic1` / `vmbr0` | `00:e0:4c:68:19:f7` | `r1-mgmt` port 2 | 10 | 2.5G | `192.168.10.20` | yes |
+| neon | U10 | `nic2` | `00:e0:4c:68:00:fb` | `r1-storage` port 2 | 10 | 2.5G | - | yes |
 | argon | U11 | `nic0` | `04:0e:3c:9b:ab:a8` | Gateway port 3 | 100 | 1G | `10.10.100.30` | yes |
-| argon | U11 | `nic1` / `vmbr0` | `00:e0:4c:68:14:87` | Flex Mgmt port 3 | 10 | 2.5G | `192.168.10.30` | yes |
-| argon | U11 | `nic2` | `00:e0:4c:68:01:20` | Flex nic2 port 3 | 10 | **1G** | - | yes |
+| argon | U11 | `nic1` / `vmbr0` | `00:e0:4c:68:14:87` | `r1-mgmt` port 3 | 10 | 2.5G | `192.168.10.30` | yes |
+| argon | U11 | `nic2` | `00:e0:4c:68:01:20` | `r1-storage` port 3 | 10 | **1G** | - | yes |
 
 Verified with LLDP from each NIC and with the UniFi port tables. To read
 a node's NICs, run `ip -br link` and `ethtool -i <nic>` on the node, or
@@ -129,26 +131,26 @@ ports are down, with UniFi's defaults.
 | 1 | helium `nic0` | 100 (corosync) | Block All | 1G |
 | 2 | neon `nic0` | 100 (corosync) | Block All | 1G |
 | 3 | argon `nic0` | 100 (corosync) | Block All | 1G |
-| 4 | U7 Lite (PoE) | 1 (Default) | All | 2.5G |
+| 4 | `ap-bedroom` (U7 Lite, PoE) | 1 (Default) | All | 2.5G |
 | 5 | No LAN device seen. Probably a WAN uplink (10G RJ45) | 1 (Default) | All | 10G |
-| SFP+ 1 | USW Pro XG 8 PoE, SFP+ 2 | 1 (Default) | All | 10G |
+| SFP+ 1 | `r1-core`, SFP+ 2 | 1 (Default) | All | 10G |
 | SFP+ 2 | `mercury` (Proxmox host) and its VMs | 50 (Internal) | All (VLAN 60 is used for the DMZ VM) | 10G |
 
-### USW Pro XG 8 PoE (core, Rack 1, U1)
+### `r1-core`: USW Pro XG 8 PoE (Rack 1, U1)
 
 | Port | Connected device | Native VLAN | Tagged | Speed |
 |---|---|---|---|---|
 | 1 | Mac mini M4 (Rack 2) | 50 (Internal) | All | 10G |
-| 7 | Flex nic2, 10G uplink | 1 (Default) | All | 10G |
-| 8 | Flex Mgmt, 10G uplink | 1 (Default) | All | 10G |
-| SFP+ 1 | USW Flex 2.5G 8 PoE, SFP+ uplink | 1 (Default) | All | 10G |
+| 7 | `r1-storage`, 10G uplink | 1 (Default) | All | 10G |
+| 8 | `r1-mgmt`, 10G uplink | 1 (Default) | All | 10G |
+| SFP+ 1 | `r1-services`, SFP+ uplink | 1 (Default) | All | 10G |
 | SFP+ 2 | Cloud Gateway Fiber, SFP+ 1 | 1 (Default) | All | 10G |
 
 Ports 2 to 6 are down. The rack page's builder plan puts NAS 1 and NAS 2
 on ports 2 and 3, and the Flex switches on ports 4 and 5: UniFi shows
 neither.
 
-### Flex Mgmt: USW Flex 2.5G 8 `a8:9c:6c:80:84:20`
+### `r1-mgmt`: USW Flex 2.5G 8 `a8:9c:6c:80:84:20`
 
 | Port | Connected device | Native VLAN | Tagged | Speed |
 |---|---|---|---|---|
@@ -158,7 +160,7 @@ neither.
 | 4-6 | Free (for krypton, xenon, radon) | 10 (Management) | All | - |
 | 9 (10G uplink) | Core port 8 | 1 (Default) | All | 10G |
 
-### Flex nic2: USW Flex 2.5G 8 `a8:9c:6c:80:b8:da`
+### `r1-storage`: USW Flex 2.5G 8 `a8:9c:6c:80:b8:da`
 
 | Port | Connected device | Native VLAN | Tagged | Speed |
 |---|---|---|---|---|
@@ -167,7 +169,7 @@ neither.
 | 3 | argon `nic2` | 10 (Management) | All | 1G |
 | 9 (10G uplink) | Core port 7 | 1 (Default) | All | 10G |
 
-### USW Flex 2.5G 8 PoE (Rack 1, U3)
+### `r1-services`: USW Flex 2.5G 8 PoE (Rack 1, U3)
 
 | Port | Connected device | Native VLAN | Tagged | Speed |
 |---|---|---|---|---|
@@ -175,27 +177,27 @@ neither.
 | 2 | Pi-hole (`192.168.1.127`) | 1 (Default) | All | 1G |
 | 4 | Free (port set to Internal) | 50 (Internal) | All | - |
 | 7 | Free | 1 (Default) | All | - |
-| 8 | USW Flex 2.5G 5, port 5 | 1 (Default) | All | 2.5G |
+| 8 | `office-sw`, port 5 | 1 (Default) | All | 2.5G |
 | 10 (SFP+ uplink) | Core SFP+ 1 | 1 (Default) | All | 10G |
 
 The rack page's builder plan puts eight Raspberry Pis on ports 1 to 8.
 UniFi shows only the two devices above.
 
-### USW Flex 2.5G 5 (household)
+### `office-sw`: USW Flex 2.5G 5 (household)
 
 | Port | Connected device | Native VLAN | Tagged | Speed |
 |---|---|---|---|---|
 | 1 | Workstation | 20 (Primary) | All | 2.5G |
-| 2 | USW-Lite-8-PoE, port 1 | 1 (Default) | All | 1G |
+| 2 | `livingroom-sw`, port 1 | 1 (Default) | All | 1G |
 | 3 | Free | 20 (Primary) | All | - |
-| 5 | Uplink to USW Flex 2.5G 8 PoE, port 8 | 1 (Default) | All | 2.5G |
+| 5 | Uplink to `r1-services`, port 8 | 1 (Default) | All | 2.5G |
 
-### USW-Lite-8-PoE (household)
+### `livingroom-sw`: USW-Lite-8-PoE (household)
 
 | Port | Connected device | Native VLAN | Tagged | Speed |
 |---|---|---|---|---|
-| 1 | Uplink to USW Flex 2.5G 5, port 2 | 1 (Default) | All | 1G |
-| 2 | Access Point U6+ (PoE) | 1 (Default) | All | 1G |
+| 1 | Uplink to `office-sw`, port 2 | 1 (Default) | All | 1G |
+| 2 | `ap-livingroom` (U6+, PoE) | 1 (Default) | All | 1G |
 | 4 | Speaker | 20 (Primary) | All | 100M |
 | 5 | Game console | 20 (Primary) | All | 100M |
 | 6 | Media device | 40 (IOT) | All | 1G |
@@ -204,14 +206,17 @@ UniFi shows only the two devices above.
 
 ## Open items
 
-- [ ] Rename the two USW Flex 2.5G 8 switches in UniFi (*Flex Mgmt*,
-      *Flex nic2*), and record which one is at Rack 1 U6 and which at U8.
+- [x] Name the UniFi devices (done 2026-12-05: `r1-core`, `r1-mgmt`,
+      `r1-storage`, `r1-services`, `office-sw`, `livingroom-sw`,
+      `ap-bedroom`, `ap-livingroom`).
+- [ ] Record which of `r1-mgmt` and `r1-storage` is at Rack 1 U6 and
+      which at U8 (UniFi *Locate* blinks the switch's LED).
 - [ ] Confirm which WAN uses gateway port 5.
 - [ ] Fix the gaps in [Networking: Known issues](networking.md#known-issues-unifi-scan-2026-12-05),
       including the **LDAPS internet forward that Jellyfin uses**.
 - [ ] Decide where the `nic0` (corosync) ports of krypton, xenon, radon,
       and oganesson go: the gateway has no free 1G ports.
-- [ ] Give `nic2` a job, or leave it unused. Then set the Flex nic2 ports
+- [ ] Give `nic2` a job, or leave it unused. Then set the `r1-storage` ports
       to only the VLAN it needs, and fix argon's 1G link.
 - [ ] **helium RAM does not match.** The live node reports 15.5 GiB. Rack
       1 lists U9 with one 8 GB module. Correct the rack page.
@@ -239,3 +244,4 @@ UniFi shows only the two devices above.
 | 2026-12-05 | Added the planned client VLANs and the planned DMZ reverse proxy |
 | 2026-12-05 | `nic2` kept (USB adapters, pinned by MAC). LLDP found the real ports. Talos VM reservations added, VLAN 10 DHCP pool `.130`-`.159`, AMP forward removed |
 | 2026-12-05 | **Rewritten from a UniFi scan.** Every device, port, native VLAN and link now comes from UniFi and LLDP. Removed the builder-plan port tables (Flex A/B for corosync, core ports 4-5, eight Pis on the Flex PoE switch) and the June 2026 legacy map, which UniFi does not show. Added `mercury`, the household switches, both access points, and the WAN and LDAP forwards |
+| 2026-12-05 | UniFi devices named by job: `r1-core`, `r1-mgmt`, `r1-storage` (the `nic2` switch), `r1-services`, `office-sw`, `livingroom-sw`, `ap-bedroom`, `ap-livingroom`. Checked in UniFi and with LLDP from the nodes |

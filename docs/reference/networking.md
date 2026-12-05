@@ -46,7 +46,7 @@ These are the networks configured in UniFi today.
 
 ### Wi-Fi
 
-The U7 Lite (gateway port 4) and the U6+ (household switch) broadcast
+`ap-bedroom` (U7 Lite, gateway port 4) and `ap-livingroom` (U6+, on `livingroom-sw`) broadcast
 the SSIDs.
 
 | SSID | Network | Security | Bands |
@@ -286,6 +286,10 @@ UniFi (*Client Devices*, filter *Fixed IP*).
   (`192.168.50.30`). It now hands out Pi-hole.
 - The corosync ports (gateway ports 1-3) are native corosync with all
   tagged VLANs blocked.
+- The UniFi devices have names by job (`r1-core`, `r1-mgmt`,
+  `r1-storage`, `r1-services`, ...). Before, both cluster Flex switches
+  were called `USW Flex 2.5G 8`, which led to a change on the wrong
+  switch.
 
 **To fix later:**
 
@@ -299,7 +303,6 @@ UniFi (*Client Devices*, filter *Fixed IP*).
 | Wi-Fi is WPA2 only; no guest SSID; the printer SSID is on the server VLAN 50 | Weaker Wi-Fi security; printer on the server network | WPA3 (transition mode), guest SSID, move the printer to IoT |
 | mDNS is on for Default, Primary, IOT and DMZ | The design says 20 and 30 only | Turn it off for Default and DMZ |
 | About 15 stale DHCP reservations | Old Talos VMs and old node addresses on VLANs 1 and 50. For example, "Krypton" `192.168.1.70` is helium's `nic0` MAC | Delete them |
-| Both cluster Flex switches are named `USW Flex 2.5G 8` | Easy to change the wrong switch (this happened on 2026-12-05) | Rename them, for example *Flex Mgmt* (`a8:9c:6c:80:84:20`) and *Flex nic2* (`a8:9c:6c:80:b8:da`) |
 | The `nic2` ports send VLAN 10 untagged and every other VLAN tagged | `nic2` has no job yet | Allow only the VLAN `nic2` will need |
 | Argon's `nic2` links at 1 Gb/s | The others link at 2.5 Gb/s | Check the cable |
 | Gateway port 5 has a 10G link, but UniFi shows no LAN device or client on it | It is the gateway's 10G RJ45 port, the usual WAN port on this model, so it is probably the Ebox or Internet 2 uplink | Confirm which WAN uses it, then record it |
@@ -313,14 +316,14 @@ What UniFi and LLDP show. Rack positions come from the
 graph TB
     WAN(("WAN · Ebox + Internet 2"))
     GW["UniFi Cloud Gateway Fiber"]
-    Core["USW Pro XG 8 PoE<br/>core switch"]
-    FM["USW Flex 2.5G 8 · Flex Mgmt<br/>a8:9c:6c:80:84:20"]
-    FN["USW Flex 2.5G 8 · Flex nic2<br/>a8:9c:6c:80:b8:da"]
-    FP["USW Flex 2.5G 8 PoE"]
-    F5["USW Flex 2.5G 5"]
-    LT["USW-Lite-8-PoE"]
-    U7["U7 Lite AP"]
-    U6["U6+ AP"]
+    Core["r1-core<br/>USW Pro XG 8 PoE"]
+    FM["r1-mgmt<br/>USW Flex 2.5G 8"]
+    FN["r1-storage<br/>USW Flex 2.5G 8"]
+    FP["r1-services<br/>USW Flex 2.5G 8 PoE"]
+    F5["office-sw<br/>USW Flex 2.5G 5"]
+    LT["livingroom-sw<br/>USW-Lite-8-PoE"]
+    U7["ap-bedroom<br/>U7 Lite"]
+    U6["ap-livingroom<br/>U6+"]
     MER["Mercury · Proxmox host<br/>VLAN 50 + VMs"]
     MAC["Mac mini · Jellyfin"]
     subgraph nodes["helium · neon · argon"]
@@ -352,14 +355,14 @@ Verified with LLDP on each node and with the UniFi port tables
 | Node | NIC | Hardware | Connects to | Native VLAN | Speed | Address |
 |---|---|---|---|---|---|---|
 | helium | `nic0` | 1GbE onboard | Cloud Gateway Fiber, port 1 | 100 | 1G | `10.10.100.10` |
-| helium | `nic1` (`vmbr0`) | 2.5GbE M.2 adapter | Flex Mgmt, port 1 | 10 | 2.5G | `192.168.10.10` |
-| helium | `nic2` | USB 2.5GbE adapter | Flex nic2, port 1 | 10 (all others tagged) | 2.5G | none |
+| helium | `nic1` (`vmbr0`) | 2.5GbE M.2 adapter | `r1-mgmt`, port 1 | 10 | 2.5G | `192.168.10.10` |
+| helium | `nic2` | USB 2.5GbE adapter | `r1-storage`, port 1 | 10 (all others tagged) | 2.5G | none |
 | neon | `nic0` | 1GbE onboard | Cloud Gateway Fiber, port 2 | 100 | 1G | `10.10.100.20` |
-| neon | `nic1` (`vmbr0`) | 2.5GbE M.2 adapter | Flex Mgmt, port 2 | 10 | 2.5G | `192.168.10.20` |
-| neon | `nic2` | USB 2.5GbE adapter | Flex nic2, port 2 | 10 (all others tagged) | 2.5G | none |
+| neon | `nic1` (`vmbr0`) | 2.5GbE M.2 adapter | `r1-mgmt`, port 2 | 10 | 2.5G | `192.168.10.20` |
+| neon | `nic2` | USB 2.5GbE adapter | `r1-storage`, port 2 | 10 (all others tagged) | 2.5G | none |
 | argon | `nic0` | 1GbE onboard | Cloud Gateway Fiber, port 3 | 100 | 1G | `10.10.100.30` |
-| argon | `nic1` (`vmbr0`) | 2.5GbE M.2 adapter | Flex Mgmt, port 3 | 10 | 2.5G | `192.168.10.30` |
-| argon | `nic2` | USB 2.5GbE adapter | Flex nic2, port 3 | 10 (all others tagged) | 1G | none |
+| argon | `nic1` (`vmbr0`) | 2.5GbE M.2 adapter | `r1-mgmt`, port 3 | 10 | 2.5G | `192.168.10.30` |
+| argon | `nic2` | USB 2.5GbE adapter | `r1-storage`, port 3 | 10 (all others tagged) | 1G | none |
 
 The node side of each link calls the gateway ports `eth0` to `eth2` in
 LLDP; UniFi shows them as ports 1 to 3.
@@ -377,13 +380,13 @@ the [Port and VLAN map](port-map.md#per-switch-port-tables).
 When you add `krypton`, `xenon`, `radon`, or `oganesson`, connect them
 the same way: `nic0` to a free port with native VLAN 100 (the gateway
 has no free 1G ports, so this needs a decision first), `nic1` to the next
-port on Flex Mgmt (native VLAN 10). Flex Mgmt ports 4 to 6 are free.
+port on `r1-mgmt` (native VLAN 10). `r1-mgmt` ports 4 to 6 are free.
 
 ### Set the corosync switch ports
 
 !!! danger "Find the port with LLDP first"
     The corosync NICs are on the **gateway**, not on a Flex switch. "Port
-    1" on Flex Mgmt is helium's **management** link. On 2026-12-05 a
+    1" on `r1-mgmt` is helium's **management** link. On 2026-12-05 a
     change to that port cut helium and its two Talos VMs (including the
     Kubernetes API address `.160`) off VLAN 10 until it was reverted.
 
