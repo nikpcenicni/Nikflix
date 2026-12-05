@@ -24,7 +24,7 @@ outpost (see [Networking: Known issues](../reference/networking.md#known-issues-
 | Groups in the legacy export | 27 | |
 | Groups created | 23 | With their parent groups (for example, *Gamers* is under the three `AMP__` groups) |
 | Groups that already existed | 4 | `authentik Admins`, `authentik Read-only`, `authentik Agent-Users`, `Grafana Admins`. Only the memberships were added |
-| New superusers | 1 | `ldapservice` (the legacy LDAP bind account), because it is in `authentik Admins` |
+| New superusers | 1, later removed | `ldapservice` (the legacy LDAP bind account) came in through `authentik Admins`. It was removed from that group the same day |
 
 Not copied:
 
@@ -154,9 +154,10 @@ lockouts. The SSH log on `auth1` (`journalctl -u ssh`) shows each attempt.
 
 ## After the migration
 
-- Remove `ldapservice` from `authentik Admins` on the new authentik, unless
-  it needs to be a superuser. It only becomes useful here when Jellyfin
-  moves to an LDAP outpost on this authentik.
+- Done 2026-12-05: `ldapservice` is no longer in `authentik Admins`; the
+  copied groups are under a `Legacy` parent group (empty, duplicate and
+  typo groups deleted); every application now has access bindings. See
+  [Who may sign in to what](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#who-may-sign-in-to-what-application-access).
 - Move Jellyfin to an LDAP outpost on this authentik. Then the legacy
   authentik, and its LDAPS port forward, can go.
 - Tell users that passkeys must be registered again.

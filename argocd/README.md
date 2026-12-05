@@ -830,7 +830,8 @@ database, not in git.
 - **Groups:** 23 new groups with their parents. Members of the legacy
   `authentik Admins` and `Grafana Admins` groups were added to the
   existing groups of the same name. `ldapservice` (the legacy LDAP bind
-  account) is in `authentik Admins`, so it is a superuser here.
+  account) came in through `authentik Admins`; it was removed from that
+  group the same day, so it is not a superuser.
 - In authentik 2026.11 a password is a `PasswordDevice`
   (`authentik.stages.password.models`), not a field on the user. To copy
   a hash, use `PasswordDevice._store(user, hash)`.
