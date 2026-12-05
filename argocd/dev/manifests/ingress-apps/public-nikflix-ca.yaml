@@ -7,7 +7,8 @@
 # `web`. Traefik trusts NPM's X-Forwarded-* headers (traefik-values.yaml).
 #
 # Outside this repo (by hand):
-#   - Cloudflare: A records auth/help/request/rewind.nikflix.ca -> WAN IP, DNS only.
+#   - Cloudflare: a wildcard *.nikflix.ca CNAME -> nikflix.ca (whose A record
+#     cf-ddns keeps on the WAN IP), DNS only. It covers every name below.
 #   - NPM: one proxy host per name -> http://192.168.10.240:80, WebSockets
 #     on, Force SSL, HSTS, Let's Encrypt certificate.
 #   - Pi-hole: local records for these names -> 192.168.60.20, so LAN
@@ -105,3 +106,28 @@ spec:
                 name: rewindarr
                 port:
                   number: 8383
+---
+# ntfy: its own login only (anonymous access denied, no sign-up), so the
+# phone apps work away from home. Long-lived streams and WebSockets: turn
+# on "Websockets Support" in the NPM proxy host. ntfy-values.yaml has the
+# rate-limit and trusted-proxy settings.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ntfy-public
+  namespace: ntfy
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: ntfy.nikflix.ca
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ntfy
+                port:
+                  name: http
