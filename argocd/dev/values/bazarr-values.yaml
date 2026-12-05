@@ -13,13 +13,11 @@
 # the shared `users` group other data on this NAS already uses). UMASK=002
 # keeps newly-created files (subtitles) group-writable, matching the
 # setgid bit already set on this NFS export.
-# Enrolled in Ballast's full measure+apply+resize lifecycle (see
-# ../apps/ballast.yaml) - a media-stack convenience app, not
-# cluster-critical infra, so safe to let Ballast rightsize live.
-defaultPodOptions:
-  labels:
-    ballast.tightlinesoftware.com/mode: resize
-
+# NOT enrolled in Ballast (removed 2026-12-05). Ballast sized the media
+# apps from their idle usage - Sonarr ended up with a 269Mi memory limit and
+# a 9MiB ephemeral-storage limit, and was OOM-killed during a library
+# import; SABnzbd had 82Mi. These apps have bursty work (imports, unpacking,
+# searches), so the resources below are used as written.
 controllers:
   main:
     containers:
