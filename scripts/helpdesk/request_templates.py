@@ -10,7 +10,17 @@
 #     contact and members are permission level 1: agents only.
 #   - the custom HD Ticket fields the templates use (all named nf_*),
 #   - the "Invite a new user" and "Family group change" ticket templates,
-#   - the "about" text of the Default template, which links to both.
+#   - the Default template: an "Account request" picker and, under it, the
+#     fields of both requests, shown only for the request picked.
+#
+# Why the Default template carries the request fields: the customer portal
+# (/help) has one new-ticket page, /help/my-tickets/new, and it always
+# uses the Default template. /helpdesk/tickets/new/<template> is the agent
+# desk only: it sends customers to the portal home. So customers ask for
+# an account change on the Default form, and the ticket keeps template
+# "Default" with nf_request_type set. The n8n webhooks and workflows match
+# either nf_request_type or template. The two named templates stay for
+# agents and for the tickets made with them before.
 #
 # Helpdesk keeps these in its database, not in git, so run this again after
 # a site rebuild. It is safe to run more than once. Pipe it into the bench
@@ -29,11 +39,29 @@ import json
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
-NEW_TICKET = "/helpdesk/tickets/new/"
 INVITE = "Invite a new user"
 FAMILY = "Family group change"
 
 AGENTS_ONLY = 1  # permlevel that only agents (and System Managers) can read
+
+
+def shown_for(*types):
+    """depends_on (JavaScript, in the browser): show a request field
+    - on the Default form, when the Account request picker has that type,
+    - on a ticket, when nf_request_type or its template is that type,
+    - on a named template's form: it has no picker, so the value is
+      undefined there (the Default form sets '').
+    """
+    names = json.dumps(list(types))
+    return ("eval:doc.nf_request_type===undefined"
+            f" || {names}.includes(doc.nf_request_type)"
+            f" || {names}.includes(doc.template)")
+
+
+def required_for(request):
+    """mandatory_depends_on: also checked on the server, in Python, so keep
+    it an expression that is valid in both languages."""
+    return f"eval:doc.nf_request_type=={request!r}"
 
 
 def nf_perms():
@@ -83,36 +111,50 @@ DOCTYPES = {
 CUSTOM_FIELDS = [
     dict(fieldname="nf_request_section", fieldtype="Section Break",
          label="Request details", insert_after="template", collapsible=1),
+    dict(fieldname="nf_request_type", fieldtype="Select", label="Account request",
+         options=f"\n{INVITE}\n{FAMILY}", insert_after="nf_request_section",
+         description="Leave empty for anything else."),
     dict(fieldname="nf_person_name", fieldtype="Data", label="Their full name",
-         insert_after="nf_request_section"),
+         insert_after="nf_request_type",
+         depends_on=shown_for(INVITE), mandatory_depends_on=required_for(INVITE)),
     dict(fieldname="nf_person_email", fieldtype="Data", options="Email",
          label="Their email address", insert_after="nf_person_name",
-         description="The invitation is sent here. It becomes their sign-in."),
+         description="The invitation is sent here. It becomes their sign-in.",
+         depends_on=shown_for(INVITE), mandatory_depends_on=required_for(INVITE)),
     dict(fieldname="nf_group_change", fieldtype="Select", label="Change",
          options="\nAdd people to a family group"
                  "\nRemove people from a family group"
                  "\nCreate a new family group"
                  "\nChange the family contact",
-         insert_after="nf_person_email"),
+         insert_after="nf_person_email",
+         depends_on=shown_for(FAMILY), mandatory_depends_on=required_for(FAMILY)),
     dict(fieldname="nf_family_group", fieldtype="Link", options="NF Family Group",
-         label="Family group", insert_after="nf_group_change"),
+         label="Family group", insert_after="nf_group_change",
+         description="Pick their family, if it has a group already. "
+                     "Leave empty for a new group.",
+         depends_on=shown_for(INVITE, FAMILY)),
     dict(fieldname="nf_new_family_group", fieldtype="Data", label="New family group name",
          insert_after="nf_family_group",
-         description="Only for a new group. For example: Smith."),
+         description="Only for a new group. For example: Smith.",
+         depends_on=shown_for(FAMILY)),
     dict(fieldname="nf_family_contact", fieldtype="Link", options="NF Account",
          label="Family contact", insert_after="nf_new_family_group",
-         description="Who we contact about this family's accounts."),
+         description="Who we contact about this family's accounts.",
+         depends_on=shown_for(FAMILY)),
 ] + [
     dict(fieldname=f"nf_member_{i}", fieldtype="Link", options="NF Account",
-         label=f"Person {i}", insert_after=f"nf_member_{i - 1}" if i > 1 else "nf_family_contact")
+         label=f"Person {i}", insert_after=f"nf_member_{i - 1}" if i > 1 else "nf_family_contact",
+         depends_on=shown_for(FAMILY))
     for i in range(1, 6)
 ] + [
     dict(fieldname="nf_members", fieldtype="Small Text", label="Anyone else",
          insert_after="nf_member_5",
-         description="People not in the list: one per line, name and email."),
+         description="People not in the list: one per line, name and email.",
+         depends_on=shown_for(FAMILY)),
     dict(fieldname="nf_authentik_username", fieldtype="Data",
          label="authentik username", insert_after="nf_members",
-         description="Filled in by the agent who creates or changes the account."),
+         description="Filled in by the agent who creates or changes the account.",
+         depends_on=shown_for(INVITE, FAMILY)),
 ]
 
 ABOUT_STYLE = "margin:0 0 .5rem"
@@ -148,8 +190,9 @@ TEMPLATES = {
             "contact about them if something goes wrong. It does not change "
             "what anyone can watch.</p>"
             "<p>Pick the group and the people from the lists. Somebody who is "
-            f'not in the list needs an account first: <a href="{NEW_TICKET}{INVITE}">'
-            "invite them</a>, or write them under <em>Anyone else</em>.</p>"
+            "not in the list needs an account first: invite them (a new ticket, "
+            f"<em>Account request</em>: {INVITE}), or write them under "
+            "<em>Anyone else</em>.</p>"
         ),
         description_template=(
             "<p><strong>Anything else we should know?</strong></p><p></p>"
@@ -171,10 +214,33 @@ TEMPLATES = {
 
 DEFAULT_ABOUT = (
     f'<p style="{ABOUT_STYLE}"><strong>Need an account change?</strong> '
-    "Use one of these forms instead:</p><ul>"
-    f'<li><a href="{NEW_TICKET}{INVITE}">Invite a new user</a></li>'
-    f'<li><a href="{NEW_TICKET}{FAMILY}">Family group change</a>: '
-    "add or remove people, start a family group, or change who we contact</li></ul>"
+    "Pick it under <em>Account request</em> below:</p><ul>"
+    f"<li><strong>{INVITE}</strong>: ask for an account for someone you know. "
+    "When we approve it, they get an email to set up their account.</li>"
+    f"<li><strong>{FAMILY}</strong>: add or remove people, start a family "
+    "group, or change who we contact about a family's accounts. It does not "
+    "change what anyone can watch.</li></ul>"
+    "<p>Otherwise, leave it empty and tell us what you need.</p>"
+)
+
+# The Default form (the only one the customer portal shows): the picker,
+# then the fields of both requests. shown_for() hides those that do not
+# belong to the request picked.
+DEFAULT = dict(
+    about=DEFAULT_ABOUT,
+    fields=[
+        dict(fieldname="nf_request_type", placeholder="Something else"),
+        dict(fieldname="nf_person_name", placeholder="Jane Smith"),
+        dict(fieldname="nf_person_email", placeholder="jane@example.com"),
+        dict(fieldname="nf_group_change"),
+        dict(fieldname="nf_family_group"),
+        dict(fieldname="nf_new_family_group", placeholder="Smith"),
+        dict(fieldname="nf_family_contact"),
+    ] + [dict(fieldname=f"nf_member_{i}") for i in range(1, 6)] + [
+        dict(fieldname="nf_members", placeholder="Jane Smith, jane@example.com"),
+        dict(fieldname="nf_authentik_username", visible_to="Agents",
+             editable_after_creation=1),
+    ],
 )
 
 
@@ -185,7 +251,8 @@ def nf_upsert_template(name, spec):
         doc = frappe.new_doc("HD Ticket Template")
         doc.template_name = name
     doc.about = spec["about"]
-    doc.description_template = spec["description_template"]
+    if "description_template" in spec:
+        doc.description_template = spec["description_template"]
     doc.set("fields", [])
     for row in spec["fields"]:
         doc.append("fields", dict(
@@ -226,9 +293,8 @@ def nf_main():
         frappe.delete_doc("Custom Field", old, ignore_permissions=True)
     create_custom_fields({"HD Ticket": CUSTOM_FIELDS}, update=True)
     summary = {n: nf_upsert_template(n, s) for n, s in TEMPLATES.items()}
-    frappe.db.set_value("HD Ticket Template", "Default", "about", DEFAULT_ABOUT)
+    summary["Default"] = nf_upsert_template("Default", DEFAULT)
     frappe.db.commit()
-    summary["Default"] = "about updated"
     summary["doctypes"] = {n: frappe.db.count(n) for n in DOCTYPES}
     summary["custom_fields"] = frappe.get_all(
         "Custom Field", filters={"dt": "HD Ticket", "fieldname": ["like", "nf_%"]},

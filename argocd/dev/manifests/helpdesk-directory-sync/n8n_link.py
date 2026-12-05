@@ -9,7 +9,7 @@ so they come back by themselves after a site rebuild):
         n8n uses it to read tickets, comment, reply and close them.
         The address is not a mailbox (.invalid): nothing is sent to it.
   Webhook  "n8n: <template>"  one per request template: when a ticket
-        with that template is created, POST {"ticket", "template"} to
+        with that template (or nf_request_type) is created, POST {"ticket", "template"} to
         n8n, with the shared secret in the X-Nikflix-Secret header. n8n
         then reads the ticket itself through the API.
 
@@ -83,7 +83,9 @@ def main():
             values = {
                 "webhook_doctype": "HD Ticket",
                 "webhook_docevent": "after_insert",
-                "condition": f"doc.template == {template!r}",
+                # Portal tickets keep template "Default" and name the
+                # request in nf_request_type (scripts/helpdesk/request_templates.py).
+                "condition": f"doc.template == {template!r} or doc.get('nf_request_type') == {template!r}",
                 "request_url": N8N_URL + path,
                 "request_method": "POST",
                 "request_structure": "JSON",

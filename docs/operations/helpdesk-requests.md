@@ -5,11 +5,26 @@ someone, change a family group), the account and group pickers on them,
 and the n8n workflows that carry a request out after an admin approves
 it.</p>
 
-| Template | Use it to | Link (`help.nikflix.ca`) |
-|---|---|---|
-| **Invite a new user** | Ask for an account for someone new | [`/helpdesk/tickets/new/Invite a new user`](https://help.nikflix.ca/helpdesk/tickets/new/Invite%20a%20new%20user) |
-| **Family group change** | Add or remove people, start a family group, or change who we contact | [`/helpdesk/tickets/new/Family group change`](https://help.nikflix.ca/helpdesk/tickets/new/Family%20group%20change) |
-| Default | Everything else. Its intro text links to the two forms above | [`/helpdesk/tickets/new`](https://help.nikflix.ca/helpdesk/tickets/new) |
+Requesters use the normal new-ticket form,
+[`help.nikflix.ca/help/my-tickets/new`](https://help.nikflix.ca/help/my-tickets/new),
+and pick the request in **Account request**. The form then shows only the
+fields for that request.
+
+| Account request | Use it to |
+|---|---|
+| **Invite a new user** | Ask for an account for someone new |
+| **Family group change** | Add or remove people, start a family group, or change who we contact |
+| (empty) | Everything else |
+
+The customer portal (`/help`) has one new-ticket page, and it always uses
+the **Default** template. So the Default template holds the picker and the
+fields of both requests, and the ticket keeps template *Default* with
+`nf_request_type` set. The named templates *Invite a new user* and
+*Family group change* are still there for agents, at
+`/helpdesk/tickets/new/<template>`. Do not give those links to
+requesters: the agent desk sends customers back to the portal home.
+The webhooks and n8n accept a ticket when its template **or** its
+`nf_request_type` is the request.
 
 Any signed-in user can open these forms. Nothing changes until an admin
 approves the request: see [Approvals](#approvals).
@@ -70,6 +85,7 @@ with `nf_`, and they show in the ticket's *Request details* section.
 
 | Field | Label | Type | Invite a new user | Family group change |
 |---|---|---|---|---|
+| `nf_request_type` | Account request | Invite a new user / Family group change / empty | — (Default form only) | — (Default form only) |
 | `nf_person_name` | Their full name | Text | Required | — |
 | `nf_person_email` | Their email address | Text | Required | — |
 | `nf_group_change` | Change | Add people / Remove people / New group / Change contact | — | Required |
