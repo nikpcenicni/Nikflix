@@ -11,6 +11,10 @@ why the network has this design.
 |---|---|---|---|---|---|
 | 10 | Management | `192.168.10.0/24` | `192.168.10.1` | Native (untagged) on `nic1` | Proxmox GUI/API/SSH, Talos VMs, Kubernetes API and pod traffic, MetalLB service IPs, storage traffic (NFS, Longhorn later), corosync fallback (`link1`) |
 | 100 | Corosync | `10.10.100.0/24` | `.1` exists, nodes do not use it | Native (untagged) on `nic0` | Proxmox cluster heartbeat (`link0`) only |
+| 1 | Default LAN | `192.168.1.0/24` | `192.168.1.1` | - | Wired household devices, Pi-hole (`192.168.1.127`) |
+| 20 | Wi-Fi (planned) | `192.168.20.0/24` | `192.168.20.1` | - | Trusted household Wi-Fi clients. See [Client networks](#client-networks) |
+| 30 | IoT (planned) | `192.168.30.0/24` | `192.168.30.1` | - | Smart-home devices. See [Client networks](#client-networks) |
+| 40 | Guest (planned) | `192.168.40.0/24` | `192.168.40.1` | - | Visitor Wi-Fi, internet only. See [Client networks](#client-networks) |
 | 50 | Legacy NAS | `192.168.50.0/24` | - | - | Interim OpenMediaVault NAS that serves the media NFS shares |
 | 80 | Storage (retired) | `192.168.80.0/24` | - | Not on any node port | Nothing. The nodes no longer have a storage NIC. Delete the network in UniFi when nothing else uses it |
 
@@ -51,6 +55,51 @@ and does not pass the gateway's routing or its Intrusion Prevention
 System (IPS). The IPS once blocked NFS from one node to the interim NAS
 on VLAN 50.
 
+## Client networks
+
+The household networks for Wi-Fi, smart-home, and guest devices. The
+VLAN ID matches the third octet of the subnet, the same as VLANs 10 and
+50.
+
+!!! note "Planned allocations"
+    VLANs 20, 30, and 40 are planned. Confirm them against the UniFi
+    console before you create them. If a network already exists with other
+    values, record the real values here instead.
+
+| Network | VLAN | Subnet | Gateway | Reserved (static) | DHCP pool | DNS | SSID |
+|---|---|---|---|---|---|---|---|
+| Default LAN | 1 | `192.168.1.0/24` | `.1` | `.2`-`.99` | `.100`-`.254` | Pi-hole `192.168.1.127` | - (wired) |
+| Wi-Fi | 20 | `192.168.20.0/24` | `.1` | `.2`-`.99` | `.100`-`.254` | Pi-hole `192.168.1.127` | Household SSID, WPA3 |
+| IoT | 30 | `192.168.30.0/24` | `.1` | `.2`-`.99` | `.100`-`.254` | Pi-hole `192.168.1.127` | IoT SSID, WPA2/WPA3, 2.4 GHz enabled |
+| Guest | 40 | `192.168.40.0/24` | `.1` | none | `.100`-`.254` | Gateway | Guest SSID, WPA2/WPA3 |
+
+The U7 Lite access point broadcasts the three SSIDs. Its switch port
+carries VLAN 1 native, with VLANs 20, 30, and 40 tagged.
+
+### Access between networks
+
+Set these rules in the UniFi firewall (zone-based firewall). Return
+traffic for an allowed connection is always allowed.
+
+| From \ To | Internet | Default LAN (1) | Management (10) | Wi-Fi (20) | IoT (30) | Guest (40) |
+|---|---|---|---|---|---|---|
+| **Default LAN (1)** | Allow | - | Allow | Allow | Allow | Block |
+| **Wi-Fi (20)** | Allow | DNS only (Pi-hole) | Lab services only: Traefik `192.168.10.240` (80, 443), Jellyfin on the Mac Mini | - | Allow (control and casting) | Block |
+| **IoT (30)** | Allow | DNS only (Pi-hole) | Block | Block | - | Block |
+| **Guest (40)** | Allow | Block | Block | Block | Block | - |
+
+- **Management (10)** stays admin-only. To manage Proxmox, Talos, or
+  UniFi from a Wi-Fi device, use the WireGuard VPN, or make the rule
+  above match only your admin devices.
+- **IoT (30)** cannot start a connection to any other private network. If
+  Home Assistant runs on a different VLAN, allow Home Assistant to IoT,
+  not IoT to Home Assistant.
+- **Guest (40)** uses UniFi guest isolation and client device isolation.
+  It does not use Pi-hole, so it never sees the `*.lab.pcenicni.dev`
+  wildcard.
+- **mDNS:** turn on the mDNS reflector for VLANs 20 and 30 only, so
+  Wi-Fi devices can find cast and AirPlay targets on IoT.
+
 ## IP address plan
 
 ### Proxmox nodes
@@ -60,9 +109,10 @@ on VLAN 50.
 | helium | Rack 1, U9 | `192.168.10.10` | `10.10.100.10` | Active, cluster founder |
 | neon | Rack 1, U10 | `192.168.10.20` | `10.10.100.20` | Active |
 | argon | Rack 1, U11 | `192.168.10.30` | `10.10.100.30` | Active |
-| krypton | TBD | `192.168.10.40` | `10.10.100.40` | Planned |
-| xenon | TBD | `192.168.10.50` | `10.10.100.50` | Planned |
-| radon | TBD | `192.168.10.60` | `10.10.100.60` | Planned |
+| krypton | Rack 1, U12 | `192.168.10.40` | `10.10.100.40` | Planned |
+| xenon | Rack 1, U13 | `192.168.10.50` | `10.10.100.50` | Planned |
+| radon | Rack 1, U14 | `192.168.10.60` | `10.10.100.60` | Planned |
+| oganesson | Rack 1, U15 | `192.168.10.70` | `10.10.100.70` | Planned |
 
 ### Talos VMs (development cluster)
 
@@ -77,7 +127,7 @@ Each VM has one NIC, on `vmbr0` (VLAN 10).
 | talos-dev-cp-argon | 205 | argon | control plane | `192.168.10.125` |
 | talos-dev-worker-argon | 206 | argon | worker | `192.168.10.126` |
 
-The production design reserves `192.168.10.101`-`.106`. See
+The production design reserves `192.168.10.101`-`.107`. See
 [Talos and Kubernetes](architecture/talos.md#cluster-topology).
 
 ### Cluster and service addresses
@@ -143,9 +193,10 @@ The cabling of every switch port is on the rack pages:
 is in the [Port and VLAN map](port-map.md). Update the rack page when a
 cable moves.
 
-When you add `krypton`, `xenon`, or `radon`, cable them the same way:
-`nic0` to a Flex A port (VLAN 100), `nic1` to the same port number on
-Flex B (VLAN 10).
+When you add `krypton`, `xenon`, `radon`, or `oganesson`, cable them the
+same way: `nic0` to a Flex A port (VLAN 100), `nic1` to the same port
+number on Flex B (VLAN 10). They are already cabled in Rack 1: Flex A and
+Flex B ports 4 to 7 go to U12 to U15.
 
 ## DNS
 

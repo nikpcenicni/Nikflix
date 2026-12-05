@@ -1,6 +1,6 @@
 # Talos virtual machine provisioning
 
-This Terraform configuration creates six Talos Linux virtual machines (VMs)
+This Terraform configuration creates seven Talos Linux virtual machines (VMs)
 on the Proxmox cluster named `noble`. The cluster and the VM layout come
 from [docs/architecture/talos.md](../docs/architecture/talos.md) and
 [docs/architecture/proxmox.md](../docs/architecture/proxmox.md).
@@ -26,6 +26,7 @@ resource per enabled VM.
 | talos-worker-krypton | krypton | worker | 8 | 16 GiB | 32 GB | 2048 GB | 192.168.10.104 | no |
 | talos-worker-xenon | xenon | worker | 8 | 16 GiB | 32 GB | 2048 GB | 192.168.10.105 | no |
 | talos-worker-radon | radon | worker | 8 | 16 GiB | 32 GB | 2048 GB | 192.168.10.106 | no |
+| talos-worker-oganesson | oganesson | worker | 8 | 16 GiB | 32 GB | 2048 GB | 192.168.10.107 | no |
 
 The worker VMs are disabled by default. Set `enable_worker_vms = true` to
 create them (see [Variables](#variables)).
@@ -46,7 +47,7 @@ in maintenance mode until you apply a machine configuration with
    must include the privileges in the table below.
 4. Check which Proxmox nodes exist today. The talos.md document's phased
    rollout lists only `helium`, `neon`, and `argon` as built today.
-   `krypton`, `xenon`, and `radon` are still planned. Leave
+   `krypton`, `xenon`, `radon`, and `oganesson` are still planned. Leave
    `enable_worker_vms` at its default of `false` until those three nodes
    exist and join the `noble` cluster.
 
@@ -79,7 +80,7 @@ in `variables.tf`.
 | `vm_storage` | string | `local-lvm` | no | Proxmox storage ID for VM boot disks, EFI disks, and the Longhorn data disk. |
 | `proxmox_bridge_mgmt` | string | `vmbr0` | no | Bridge for VLAN 10 traffic: management, VM, and Longhorn storage. |
 | `cpu_type` | string | `x86-64-v2-AES` | no | QEMU CPU type for the VMs. |
-| `enable_worker_vms` | bool | `false` | no | Create the three worker VMs (`talos-worker-krypton`/`xenon`/`radon`). |
+| `enable_worker_vms` | bool | `false` | no | Create the four worker VMs (`talos-worker-krypton`/`xenon`/`radon`/`oganesson`). |
 
 ## Apply procedure
 
@@ -126,7 +127,7 @@ passthrough before any VM holds real Longhorn data. A later change is
 disruptive.
 
 - **CPU type.** `var.cpu_type` defaults to `x86-64-v2-AES`, not `host`,
-  because you have not yet confirmed that the six nodes' CPUs are
+  because you have not yet confirmed that the seven nodes' CPUs are
   identical. `host` gives better performance but blocks live migration
   across nodes with different CPUs. Revisit this default once you confirm
   the CPU models match.

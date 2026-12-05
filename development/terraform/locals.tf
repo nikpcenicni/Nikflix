@@ -4,12 +4,12 @@ locals {
 
   # Interim/dev topology: same 1-controlplane-to-1-worker ratio as the
   # target state in docs/architecture/talos.md, but doubled up 2-per-node on
-  # the three nodes that actually exist today (krypton/xenon/radon are still
+  # the three nodes that actually exist today (krypton/xenon/radon/oganesson are still
   # "planned" per docs/architecture/proxmox.md) instead of one role per node.
   # Sizing started at the exact spec proven out in ../../terraform's smoke
   # test (2 vCPU / 2GiB / 20GB+20GB) rather than the full target sizing -
   # this is meant to be a real, usable interim cluster while waiting on the
-  # krypton/xenon/radon hardware, not another one-off smoke test. Bumped to
+  # krypton/xenon/radon/oganesson hardware, not another one-off smoke test. Bumped to
   # 3 vCPU / 4GiB once ArgoCD's initial cluster-cache build (every CRD from
   # cert-manager/prometheus-operator/MetalLB/Traefik at once) pushed all
   # three control-plane nodes to <200MB available memory and the API server

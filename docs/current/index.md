@@ -86,5 +86,5 @@ flowchart TB
 
 !!! info "Development cluster, real workloads"
     `dev-noble` is called "development" because it stands in for the
-    planned six-node production design. It still runs the real household
+    planned seven-node production design. It still runs the real household
     apps. See [Future stack](../future/index.md) for what replaces it.

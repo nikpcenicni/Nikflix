@@ -3,8 +3,8 @@
 This Terraform configuration creates the Virtual Machine (VM) shells for the
 interim development Talos cluster. It runs on the three Proxmox nodes that
 exist today: `helium`, `neon`, and `argon`. The target-state design in
-[docs/architecture/talos.md](../../docs/architecture/talos.md) uses three
-more nodes (`krypton`, `xenon`, `radon`) that are not yet available. This
+[docs/reference/architecture/talos.md](../../docs/reference/architecture/talos.md) uses four
+more nodes (`krypton`, `xenon`, `radon`, `oganesson`) that are not yet available. This
 configuration is the scaled-down stand-in for that design. See
 [../../terraform](../../terraform) for the target-state configuration.
 

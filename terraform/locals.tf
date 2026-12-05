@@ -3,7 +3,7 @@ locals {
   talos_iso_url      = "https://factory.talos.dev/image/${var.talos_schematic_id}/${var.talos_version}/metal-amd64.iso"
 
   # Cluster topology table from docs/architecture/talos.md. vmid follows the
-  # same last-octet convention as the mgmt IPs (.101-.106).
+  # same last-octet convention as the mgmt IPs (.101-.107).
   #
   # mgmt_ip is NOT applied by this config - Talos ignores
   # cloud-init and takes its network config from a talosctl-applied machine
@@ -75,6 +75,17 @@ locals {
       boot_disk_gb     = 32
       longhorn_disk_gb = 2048
       mgmt_ip          = "192.168.10.106"
+      enabled          = var.enable_worker_vms
+    }
+    talos-worker-oganesson = {
+      vmid             = 107
+      node             = "oganesson"
+      role             = "worker"
+      vcpu             = 8
+      memory_mib       = 16 * 1024
+      boot_disk_gb     = 32
+      longhorn_disk_gb = 2048
+      mgmt_ip          = "192.168.10.107"
       enabled          = var.enable_worker_vms
     }
   }

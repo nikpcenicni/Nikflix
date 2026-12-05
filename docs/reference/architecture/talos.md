@@ -20,7 +20,7 @@ for this design. This cluster runs today, on the same three Proxmox nodes
 [development/README.md](https://github.com/nikpcenicni/Nikflix/blob/main/development/README.md) and
 [development/talos/README.md](https://github.com/nikpcenicni/Nikflix/blob/main/development/talos/README.md) for its
 setup. The target-state design in this document is not built. The
-dedicated per-node SSDs and the six physical nodes described below
+dedicated per-node SSDs and the seven physical nodes described below
 remain unbuilt.
 
 ## Cluster topology
@@ -33,23 +33,22 @@ remain unbuilt.
 | talos-worker-krypton | worker | krypton (planned) | 8 | 16 GiB | 32 GiB | 2 TB | 192.168.10.104 |
 | talos-worker-xenon | worker | xenon (planned) | 8 | 16 GiB | 32 GiB | 2 TB | 192.168.10.105 |
 | talos-worker-radon | worker | radon (planned) | 8 | 16 GiB | 32 GiB | 2 TB | 192.168.10.106 |
+| talos-worker-oganesson | worker | oganesson (planned) | 8 | 16 GiB | 32 GiB | 2 TB | 192.168.10.107 |
 
 Each VM has one Network Interface Card (NIC), on `vmbr0` (VLAN 10), and
 a dedicated Longhorn Solid State Drive (SSD). Control-plane nodes get a
 smaller 1 TB disk because the design expects them to carry less volume
 traffic than the workers. Control-plane nodes still contribute to the
-Longhorn storage pool; they do not sit outside it. Each storage IP
-address mirrors the last octet of its management IP address, the same
-convention [proxmox.md](proxmox.md) uses across its own VLANs.
+Longhorn storage pool; they do not sit outside it.
 
 The design places one control-plane VM on each existing Proxmox node
 (helium, neon, and argon). It places one worker VM on each planned node
-(krypton, xenon, and radon). See [Phased rollout](#phased-rollout) for
+(krypton, xenon, radon, and oganesson). See [Phased rollout](#phased-rollout) for
 why control-plane and worker roles land on different node generations,
-instead of one of each role on all six nodes.
+instead of one of each role on all seven nodes.
 
-The range `.101` through `.106` continues past the node management IP
-addresses (`.10`, `.20`, `.30`, `.40`, `.50`, `.60`) from
+The range `.101` through `.107` continues past the node management IP
+addresses (`.10` through `.70`) from
 [proxmox.md](proxmox.md). This range keeps VM and hypervisor addresses
 from colliding. Like those node IP addresses, the repo does not reserve
 these VM IP addresses in UniFi yet. Reserve them, outside the Dynamic
@@ -69,6 +68,7 @@ graph TB
         Kr["krypton (planned)<br/>talos-worker-krypton"]
         Xe["xenon (planned)<br/>talos-worker-xenon"]
         Rn["radon (planned)<br/>talos-worker-radon"]
+        Og["oganesson (planned)<br/>talos-worker-oganesson"]
     end
 
     subgraph k8s["Talos Kubernetes cluster"]
@@ -82,11 +82,12 @@ graph TB
     Kr -.-> W
     Xe -.-> W
     Rn -.-> W
+    Og -.-> W
 
     classDef active fill:#2d6a4f,stroke:#1b4332,color:#fff
     classDef planned fill:none,stroke:#888,stroke-dasharray: 5 5,color:#888
     class He,Ne,Ar active
-    class Kr,Xe,Rn planned
+    class Kr,Xe,Rn,Og planned
 ```
 
 Three control-plane nodes give etcd a quorum of 2 out of 3. One node can
@@ -120,8 +121,8 @@ live on this same VLAN 10 range. Longhorn traffic uses it too. See
 
 ## Storage: Longhorn on dedicated per-node SSDs
 
-Kubernetes persistent storage uses Longhorn, replicated across all six
-VMs. This includes the control-plane nodes, not just the three workers.
+Kubernetes persistent storage uses Longhorn, replicated across all seven
+VMs. This includes the control-plane nodes, not just the four workers.
 Replication runs over VLAN 10, on each node's 2.5GbE `nic1`. The
 Proxmox nodes have two NICs, and the 1GbE NIC is reserved for corosync
 (see [proxmox.md](proxmox.md#per-node-network-layout)). So Longhorn
@@ -134,7 +135,7 @@ and a third NIC per node. That design is retired.
 Every node gets a dedicated SSD, separate from the Proxmox boot /
 local-lvm disk and the 32 GiB Talos boot disk. Longhorn receives this
 whole SSD: 1 TB on helium, neon, and argon (control plane), and 2 TB on
-krypton, xenon, and radon (workers). The sizes differ because the design
+krypton, xenon, radon, and oganesson (workers). The sizes differ because the design
 expects workers to carry more volume traffic, but both sizes contribute
 to the same pool.
 
@@ -164,6 +165,10 @@ graph TB
         RnSSD[("2TB SSD")] --> RnVM["talos-worker-radon"]
         RnVM -.->|"NIC · VLAN 10"| RnBr["vmbr0"]
     end
+    subgraph Og["oganesson"]
+        OgSSD[("2TB SSD")] --> OgVM["talos-worker-oganesson"]
+        OgVM -.->|"NIC · VLAN 10"| OgBr["vmbr0"]
+    end
 
     HeBr <-.->|"Longhorn replication"| NeBr
     NeBr <-.->|"Longhorn replication"| ArBr
@@ -174,11 +179,14 @@ graph TB
     KrBr <-.->|"Longhorn replication"| XeBr
     XeBr <-.->|"Longhorn replication"| RnBr
     KrBr <-.->|"Longhorn replication"| RnBr
+    RnBr <-.->|"Longhorn replication"| OgBr
+    OgBr <-.->|"Longhorn replication"| KrBr
 
     S3[("S3-compatible backup target<br/>Garage or SeaweedFS, on NAS")]
     KrVM --> S3
     XeVM --> S3
     RnVM --> S3
+    OgVM --> S3
 ```
 
 Backup traffic to the Network Attached Storage (NAS) runs over the same
@@ -186,7 +194,7 @@ VLAN 10 NIC. The target NAS is planned on VLAN 10 too, so backups do not
 pass through the gateway (see
 [Networking](../networking.md#storage-traffic-and-the-nas)).
 
-With six nodes contributing storage instead of three, Longhorn's default
+With seven nodes contributing storage instead of three, Longhorn's default
 3-way replication has real placement flexibility. A replica set does not
 have to land on every node. So, losing one node no longer drops every
 volume to 2 out of 3 replicas, the way a strict 3-node, 3-replica pool
@@ -314,16 +322,16 @@ through git, not through a manual `kubectl apply` command.
    keeps the cluster usable before phase 2. Re-taint the control-plane
    nodes once real workers join (see [Open questions](#open-questions) for
    how to keep Longhorn scheduling there afterward).
-2. **Extend Proxmox to krypton, xenon, and radon**, following
-   [proxmox.md's "Extending to 6 nodes"](proxmox.md#extending-to-6-nodes).
+2. **Extend Proxmox to krypton, xenon, radon, and oganesson**, following
+   [proxmox.md's "Extending to 7 nodes"](proxmox.md#extending-to-7-nodes).
    This step must happen at the Proxmox layer first, regardless of Talos.
 3. **Install the dedicated 2 TB SSD** in each new node before you build
    its worker VM, and decide the passthrough-versus-pool question from
    [Storage](#storage-longhorn-on-dedicated-per-node-ssds). Installing the
    SSD after the VM exists means migrating Longhorn data.
-4. **Join `talos-worker-krypton`, `talos-worker-xenon`, and
-   `talos-worker-radon`** as workers.
-   Re-taint the control-plane nodes and expand Longhorn across all six
+4. **Join `talos-worker-krypton`, `talos-worker-xenon`,
+   `talos-worker-radon`, and `talos-worker-oganesson`** as workers.
+   Re-taint the control-plane nodes and expand Longhorn across all seven
    SSDs.
 5. **Point Longhorn's backup target at the NAS** once Garage or SeaweedFS
    is running there.

@@ -25,7 +25,7 @@ that are still open.</p>
     storage. Corosync, in particular, needs low and steady latency.
 
 ??? question "Why is it called a development cluster if it runs real apps?"
-    It stands in for the six-node production design until the new
+    It stands in for the seven-node production design until the new
     hardware exists. See [Future stack](future/index.md).
 
 ??? question "Why `dash.lab.pcenicni.dev` and not `lab.pcenicni.dev` for Homepage?"
@@ -61,7 +61,7 @@ that are still open.</p>
 | Talos provisioning tooling | Ansible role, or Terraform + `talosctl` | Production cluster | <span class="pill open">Open</span> |
 | VM CPU type | `x86-64-v2-AES` (portable) or `host` (faster) | Confirm all CPUs match | <span class="pill open">Open</span> |
 | Cluster traffic VLAN | Keep VLAN 10, or a dedicated VLAN | If traffic grows | <span class="pill open">Open</span> |
-| Quorum tie-breaker | QDevice (for example a Raspberry Pi) | 6 Proxmox nodes | <span class="pill wip">Agreed, not built</span> |
+| Quorum tie-breaker | None needed: the 7-node target has an odd vote count | - | <span class="pill ok">Decided</span> |
 | Certificate issuer | Let's Encrypt via Cloudflare DNS-01 | - | <span class="pill ok">Decided</span> |
 | VPN for torrents | PIA through a gluetun sidecar | - | <span class="pill ok">Decided</span> |
 | NAS protocols | NFS for Talos, SMB for the Mac Mini | - | <span class="pill ok">Decided</span> |

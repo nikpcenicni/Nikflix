@@ -5,7 +5,7 @@ Environment (PVE) nodes in the `noble` cluster: `helium`, `neon`, and
 `argon`. The playbooks patch, harden, configure the network of, and
 cluster these nodes. See
 [docs/reference/architecture/proxmox.md](../docs/reference/architecture/proxmox.md) for the
-network topology, cluster membership, and the planned six-node layout.
+network topology, cluster membership, and the planned seven-node layout.
 
 All tasks use `ansible.builtin` modules. This project needs no extra
 Ansible collections.

@@ -53,17 +53,17 @@ variable "proxmox_bridge_mgmt" {
 }
 
 variable "cpu_type" {
-  description = "QEMU CPU type for the Talos VMs. x86-64-v2-AES is a portable baseline across the noble nodes' hardware, at some cost vs. `host`; revisit once actual CPU models are confirmed identical across all six nodes."
+  description = "QEMU CPU type for the Talos VMs. x86-64-v2-AES is a portable baseline across the noble nodes' hardware, at some cost vs. `host`; revisit once actual CPU models are confirmed identical across all seven nodes."
   type        = string
   default     = "x86-64-v2-AES"
 }
 
 variable "enable_worker_vms" {
   description = <<-EOT
-    Whether to create the three worker VMs (talos-worker-krypton/xenon/radon).
-    Their Proxmox hosts are still "planned" per docs/architecture/proxmox.md - leave this false
-    until krypton/xenon/radon exist and have joined the noble cluster (phased rollout step 2 in
-    docs/architecture/talos.md). Flipping this on before then will fail with "node does not exist".
+    Whether to create the four worker VMs (talos-worker-krypton/xenon/radon/oganesson).
+    Their Proxmox hosts are still "planned" per docs/reference/architecture/proxmox.md - leave this false
+    until krypton/xenon/radon/oganesson exist and have joined the noble cluster (phased rollout step 2 in
+    docs/reference/architecture/talos.md). Flipping this on before then will fail with "node does not exist".
   EOT
   type        = bool
   default     = false

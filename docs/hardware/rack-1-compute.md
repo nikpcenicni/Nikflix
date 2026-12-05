@@ -72,10 +72,10 @@ flowchart LR
     n9["U9 · helium"]
     n10["U10 · neon"]
     n11["U11 · argon"]
-    n12["U12 · EliteDesk"]
-    n13["U13 · EliteDesk"]
-    n14["U14 · EliteDesk"]
-    n15["U15 · EliteDesk"]
+    n12["U12 · krypton"]
+    n13["U13 · xenon"]
+    n14["U14 · radon"]
+    n15["U15 · oganesson"]
 
     trunk ---|"SFP+ 10 · fiber · 10G"| xg
     mac ---|"port 1 · 10G"| xg
@@ -131,7 +131,8 @@ flowchart LR
 
 All nodes are HP EliteDesk 800 Mini. The plan does not give the
 generation (G2 to G6). U9 to U11 are the Proxmox nodes helium, neon, and
-argon. U12 to U15 have no host names yet. Each node has
+argon. U12 to U15 are the planned nodes krypton, xenon, radon, and
+oganesson. Each node has
 two NICs (network interface cards) connected. The
 [port map](../reference/port-map.md#proxmox-node-nics) gives the VLAN and
 the IP address of each NIC.
@@ -155,10 +156,10 @@ T253TZ001T0C101 ([product page](https://www.amazon.ca/dp/B09WMP5B5N)).
 | U9 | helium | 8 GB (1 × 8 GB Kingston DDR4-3200) | 256 GB Patriot P300 NVMe | Flex A, port 1 | Flex B, port 1 |
 | U10 | neon | 16 GB (2 × 8 GB Kingston DDR4-3200) | 256 GB Patriot P300 NVMe | Flex A, port 2 | Flex B, port 2 |
 | U11 | argon | 16 GB (2 × 8 GB Kingston DDR4-3200) | 256 GB Patriot P300 NVMe | Flex A, port 3 | Flex B, port 3 |
-| U12 | TBD | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Flex A, port 4 | Flex B, port 4 |
-| U13 | TBD | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Flex A, port 5 | Flex B, port 5 |
-| U14 | TBD | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Flex A, port 6 | Flex B, port 6 |
-| U15 | TBD | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Flex A, port 7 | Flex B, port 7 |
+| U12 | krypton (planned) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Flex A, port 4 | Flex B, port 4 |
+| U13 | xenon (planned) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Flex A, port 5 | Flex B, port 5 |
+| U14 | radon (planned) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Flex A, port 6 | Flex B, port 6 |
+| U15 | oganesson (planned) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Flex A, port 7 | Flex B, port 7 |
 
 ## Switch port maps
 
@@ -342,7 +343,7 @@ Close each item, then remove it from this list.
 1. **The U7 part is not identified.** See the note in
    [Components](#components).
 2. **The EliteDesk generations are not known.** Record the generation
-   of each node, and the host names of U12 to U15.
+   of each node.
 3. **The Raspberry Pi model and role are not known.** Record the model
    and the role of each board. The boards get power from the switch
    only if they have a PoE HAT. Otherwise, they need a USB-C power
