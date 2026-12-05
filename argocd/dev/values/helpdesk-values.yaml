@@ -27,6 +27,11 @@
 #   User ID Property sub, Sign ups: Allow
 # Users are matched by email; new ones become customers (Website Users).
 # Make someone an agent in Helpdesk > Admin > Agents.
+# The authentik admin (akadmin@lab.pcenicni.dev) is a Helpdesk admin: an
+# HD Agent with the Agent, Agent Manager and System Manager roles (what
+# Helpdesk's own "Manager" role assigns). Also site data - after a rebuild,
+# sign in once with authentik, then promote that user in Helpdesk > Admin >
+# Agents (role: Manager) as Administrator.
 #
 # Secrets: the helpdesk SopsSecret (../manifests/secrets/helpdesk.yaml)
 # creates the helpdesk/helpdesk Secret with mariadb-root-password and
