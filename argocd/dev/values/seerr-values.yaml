@@ -66,3 +66,27 @@ persistence:
     storageClass: local-path
     globalMounts:
       - path: /app/config
+  # Nikflix-branded email templates over Seerr's built-in ones
+  # (../manifests/seerr-email-templates/). Seerr's email settings and its
+  # application title ("Nikflix") are in its own database - see
+  # docs/operations/media-stack.md#email.
+  email-templates:
+    enabled: true
+    type: configMap
+    name: seerr-email-templates
+    globalMounts:
+      - path: /app/dist/templates/email/generatedpassword/html.pug
+        subPath: generatedpassword.pug
+        readOnly: true
+      - path: /app/dist/templates/email/media-issue/html.pug
+        subPath: media-issue.pug
+        readOnly: true
+      - path: /app/dist/templates/email/media-request/html.pug
+        subPath: media-request.pug
+        readOnly: true
+      - path: /app/dist/templates/email/resetpassword/html.pug
+        subPath: resetpassword.pug
+        readOnly: true
+      - path: /app/dist/templates/email/test-email/html.pug
+        subPath: test-email.pug
+        readOnly: true

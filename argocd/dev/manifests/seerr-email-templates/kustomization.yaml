@@ -1,0 +1,21 @@
+# Nikflix-branded Seerr email templates. Seerr has no setting for its email
+# design, so the seerr Application mounts these over the built-in ones
+# (../../values/seerr-values.yaml, persistence.email-templates). Each file
+# is Seerr 3.5.2's html.pug with three changes: the NIKFLIX logo (served by
+# authentik at auth.nikflix.ca/static/dist/assets/nikflix/email-logo.png),
+# a black background, and the Nikflix blue button.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: media
+configMapGenerator:
+  - name: seerr-email-templates
+    files:
+      - generatedpassword.pug
+      - media-issue.pug
+      - media-request.pug
+      - resetpassword.pug
+      - test-email.pug
+generatorOptions:
+  disableNameSuffixHash: true
+  labels:
+    app.kubernetes.io/name: seerr-email-templates
