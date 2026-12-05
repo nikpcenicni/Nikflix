@@ -194,6 +194,18 @@ Admins`/`Viewers`, and `Headlamp Admins` groups by hand in the authentik UI.
 The bootstrap `akadmin` superuser is seeded into each app's admin group
 automatically, so it has working admin access to every app from the start.
 
+### Login page
+
+The default brand uses `nikflix-authentication-flow` (blueprint
+`login-flow.yaml` in `dev/values/authentik-values.yaml`): username (or
+email) and password on **one page**, so password managers fill both at
+once. Then the usual MFA check (if the user has a device) and login. It
+reuses authentik's default password, MFA and login stages. authentik's
+own two-page `default-authentication-flow` is left untouched as a
+fallback: `https://auth.lab.pcenicni.dev/if/flow/default-authentication-flow/`.
+To go back, set the brand's authentication flow to it (*System → Brands*)
+and remove the brand entry from `login-flow.yaml`.
+
 ### Who may sign in to what (application access)
 
 Every application is bound to groups in the blueprint (the
