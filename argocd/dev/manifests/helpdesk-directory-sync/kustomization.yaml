@@ -1,0 +1,14 @@
+# Helpdesk directory sync - see sync.py. ../../apps/helpdesk-directory-sync.yaml
+# deploys this.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: helpdesk
+resources:
+  - cronjob.yaml
+configMapGenerator:
+  - name: helpdesk-directory-sync
+    files:
+      - sync.py
+generatorOptions:
+  labels:
+    app.kubernetes.io/name: helpdesk-directory-sync

@@ -37,8 +37,8 @@ breaks.</p>
 
     ---
 
-    Request forms to invite a new user or change a family group, and
-    how to carry them out in authentik.
+    Request forms to invite a new user or change a family group, the
+    account pickers synced from authentik, and how to carry requests out.
 
 -   :material-swap-horizontal:{ .lg .middle } **[Cilium migration](cilium-migration.md)**
 

@@ -52,8 +52,10 @@
 # favicon and HD Settings brand_name/brand_logo/favicon are "Nikflix Help
 # Desk" with the Nikflix logo and favicon (served by authentik).
 # Request templates (2026-12-05), also site data: "Invite a new user" and
-# "Family group change", with nf_* custom fields on HD Ticket. After a
-# rebuild, run scripts/helpdesk/request_templates.py through bench console
+# "Family group change", with nf_* custom fields on HD Ticket, and the
+# NF Account / NF Family Group lists behind their pickers (filled from
+# authentik by ../manifests/helpdesk-directory-sync/). After a rebuild, run
+# scripts/helpdesk/request_templates.py through bench console
 # (docs/operations/helpdesk-requests.md).
 # Make someone an agent in Helpdesk > Admin > Agents.
 # The authentik admin (akadmin@lab.pcenicni.dev) is a Helpdesk admin: an

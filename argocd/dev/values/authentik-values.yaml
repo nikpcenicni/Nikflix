@@ -145,6 +145,15 @@ global:
           name: helpdesk-oidc
           key: HELPDESK_OAUTH_CLIENT_SECRET
           optional: true
+    # Key of the helpdesk-directory service account's API token (Helpdesk
+    # account and family-group pickers) - own SopsSecret
+    # (../manifests/secrets/helpdesk-directory.yaml).
+    - name: HELPDESK_DIRECTORY_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: helpdesk-directory
+          key: HELPDESK_DIRECTORY_TOKEN
+          optional: true
     # Harbor - add HARBOR_OAUTH_CLIENT_ID and HARBOR_OAUTH_CLIENT_SECRET to
     # authentik-oauth-clients.yaml via `sops` before deploying harbor.yaml.
     - name: HARBOR_OAUTH_CLIENT_ID
@@ -731,6 +740,43 @@ additionalObjects:
               # help.nikflix.ca works on the LAN too (Pi-hole -> NPM), so the
               # tile works from both logins.
               meta_launch_url: "https://help.nikflix.ca/helpdesk"
+          # Read-only directory access for Helpdesk's account and
+          # family-group pickers. The helpdesk-directory-sync CronJob
+          # (../manifests/helpdesk-directory-sync/) reads users and groups
+          # with this token every 15 minutes. The role may only view users
+          # and groups: it cannot change anything.
+          - model: authentik_rbac.role
+            id: role-helpdesk-directory
+            identifiers:
+              name: Helpdesk directory reader
+            attrs:
+              name: Helpdesk directory reader
+              permissions:
+                - authentik_core.view_user
+                - authentik_core.view_group
+          - model: authentik_core.user
+            id: user-helpdesk-directory
+            identifiers:
+              username: helpdesk-directory
+            attrs:
+              username: helpdesk-directory
+              name: Helpdesk directory sync
+              type: service_account
+              path: goauthentik.io/service-accounts
+              is_active: true
+              # !Find, not !KeyOf: a !KeyOf inside a list crashes the importer.
+              roles:
+                - !Find [authentik_rbac.role, [name, Helpdesk directory reader]]
+          - model: authentik_core.token
+            identifiers:
+              identifier: helpdesk-directory
+            attrs:
+              identifier: helpdesk-directory
+              user: !KeyOf user-helpdesk-directory
+              intent: api
+              expiring: false
+              key: !Env HELPDESK_DIRECTORY_TOKEN
+              description: "Helpdesk directory sync (read-only)"
 
           # --- Harbor container registry OAuth2/OIDC provider + application -
           # Harbor reads the groups claim to assign admin rights - the custom
