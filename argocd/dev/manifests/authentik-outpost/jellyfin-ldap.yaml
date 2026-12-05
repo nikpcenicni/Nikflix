@@ -15,3 +15,123 @@ spec:
   issuerRef:
     kind: ClusterIssuer
     name: letsencrypt-prod
+---
+# authentik LDAP outpost for Jellyfin's LDAP plugin. Same pattern as the
+# media proxy outpost (authentik-outpost.yaml): deployed from git, token
+# from a SopsSecret (../secrets/authentik-outpost-jellyfin-ldap-token.yaml),
+# image pinned to the authentik server version - bump both together.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: authentik-outpost-jellyfin-ldap
+  namespace: authentik
+  labels:
+    app.kubernetes.io/name: authentik-outpost-jellyfin-ldap
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: authentik-outpost-jellyfin-ldap
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: authentik-outpost-jellyfin-ldap
+    spec:
+      containers:
+        - name: ldap
+          image: ghcr.io/goauthentik/ldap:2026.11.0
+          ports:
+            - name: ldap
+              containerPort: 3389
+            - name: ldaps
+              containerPort: 6636
+            - name: metrics
+              containerPort: 9300
+          env:
+            - name: AUTHENTIK_HOST
+              value: "https://auth.lab.pcenicni.dev"
+            - name: AUTHENTIK_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: authentik-outpost-jellyfin-ldap-token
+                  key: token
+          readinessProbe:
+            tcpSocket:
+              port: ldaps
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: authentik-outpost-jellyfin-ldap
+  namespace: authentik
+  labels:
+    app.kubernetes.io/name: authentik-outpost-jellyfin-ldap
+spec:
+  selector:
+    app.kubernetes.io/name: authentik-outpost-jellyfin-ldap
+  ports:
+    - name: ldaps
+      port: 636
+      targetPort: ldaps
+    - name: metrics
+      port: 9300
+      targetPort: metrics
+---
+# ldaps://ldap.lab.pcenicni.dev:636 -> Traefik "ldaps" TCP entrypoint
+# (../../values/traefik-values.yaml) -> this outpost. Raw TCP: the TLS
+# stream passes through untouched, and the outpost presents the
+# ldap.lab.pcenicni.dev certificate. Plain LDAP (389) is not exposed.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRouteTCP
+metadata:
+  name: jellyfin-ldaps
+  namespace: authentik
+spec:
+  entryPoints:
+    - ldaps
+  routes:
+    - match: HostSNI(`*`)
+      middlewares:
+        - name: jellyfin-ldap-allowlist
+      services:
+        - name: authentik-outpost-jellyfin-ldap
+          port: 636
+---
+# Only the Jellyfin host may connect. Traefik keeps the client's source IP
+# (externalTrafficPolicy: Local). 127.0.0.1 is only reachable through
+# `kubectl port-forward` to Traefik, for testing.
+apiVersion: traefik.io/v1alpha1
+kind: MiddlewareTCP
+metadata:
+  name: jellyfin-ldap-allowlist
+  namespace: authentik
+spec:
+  ipAllowList:
+    sourceRange:
+      - 192.168.50.155/32   # Mac mini (Jellyfin)
+      - 127.0.0.1/32
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: authentik-outpost-jellyfin-ldap
+  namespace: authentik
+  labels:
+    release: kube-prometheus-stack
+spec:
+  namespaceSelector:
+    matchNames:
+      - authentik
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: authentik-outpost-jellyfin-ldap
+  endpoints:
+    - port: metrics
+      interval: 30s
