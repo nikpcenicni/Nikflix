@@ -1,6 +1,7 @@
-# Runs sync.py every 15 minutes: copies authentik accounts and
+# Runs every 15 minutes: sync.py copies authentik accounts and
 # "Family - <name>" groups into Helpdesk's NF Account and NF Family Group
-# lists, which feed the pickers on the request forms. Uses the Helpdesk
+# lists, which feed the pickers on the request forms; n8n_link.py keeps the
+# n8n API user and ticket webhooks in place (self-service approvals). Uses the Helpdesk
 # image and the site's `sites` volume, so it runs Frappe's own Python
 # against the site like the Helpdesk pods do. The `sites` volume is
 # local-path (ReadWriteOnce), so the Job lands on the same node as the
@@ -38,7 +39,17 @@ spec:
             - name: sync
               # Same image and tag as Helpdesk (../../values/helpdesk-values.yaml).
               image: ghcr.io/frappe/helpdesk:v16.3.0
-              command: ["/home/frappe/frappe-bench/env/bin/python", "-I", "/etc/helpdesk-directory/sync.py"]
+              # sync.py fills the pickers; n8n_link.py keeps Helpdesk
+              # connected to n8n (API user, ticket webhooks). Both always
+              # run; the Job fails if either fails.
+              command:
+                - /bin/bash
+                - -c
+                - |
+                  PY="/home/frappe/frappe-bench/env/bin/python -I"
+                  $PY /etc/helpdesk-directory/sync.py; a=$?
+                  $PY /etc/helpdesk-directory/n8n_link.py; b=$?
+                  exit $(( a || b ))
               env:
                 - name: AUTHENTIK_URL
                   value: https://auth.lab.pcenicni.dev
@@ -49,6 +60,17 @@ spec:
                     secretKeyRef:
                       name: helpdesk-directory
                       key: token
+                # For n8n_link.py (../secrets/n8n.yaml). optional: without
+                # it, n8n_link.py does nothing.
+                - name: N8N_WEBHOOK_SECRET
+                  valueFrom:
+                    secretKeyRef: {name: helpdesk-n8n, key: N8N_WEBHOOK_SECRET, optional: true}
+                - name: FRAPPE_API_KEY
+                  valueFrom:
+                    secretKeyRef: {name: helpdesk-n8n, key: FRAPPE_API_KEY, optional: true}
+                - name: FRAPPE_API_SECRET
+                  valueFrom:
+                    secretKeyRef: {name: helpdesk-n8n, key: FRAPPE_API_SECRET, optional: true}
               volumeMounts:
                 - name: script
                   mountPath: /etc/helpdesk-directory

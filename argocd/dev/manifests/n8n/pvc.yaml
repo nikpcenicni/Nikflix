@@ -1,0 +1,14 @@
+# n8n's own data: SQLite database (workflows, executions, its login),
+# encrypted credentials, settings. local-path, like the other small apps.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: n8n-data
+  labels:
+    app.kubernetes.io/name: n8n
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 5Gi

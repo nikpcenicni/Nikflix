@@ -1,0 +1,16 @@
+# Helpdesk's ticket webhooks reach n8n here, inside the cluster
+# (http://n8n.n8n.svc.cluster.local:5678/webhook/...), not through Traefik
+# and forward-auth.
+apiVersion: v1
+kind: Service
+metadata:
+  name: n8n
+  labels:
+    app.kubernetes.io/name: n8n
+spec:
+  selector:
+    app.kubernetes.io/name: n8n
+  ports:
+    - name: http
+      port: 5678
+      targetPort: http

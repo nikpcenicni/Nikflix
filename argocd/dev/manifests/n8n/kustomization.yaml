@@ -1,0 +1,21 @@
+# n8n - self-service approvals for Helpdesk requests. See deployment.yaml,
+# and docs/operations/helpdesk-requests.md. ../../apps/n8n.yaml deploys this.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: n8n
+resources:
+  - pvc.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+# The workflows, imported by the init container on every start. The name
+# gets a content hash, so a changed workflow restarts n8n and re-imports.
+configMapGenerator:
+  - name: n8n-workflows
+    files:
+      - workflows/helpdesk-invite-user.json
+      - workflows/helpdesk-family-group.json
+      - workflows/alert-workflow-failed.json
+generatorOptions:
+  labels:
+    app.kubernetes.io/name: n8n

@@ -9,6 +9,7 @@ configMapGenerator:
   - name: helpdesk-directory-sync
     files:
       - sync.py
+      - n8n_link.py
 generatorOptions:
   labels:
     app.kubernetes.io/name: helpdesk-directory-sync

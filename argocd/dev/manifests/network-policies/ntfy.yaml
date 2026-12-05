@@ -52,7 +52,7 @@ spec:
           protocol: TCP
 ---
 # Phones and browsers (through Traefik), the publishing namespaces, and
-# Homepage (status tile).
+# Homepage (status tile). n8n (approval notifications).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -67,7 +67,7 @@ spec:
             matchExpressions:
               - key: kubernetes.io/metadata.name
                 operator: In
-                values: [traefik, monitoring, argocd, authentik, media, homepage]
+                values: [traefik, monitoring, argocd, authentik, media, homepage, n8n]
       ports:
         - port: 8080
           protocol: TCP
