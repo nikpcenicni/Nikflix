@@ -1,0 +1,17 @@
+# Jellyfin LDAP: certificate for the authentik LDAP outpost.
+# The secret is mounted into the authentik worker at
+# /certs/ldap.lab.pcenicni.dev (../../values/authentik-values.yaml), where
+# certificate discovery imports it as the keypair "ldap.lab.pcenicni.dev"
+# that the "Jellyfin LDAP" provider serves.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ldap-lab-pcenicni-dev
+  namespace: authentik
+spec:
+  secretName: ldap-lab-pcenicni-dev-tls
+  dnsNames:
+    - ldap.lab.pcenicni.dev
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt-prod
