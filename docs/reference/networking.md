@@ -268,7 +268,8 @@ UniFi can show `.244` against a Talos worker's MAC address.
 | Nginx Proxy Manager | `192.168.60.20` (reserved) | VM on `mercury` | Public reverse proxy: WAN 80 and 443 go here |
 | Mac mini | `192.168.50.155` (reserved, VLAN 50) | Core switch port 1 (10G) | Runs Jellyfin outside the cluster |
 | Home Assistant | `192.168.40.33` (VLAN 40) | Flex 2.5G 8 PoE, port 1 | Home automation. Raspberry Pi 4, 4 GB, PoE |
-| Pi-hole (secondary × 2, planned) | TBD (VLAN 1) | Flex 2.5G 8 PoE, ports TBD | Backup LAN DNS. Raspberry Pi 5, 2 GB, PoE. Settings copied from the primary with Nebula Sync |
+| Pi-hole (secondary × 2, planned) | TBD (VLAN 1) | Flex 2.5G 8 PoE, ports 3 and 4 | Backup LAN DNS. Raspberry Pi 5, 2 GB, PoE. Settings copied from the primary with Nebula Sync |
+| k3s DMZ cluster (4 × Raspberry Pi, planned) | TBD (VLAN 60) | Flex 2.5G 8 PoE, ports 5–8 | Public reverse proxy and DMZ services. Replaces Nginx Proxy Manager |
 | Minisforum MS-03 ([Rack 2](../hardware/rack-2-nas.md)) | TBD (VLAN 10 planned) | Not connected yet | Target NAS: 24-bay SAS shelves through an LSI 9400-16e HBA |
 
 ### Other DHCP reservations
@@ -525,11 +526,14 @@ Today the public reverse proxy is **Nginx Proxy Manager** on
 `192.168.60.20`, a VM on `mercury` (VLAN 60 is tagged on `mercury`'s
 link to the gateway).
 
-The earlier plan was a Raspberry Pi running Caddy at `192.168.60.10`.
-Keep it only if you want the proxy off `mercury`. Either way, the rule
-is the same: one firewall rule per published service, from the proxy's
-address to that service's address and port, once the DMZ is its own
-zone.
+The plan is to move the proxy off `mercury` to a **k3s cluster on four
+Raspberry Pis** in Rack 1 (slots 5–8, see
+[Raspberry Pi hosts](../hardware/rack-1-compute.md#raspberry-pi-hosts)).
+That cluster runs the reverse proxy and the other DMZ services on VLAN 60.
+Nginx Proxy Manager stays until the cluster is ready. Either way, the
+rule is the same: one firewall rule per published service, from the
+proxy's address to that service's address and port, once the DMZ is its
+own zone.
 
 ### DNS for public services
 

@@ -23,7 +23,7 @@ items.
 | Frame | KWS Rack v.2, 15U, 10-inch, 3D-printed |
 | Filament | Polymaker Fiberon PETG-rCF08 (PETG-CF), black, HDT 69 °C |
 | Compute nodes | 7 × HP EliteDesk 800 Mini (U9–U15) |
-| Other hosts | 8 × Raspberry Pi (U4–U5) |
+| Other hosts | 8 × Raspberry Pi (U4–U5): 2 in place, 6 planned |
 | Total node RAM | 168 GB |
 | Raw storage | 5.8 TB before RAID: 1.8 TB NVMe (7 × 256 GB) + 4 TB SATA SSD (4 × 1 TB) |
 | Maximum power | 995.5 W |
@@ -121,22 +121,38 @@ U12 to U15 (the planned nodes) have no network connections in UniFi.
 
 ### Raspberry Pi hosts
 
-These are the Raspberry Pi boards in use (recorded 2026-12-05). All of
-them get power from the `r1-services` PoE switch through a PoE HAT. Their
-rack position is not verified.
+The 2U mount (U4–U5) holds eight Raspberry Pi boards. Two are in place
+and six are planned (recorded 2026-12-05). Each board gets power from
+the `r1-services` PoE switch through a PoE HAT. The cable plan connects
+the board in slot N to `r1-services` port N.
 
-| Role | Board | RAM | Power | Address | Switch port | Status |
-| ---- | ----- | --- | ----- | ------- | ----------- | ------ |
-| Pi-hole (primary) | Raspberry Pi 5 | 4 GB | PoE HAT | `192.168.1.127` | `r1-services` port 2 | In use |
-| Home Assistant | Raspberry Pi 4 | 4 GB | PoE HAT | `192.168.40.33` | `r1-services` port 1 | In use |
-| Pi-hole (secondary) | Raspberry Pi 5 | 2 GB | PoE HAT, same model as the primary | TBD (VLAN 1) | TBD | Planned |
-| Pi-hole (secondary) | Raspberry Pi 5 | 2 GB | PoE HAT, same model as the primary | TBD (VLAN 1) | TBD | Planned |
+| Slot | Role | Board | RAM | Address | `r1-services` port | Status |
+| ---- | ---- | ----- | --- | ------- | ------------------ | ------ |
+| 1 | Home Assistant | Raspberry Pi 4 | 4 GB | `192.168.40.33` | 1 | In place |
+| 2 | Pi-hole (primary) | Raspberry Pi 5 | 4 GB | `192.168.1.127` | 2 | In place |
+| 3 | Pi-hole (secondary) | Raspberry Pi 5 | 2 GB | TBD (VLAN 1) | 3 | Planned |
+| 4 | Pi-hole (secondary) | Raspberry Pi 5 | 2 GB | TBD (VLAN 1) | 4 | Planned |
+| 5 | k3s node: reverse proxy and DMZ | TBD | TBD | TBD (VLAN 60) | 5 | Planned |
+| 6 | k3s node: reverse proxy and DMZ | TBD | TBD | TBD (VLAN 60) | 6 | Planned |
+| 7 | k3s node: reverse proxy and DMZ | TBD | TBD | TBD (VLAN 60) | 7 | Planned |
+| 8 | k3s node: reverse proxy and DMZ | TBD | TBD | TBD (VLAN 60) | 8 | Planned |
 
-The two secondary Pi-hole hosts are backups for LAN DNS. Use the same
-board and PoE HAT as the primary, so that the OS image, the setup, and
-the mount are the same for all three. Use Nebula Sync to copy the
-primary's settings (including the `*.lab.pcenicni.dev` wildcard) to the
-secondaries. Give all three addresses to clients as DNS servers.
+**Pi-hole secondaries (slots 3–4).** These are backups for LAN DNS. Use
+the same board and PoE HAT as the primary, so that the OS image, the
+setup, and the mount are the same for all three. Use Nebula Sync to copy
+the primary's settings (including the `*.lab.pcenicni.dev` wildcard) to
+the secondaries. Give all three addresses to clients as DNS servers.
+
+**k3s nodes (slots 5–8).** These four boards make a k3s cluster. It runs
+the public reverse proxy and the other DMZ services. It replaces Nginx
+Proxy Manager on `mercury`. See
+[Reverse proxy](../reference/networking.md#reverse-proxy).
+
+!!! warning "Two ports are in use before their boards arrive"
+    - **Port 4** is set to VLAN 50 (Internal). Set it to VLAN 1 before
+      you connect the slot 4 Pi-hole.
+    - **Port 8** connects `office-sw` today. Move `office-sw` to a
+      different port before you connect the slot 8 k3s node.
 
 > **Note:** The builder plan labels the U7 item only as "16". The cable
 > list shows that each of its ports has a switch side and a node side.
@@ -326,7 +342,8 @@ Close each item, then remove it from this list.
 2. **The Flex uplinks are on core ports 7 and 8**, not 4 and 5. Core
    ports 2 to 6 are down.
 3. **The Flex PoE switch has two hosts (Home Assistant, Pi-hole) and a
-   household switch**, not eight Raspberry Pis.
+   household switch**, not eight Raspberry Pis. The other six boards
+   are planned. See [Raspberry Pi hosts](#raspberry-pi-hosts).
 4. **The third NIC (`nic2`, USB) of each node goes to the second Flex
    switch.** The plan has no third NIC.
 5. **`r1-mgmt` is at U6 and `r1-storage` at U8** (confirmed 2026-12-05).
@@ -348,10 +365,8 @@ Close each item, then remove it from this list.
    [Components](#components).
 2. **The EliteDesk generations are not known.** Record the generation
    of each node.
-3. **The rack position of the Raspberry Pi boards is not known.** The
-   model and role of each board in use is in
-   [Raspberry Pi hosts](#raspberry-pi-hosts). Record where each board
-   is, and whether the builder plan's eight boards exist.
+3. **The k3s node hardware is not chosen.** Record the board and RAM
+   for slots 5–8 in [Raspberry Pi hosts](#raspberry-pi-hosts).
 4. **NAS 1 and NAS 2 are outside Rack 1.** Record their rack. The Mac
    Mini is in [Rack 2](rack-2-nas.md).
 5. **Some devices from the old README port map are not in a rack yet.**
@@ -361,9 +376,9 @@ Close each item, then remove it from this list.
 
    - UniFi Cloud Gateway Fiber: WAN, a U7 Lite access point, two NAS
      2.5GbE links, and two links to the core switch.
-   - Three Pi-hole hosts and a Home Assistant host. The old map put them
-     on ports 1–4 of the Flex 2.5GbE PoE switch. In Rack 1, ports 1–8
-     of that switch go to the eight Raspberry Pi boards.
+   - Three Pi-hole hosts and a Home Assistant host. These are now in
+     Rack 1, slots 1–4 of the Raspberry Pi mount. See
+     [Raspberry Pi hosts](#raspberry-pi-hosts).
    - A UniFi Flex Mini switch for the Talos-01 to Talos-04 onboard NICs.
    - Talos-01 to Talos-04: one onboard NIC, one 2.5GbE expansion NIC, and
      one 2.5GbE USB NIC each.
