@@ -71,6 +71,201 @@ folder tree stays the same.
 Naming and media management follow the TRaSH Guides. The anime
 instances use copies of the main instances' settings.
 
+## NAS user and group
+
+The NAS is OpenMediaVault (OMV), at `192.168.50.105`. Both media stacks
+write to the same shares. This cluster's stack and the legacy stack must
+write as the **same user and group**, or each stack makes files that the
+other stack cannot change.
+
+### Current state and target
+
+| | User | Group |
+|---|---|---|
+| This cluster (today) | `1004` (`media`) | `100` (`users`) |
+| Legacy stack (today) | `1000`, and `1001` on some files | `100` (`users`) |
+| **Target, both stacks** | **`1004` (`media`)** | **`1004` (`media`)** |
+
+Every OMV account is in the `users` group (GID `100`), so today every NAS
+user can change the media. The target is a dedicated `media` group that
+only the media apps use.
+
+Linux checks ownership on NFS by number, not by name. Use the same
+numbers everywhere: on the NAS, in this repository, and in the legacy
+stack.
+
+!!! warning "Do the steps in order"
+    Do steps 1 to 3 on the NAS before you change this cluster or the
+    legacy stack. If an app runs as GID `1004` before the folders belong
+    to that group, the app cannot write to its folders.
+
+### 1. Create the user and group on OMV
+
+OMV's web UI does not let you set a UID or GID. Use a root shell on the
+NAS for the IDs, then check the result in the web UI.
+
+1. Make sure that the IDs are free, or already the media account:
+
+    ```sh
+    id media                 # expected: uid=1004(media), or "no such user"
+    getent group 1004        # expected: nothing, or "media:x:1004:"
+    getent passwd 1004       # expected: nothing, or the media user
+    ```
+
+    If another account already has `1004`, stop. Choose a free number and
+    use it in place of `1004` in every step on this page.
+
+2. Create the group:
+
+    ```sh
+    groupadd --gid 1004 media
+    ```
+
+3. Create the user, or change the existing `media` user:
+
+    ```sh
+    # The user does not exist:
+    useradd --uid 1004 --gid media --no-create-home \
+      --shell /usr/sbin/nologin --comment "Media apps" media
+
+    # The user already exists (uid 1004, primary group users):
+    usermod --gid media media
+    ```
+
+    The `media` account is for the apps only. It has no password, no home
+    directory and no login shell.
+
+4. In the OMV web UI, open **Users > Users** and **Users > Groups**. Make
+   sure that `media` is in both lists. Do not add people to the `media`
+   group. Give a person write access with a shared folder permission
+   instead (step 3), if they need it.
+
+### 2. Fix the ownership of the media folders
+
+Change only the folders that the media apps use. Leave the other folders
+in the share (for example `photos`, `games`, `netboot`, `models`) as they
+are.
+
+You do not have to stop the apps. The commands set the setgid bit on
+every folder, so files that an app writes during the change also get the
+`media` group. Run the check at the end again, and run the commands again
+for any folder that still shows another owner.
+
+On the NAS, as root:
+
+```sh
+DATA=/srv/mergerfs/Pool/Data
+for d in \
+  "$DATA/torrents" "$DATA/usenet" \
+  "$DATA/media/tv" "$DATA/media/movies" \
+  "$DATA/media/anime" "$DATA/media/movies-anime" \
+  "$DATA/media/music" "$DATA/media/books"
+do
+  chown -R media:media "$d"
+  chmod -R u+rwX,g+rwX,o+rX "$d"                # owner and group can write
+  find "$d" -type d -exec chmod g+s {} +        # new files get the media group
+done
+chown media:media "$DATA/media"
+chmod 2775 "$DATA/media"
+```
+
+The setgid bit (`g+s`) on each folder makes new files and folders inherit
+the `media` group, whatever group the writing app has. On a large library,
+this takes some time.
+
+Check the result. Every line must show `1004:1004`:
+
+```sh
+find "$DATA/torrents" "$DATA/usenet" "$DATA/media/tv" "$DATA/media/movies" \
+  "$DATA/media/anime" "$DATA/media/movies-anime" -maxdepth 2 \
+  -printf '%U:%G\n' | sort | uniq -c
+```
+
+### 3. Set the shared folder permissions in OMV
+
+In **Storage > Shared Folders**, select each media share (`media`,
+`torrents`, `usenet`), then **Permissions**:
+
+- Group `media`: **Read/Write**.
+- Group `users`: **Read-only**. Jellyfin and the SMB users only read the
+  library.
+
+Do not change the NFS export options. The exports do not squash users, so
+the NAS sees the UID and GID that each app sends.
+
+### 4. Use the new group on this cluster
+
+`PUID` is already `1004`. Change `PGID` from `100` to `1004` in every
+media values file:
+
+```sh
+cd argocd/dev/values
+sed -i '' 's/PGID: "100"/PGID: "1004"/' \
+  sonarr-values.yaml radarr-values.yaml \
+  sonarr-anime-values.yaml radarr-anime-values.yaml \
+  bazarr-values.yaml bazarr-anime-values.yaml \
+  prowlarr-values.yaml qbittorrent-values.yaml sabnzbd-values.yaml
+grep -n 'PUID\|PGID' *-values.yaml
+```
+
+Merge the change. ArgoCD restarts the apps with the new group. `UMASK`
+stays `002`, so new files are `664` and new folders are `775`.
+
+Check from a pod:
+
+```sh
+kubectl -n media exec deploy/sonarr -- id abc
+# uid=1004(abc) gid=1004(abc) ...
+kubectl -n media exec deploy/sonarr -- s6-setuidgid abc \
+  sh -c 'touch /data/media/tv/.write-test && rm /data/media/tv/.write-test && echo ok'
+```
+
+### 5. Replace the old user on the legacy stack
+
+The legacy stack runs as UID `1000` (and some files are from `1001`).
+Change it to the `media` user and group:
+
+1. Find every container of the legacy stack that writes to the shares:
+   Sonarr, Radarr, Prowlarr, Bazarr, qBittorrent, SABnzbd, and any others
+   (for example Lidarr or Readarr, which can explain the `1001` files).
+   To see which user owns what:
+
+    ```sh
+    find /srv/mergerfs/Pool/Data -maxdepth 3 -printf '%u:%g %p\n' | sort | uniq -c | sort -rn | head -40
+    ```
+
+2. Change each container's user:
+    - **linuxserver.io and hotio images:** set the environment variables
+      `PUID=1004` and `PGID=1004`, and keep `UMASK=002`.
+    - **Other images:** set `user: "1004:1004"` in the compose file.
+    - If the stack runs in OMV's **Services > Compose** plugin, change
+      the values in each compose file (or in the global environment
+      file), then use **Down** and **Up**. A restart does not read new
+      environment values.
+    - **Jellyfin** only reads the library. It can keep its user, if that
+      user can read the folders (`o+rX` from step 2 allows this).
+
+3. If a container stores its own config on the NAS, change the owner of
+   that config folder too. For example:
+
+    ```sh
+    chown -R media:media /path/to/legacy/appdata/sonarr
+    ```
+
+4. Start the stack and make sure that each app can write: start a
+   download, and let Sonarr or Radarr import a file. The new file must
+   show `media media` in `ls -l`.
+
+5. Do not delete the old `1000` and `1001` accounts. They can be real
+   OMV users. Only stop using them for media.
+
+### New NAS
+
+When the MS-03 replaces this NAS, create the `media` user and group with
+the same IDs (`1004`/`1004`) before you copy the data. Copy with the
+owners kept (for example `rsync -aHAX`). Then the apps and the files
+agree without more changes.
+
 ## Audio and subtitle languages
 
 English audio is required for all media. French audio is preferred as a
@@ -280,7 +475,7 @@ These need someone at the NAS, or an account:
 
 | Item | Why |
 |---|---|
-| `chown media:users /srv/mergerfs/Pool/Data/media/movies-anime` on the NAS | The folder belongs to root, so Radarr (anime) cannot use it as a root folder. After the fix, add the root folder, then add *Radarr (anime)* to Seerr. |
+| Move both stacks to the `media` user and group | See [NAS user and group](#nas-user-and-group). This also fixes `media/movies-anime`, which belongs to root, so Radarr (anime) cannot use it yet. After the fix, add the root folder, then add *Radarr (anime)* to Seerr. |
 | Indexers in Prowlarr | Nothing searches or downloads until Prowlarr has indexers. The 39 imported requests and all monitored series are searched when indexers are added. |
 | Usenet provider in SABnzbd | SABnzbd has no servers. |
 | One NAS export for the parent of `torrents`, `usenet` and `media` | The three shares are separate exports, so an import is a copy, not a hardlink. |
