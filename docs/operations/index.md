@@ -26,6 +26,13 @@ breaks.</p>
     The media apps' settings that are not in git: instances, languages,
     Seerr routing, request history, and how to rebuild them.
 
+-   :material-account-arrow-right:{ .lg .middle } **[authentik user migration](authentik-user-migration.md)**
+
+    ---
+
+    How the legacy authentik's users and groups were copied, with
+    passwords, and how to do it again.
+
 -   :material-swap-horizontal:{ .lg .middle } **[Cilium migration](cilium-migration.md)**
 
     ---
