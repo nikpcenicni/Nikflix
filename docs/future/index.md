@@ -84,8 +84,8 @@ app data.
 
 <div class="step" markdown>
 ### External access <span class="pill plan">Planned</span> { data-toc-label="External access" }
-Publish Jellyfin at `nikflix.ca` through a reverse proxy in the DMZ
-(see [Inbound from the internet](../reference/networking.md#inbound-from-the-internet)).
+Publish Jellyfin at `nikflix.ca` through a reverse proxy in the DMZ,
+on a planned k3s cluster of four Raspberry Pis in Rack 1 (see [Inbound from the internet](../reference/networking.md#inbound-from-the-internet)).
 Then expose authentik the same way, and bring back external-dns scoped to
 the public apps only.
 </div>
