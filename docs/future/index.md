@@ -10,10 +10,10 @@ The full production design is in
 |---|---|---|
 | Proxmox nodes | 3 (helium, neon, argon) | 6 (+ krypton, xenon, radon) and a QDevice tie-breaker |
 | Kubernetes | `dev-noble`: 6 small VMs, 2 per node | Production: 3 control plane on old nodes, 3 workers on new nodes |
-| Persistent storage | `local-path` (node-local, not replicated) | Longhorn on a dedicated SSD per node, replicated over VLAN 80 |
+| Persistent storage | `local-path` (node-local, not replicated) | Longhorn on a dedicated SSD per node, replicated over VLAN 10 (2.5GbE) |
 | Backups | App exports by hand | Longhorn snapshots to S3 (Garage or SeaweedFS) on the NAS |
 | CNI | Flannel + kube-proxy | Cilium with kube-proxy replacement, NetworkPolicy enforced |
-| NAS | Interim OMV on VLAN 50 | Target NAS on VLAN 80 (NFS for Talos, SMB for the Mac Mini) |
+| NAS | Interim OMV on VLAN 50 | Target NAS (MS-03, Rack 2) on VLAN 10 (NFS for Talos, SMB for the Mac Mini) |
 | DNS automation | Pi-hole wildcard by hand | external-dns, scoped to externally exposed apps |
 | External access | WireGuard only | authentik at `auth.pcenicni.dev` and `auth.nikflix.ca` |
 | Kyverno | 1 policy enforced, 2 audit | All policies enforced |
@@ -48,7 +48,7 @@ the build.
 
 <div class="step" markdown>
 ### Phase 1 - Longhorn on today's nodes <span class="pill plan">Planned</span> { data-toc-label="Phase 1 - Longhorn on today's nodes" }
-Fix the SSDs on neon and argon. Add a `vmbr2` bridge on `nic2`. Run
+Fix the SSDs on neon and argon. Run
 Longhorn on the three control-plane VMs to prove the storage path.
 </div>
 

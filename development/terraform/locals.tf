@@ -24,7 +24,7 @@ locals {
   # physical host total - about 3.5GiB nominally free afterward, comfortable
   # margin even once the Proxmox host OS's own overhead is counted.
   #
-  # mgmt_ip/storage_ip are NOT applied by this config - see ../../terraform's
+  # mgmt_ip is NOT applied by this config - see ../../terraform's
   # locals.tf for why (Talos ignores cloud-init; talosctl applies network
   # config afterward). Picked a distinct .121-.126 range purely so these
   # never get confused with the real target VMs' .101-.106 if both are ever
@@ -39,7 +39,6 @@ locals {
       boot_disk_gb     = 20
       longhorn_disk_gb = 20
       mgmt_ip          = "192.168.10.121"
-      storage_ip       = "192.168.80.121"
       enabled          = true
     }
     talos-dev-worker-helium = {
@@ -51,7 +50,6 @@ locals {
       boot_disk_gb     = 20
       longhorn_disk_gb = 20
       mgmt_ip          = "192.168.10.122"
-      storage_ip       = "192.168.80.122"
       enabled          = true
     }
     talos-dev-cp-neon = {
@@ -63,7 +61,6 @@ locals {
       boot_disk_gb     = 20
       longhorn_disk_gb = 20
       mgmt_ip          = "192.168.10.123"
-      storage_ip       = "192.168.80.123"
       enabled          = true
     }
     talos-dev-worker-neon = {
@@ -75,7 +72,6 @@ locals {
       boot_disk_gb     = 20
       longhorn_disk_gb = 20
       mgmt_ip          = "192.168.10.124"
-      storage_ip       = "192.168.80.124"
       enabled          = true
     }
     talos-dev-cp-argon = {
@@ -87,7 +83,6 @@ locals {
       boot_disk_gb     = 20
       longhorn_disk_gb = 20
       mgmt_ip          = "192.168.10.125"
-      storage_ip       = "192.168.80.125"
       enabled          = true
     }
     talos-dev-worker-argon = {
@@ -99,7 +94,6 @@ locals {
       boot_disk_gb     = 20
       longhorn_disk_gb = 20
       mgmt_ip          = "192.168.10.126"
-      storage_ip       = "192.168.80.126"
       enabled          = true
     }
   }

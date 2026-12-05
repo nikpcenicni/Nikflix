@@ -8,19 +8,20 @@ periodic-table order.</p>
 
 Follow the `.10 / .20 / .30` pattern. In UniFi, reserve outside DHCP:
 
-| Node | Management | Corosync | Storage |
-|---|---|---|---|
-| krypton | `192.168.10.40` | `10.10.100.40` | `192.168.80.40` |
-| xenon | `192.168.10.50` | `10.10.100.50` | `192.168.80.50` |
-| radon | `192.168.10.60` | `10.10.100.60` | `192.168.80.60` |
+| Node | Management | Corosync |
+|---|---|---|
+| krypton | `192.168.10.40` | `10.10.100.40` |
+| xenon | `192.168.10.50` | `10.10.100.50` |
+| radon | `192.168.10.60` | `10.10.100.60` |
 
 ## 2. Cable it
 
-| NIC | Goes to | Native VLAN |
-|---|---|---|
-| `nic0` 1GbE | Cloud Gateway Fiber LAN port | 100 |
-| `nic1` 2.5GbE | Flex 2.5GbE #1 | 10 |
-| `nic2` 2.5GbE | Flex 2.5GbE #2 | 80 |
+Each node has two NICs. Use the same port number on Flex A and Flex B.
+
+| NIC | Goes to | Native VLAN | Carries |
+|---|---|---|---|
+| `nic0` 1GbE onboard | Flex A | 100 | Corosync only |
+| `nic1` 2.5GbE M.2 | Flex B | 10 | Management, VMs, storage, corosync fallback |
 
 Record each cable on the rack page for the node's rack (see
 [Racks](../hardware/README.md)). Record the native VLAN of each port in the
@@ -32,11 +33,12 @@ Install Proxmox VE with hostname `krypton` and the management IP on
 `nic1`. Then check the NIC names:
 
 ```sh
-ls /usr/local/lib/systemd/network/   # expect 50-pmx-nic0/1/2.link
+ls /usr/local/lib/systemd/network/   # expect 50-pmx-nic0.link and 50-pmx-nic1.link
+ip -br link                          # nic0 = 1GbE onboard, nic1 = 2.5GbE M.2
 ```
 
-If `50-pmx-nic2.link` is missing, note the USB NIC's MAC address for the
-next step.
+If a name is missing or on the wrong NIC, note the MAC address of each NIC
+for the next step.
 
 ## 4. Add it to the inventory
 
@@ -48,9 +50,10 @@ next step.
 ```yaml title="ansible/inventory/host_vars/krypton.yml"
 ---
 pve_corosync_ip: 10.10.100.40
-pve_storage_ip: 192.168.80.40
-# only if 50-pmx-nic2.link was missing:
-# pve_nic2_mac_override: "xx:xx:xx:xx:xx:xx"
+# only if a NIC name was missing or wrong (applies at the next reboot):
+# pve_nic_mac_overrides:
+#   nic0: "xx:xx:xx:xx:xx:xx"
+#   nic1: "xx:xx:xx:xx:xx:xx"
 ```
 
 ## 5. Bootstrap and join

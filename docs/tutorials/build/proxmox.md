@@ -16,10 +16,11 @@ On each node, install Proxmox VE from the ISO:
 | argon | `argon` | `nic1` | `192.168.10.30/24` | `192.168.10.1` |
 
 After install, check that `/usr/local/lib/systemd/network/` has
-`50-pmx-nic0.link`, `50-pmx-nic1.link`, and `50-pmx-nic2.link`. If
-`nic2` is missing (the USB NIC was not detected at install time, as on
-helium), set `pve_nic2_mac_override` in that host's
-`ansible/inventory/host_vars/<host>.yml`.
+`50-pmx-nic0.link` and `50-pmx-nic1.link`, and that `nic0` is the 1GbE
+onboard NIC and `nic1` the 2.5GbE M.2 adapter (`ip -br link`). If a name
+is missing or wrong, set `pve_nic_mac_overrides` in that host's
+`ansible/inventory/host_vars/<host>.yml`. The new names apply at the next
+reboot.
 
 ## Run Ansible
 
@@ -40,7 +41,7 @@ can re-run one stage with `--tags <tag>`:
 | `ssh_bootstrap.yml` | `ssh_bootstrap` | Installs `~/.ssh/id_ed25519_proxmox` on each node (uses the root password once) |
 | `update.yml` | `update` | No-subscription repos, full upgrade, unattended upgrades |
 | `harden.yml` | `harden` | SSH key-only login, sysctl, fail2ban, auditd |
-| `network.yml` | `network` | `nic0` → corosync IP, `nic2` → storage IP, full-mesh ping test |
+| `network.yml` | `network` | NIC name pins, `nic0` → corosync IP, retired `nic2` config removed, full-mesh ping test |
 | `cluster.yml` | `cluster` | `pvecm create` on helium, `pvecm add` on the others, dual-link corosync |
 
 !!! warning

@@ -10,7 +10,7 @@ elevation, switch port maps, patch panels, and cable schedule: see
 
 | Host | Role | Location | CPU / RAM | NICs | Status |
 |---|---|---|---|---|---|
-| helium | Proxmox node 1 (cluster founder) | [Rack 1, U9](../hardware/rack-1-compute.md) | 6 cores / 15.5 GiB | 1GbE + 2.5GbE onboard, 2.5GbE USB | <span class="pill ok">Running</span> |
+| helium | Proxmox node 1 (cluster founder) | [Rack 1, U9](../hardware/rack-1-compute.md) | 6 cores / 15.5 GiB | 1GbE onboard (corosync), 2.5GbE M.2 (management) | <span class="pill ok">Running</span> |
 | neon | Proxmox node 3 | [Rack 1, U10](../hardware/rack-1-compute.md) | 6 cores / 15.5 GiB | same | <span class="pill ok">Running</span> |
 | argon | Proxmox node 2 | [Rack 1, U11](../hardware/rack-1-compute.md) | 6 cores / 15.5 GiB | same | <span class="pill ok">Running</span> |
 | krypton, xenon, radon | Future worker nodes | - | - | same layout | <span class="pill plan">Planned</span> |
@@ -34,13 +34,16 @@ until all nodes have healthy SSDs. See [Future stack](../future/index.md).
 
 | Device | Role |
 |---|---|
-| UniFi Cloud Gateway Fiber | Router and WAN. Its LAN ports carry the corosync network (VLAN 100) |
-| UniFi Flex 2.5GbE #1 | Management network (VLAN 10) |
-| UniFi Flex 2.5GbE #2 | Storage network (VLAN 80) |
+| UniFi Cloud Gateway Fiber | Router and WAN |
+| UniFi Switch Pro XG 8 PoE | Core switch ([Rack 1, U1](../hardware/rack-1-compute.md)) |
+| UniFi Flex 2.5GbE (Flex A) | Corosync network, VLAN 100, node `nic0` ([Rack 1, U6](../hardware/rack-1-compute.md)) |
+| UniFi Flex 2.5GbE (Flex B) | Management network, VLAN 10, node `nic1` ([Rack 1, U8](../hardware/rack-1-compute.md)) |
 
-Each network has its own switch, so a fault on one network cannot affect
-the others. The full cabling is in the
-[port map](../reference/networking.md#physical-port-map).
+Each node has two NICs, and each NIC network has its own switch. A fault
+or a busy link on the management network cannot affect corosync. The
+storage network (VLAN 80) is retired: storage traffic uses VLAN 10. See
+the [port map](../reference/port-map.md#proxmox-node-nics). The full
+cabling is on the [rack pages](../hardware/README.md).
 
 ## Storage and services outside the cluster
 

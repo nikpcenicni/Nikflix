@@ -3,9 +3,9 @@ locals {
   talos_iso_url      = "https://factory.talos.dev/image/${var.talos_schematic_id}/${var.talos_version}/metal-amd64.iso"
 
   # Cluster topology table from docs/architecture/talos.md. vmid follows the
-  # same last-octet convention as the mgmt/storage IPs (.101-.106).
+  # same last-octet convention as the mgmt IPs (.101-.106).
   #
-  # mgmt_ip/storage_ip are NOT applied by this config - Talos ignores
+  # mgmt_ip is NOT applied by this config - Talos ignores
   # cloud-init and takes its network config from a talosctl-applied machine
   # config instead, so VMs come up on DHCP in maintenance mode until that's
   # run. They're carried here purely as a reference for generating that
@@ -20,7 +20,6 @@ locals {
       boot_disk_gb     = 64
       longhorn_disk_gb = 1024
       mgmt_ip          = "192.168.10.101"
-      storage_ip       = "192.168.80.101"
       enabled          = true
     }
     talos-cp-neon = {
@@ -32,7 +31,6 @@ locals {
       boot_disk_gb     = 64
       longhorn_disk_gb = 1024
       mgmt_ip          = "192.168.10.102"
-      storage_ip       = "192.168.80.102"
       enabled          = true
     }
     talos-cp-argon = {
@@ -44,7 +42,6 @@ locals {
       boot_disk_gb     = 64
       longhorn_disk_gb = 1024
       mgmt_ip          = "192.168.10.103"
-      storage_ip       = "192.168.80.103"
       enabled          = true
     }
     talos-worker-krypton = {
@@ -56,7 +53,6 @@ locals {
       boot_disk_gb     = 32
       longhorn_disk_gb = 2048
       mgmt_ip          = "192.168.10.104"
-      storage_ip       = "192.168.80.104"
       enabled          = var.enable_worker_vms
     }
     talos-worker-xenon = {
@@ -68,7 +64,6 @@ locals {
       boot_disk_gb     = 32
       longhorn_disk_gb = 2048
       mgmt_ip          = "192.168.10.105"
-      storage_ip       = "192.168.80.105"
       enabled          = var.enable_worker_vms
     }
     talos-worker-radon = {
@@ -80,7 +75,6 @@ locals {
       boot_disk_gb     = 32
       longhorn_disk_gb = 2048
       mgmt_ip          = "192.168.10.106"
-      storage_ip       = "192.168.80.106"
       enabled          = var.enable_worker_vms
     }
   }

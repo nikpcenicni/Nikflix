@@ -71,23 +71,22 @@ lists every Application with its namespace, URL, and login method.
 
 | VLAN | Purpose | Subnet |
 |---|---|---|
-| 10 | Management: Proxmox, Talos VMs, Kubernetes API, MetalLB | `192.168.10.0/24` |
-| 80 | Storage | `192.168.80.0/24` |
+| 10 | Management: Proxmox, Talos VMs, Kubernetes API, MetalLB, storage traffic | `192.168.10.0/24` |
 | 100 | Corosync (Proxmox cluster heartbeat) | `10.10.100.0/24` |
 
 All node-facing ports carry their VLAN **native (untagged)**. Tagged
-sub-interfaces do not work with this setup.
+sub-interfaces do not work with this setup. The old storage VLAN (80) is
+retired.
 
-### Port mapping
+### Node NICs
 
-Each Proxmox node has three NICs. Each NIC connects to a different
-network on a different switch:
+Each Proxmox node has two NICs, each on its own switch in Rack 1:
 
-| Node | `nic0` · 1GbE → Cloud Gateway Fiber (VLAN 100) | `nic1` / `vmbr0` · 2.5GbE → Flex 2.5GbE #1 (VLAN 10) | `nic2` · 2.5GbE USB → Flex 2.5GbE #2 (VLAN 80) |
+| Node | Rack 1 slot | `nic0` · 1GbE → Flex A (VLAN 100) | `nic1` / `vmbr0` · 2.5GbE → Flex B (VLAN 10) |
 |---|---|---|---|
-| helium | `10.10.100.10` | `192.168.10.10` | `192.168.80.10` |
-| neon | `10.10.100.20` | `192.168.10.20` | `192.168.80.20` |
-| argon | `10.10.100.30` | `192.168.10.30` | `192.168.80.30` |
+| helium | U9 | `10.10.100.10` | `192.168.10.10` |
+| neon | U10 | `10.10.100.20` | `192.168.10.20` |
+| argon | U11 | `10.10.100.30` | `192.168.10.30` |
 
 | Address | Use |
 |---|---|
