@@ -4,7 +4,9 @@ This document describes the application layer on top of
 [talos.md](talos.md): the *arr stack and Jellyfin. Like talos.md, this
 document is a target-state design. The Talos-side apps (Seerr, Sonarr,
 Radarr, Prowlarr, qBittorrent, SABnzbd, Bazarr, and Profilarr) already run
-on the development cluster, with interim storage. See the
+on the development cluster, with interim storage. See
+[Media stack settings](../../operations/media-stack.md) for how those apps
+are set up today, and the
 [argocd README's media stack section](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#media-stack)
 for what runs today and how it differs from this design.
 
@@ -26,10 +28,13 @@ manages these workloads through GitOps.
 | Seerr | User-facing request portal — approved requests get forwarded to Sonarr/Radarr | Talos | No |
 | Sonarr | TV automation — tracks wanted episodes, searches indexers, sends grabs to a downloader, imports finished files | Talos | No |
 | Radarr | Same as Sonarr, for movies | Talos | No |
+| Sonarr (anime), Radarr (anime) | Separate instances for anime series and anime movies, with their own library folders, naming and profiles | Talos | No |
 | Prowlarr | Indexer manager — one place to configure trackers/indexers, pushed out to Sonarr, Radarr, and the downloaders | Talos | No |
 | qBittorrent | Torrent download client | Talos | **Yes** — routed through a VPN sidecar (e.g. gluetun) using **PIA** |
 | SABnzbd | Usenet download client | Talos | No — provider-based, not peer-to-peer, no swarm IP exposure |
-| Bazarr | Subtitle automation — watches the Sonarr/Radarr libraries, fetches matching subtitles | Talos | No |
+| Bazarr | Subtitle automation — watches the Sonarr/Radarr libraries, fetches matching subtitles. A second Bazarr serves the anime instances, because one Bazarr connects to only one Sonarr and one Radarr | Talos | No |
+| Maintainerr | Rule-based library cleanup from Jellyfin watch data, Seerr requests and Sonarr/Radarr | Talos | No |
+| Seerr request router | CronJob that moves pending anime requests in Seerr to the anime instances | Talos | No |
 | Profilarr | Configuration management for Sonarr/Radarr custom formats and quality profiles | Talos | No |
 | Jellyfin | Media server — transcodes and streams the finished library to clients | **Mac Mini** | No |
 
@@ -133,6 +138,21 @@ accumulating completed torrents that have already moved into the
 library. Without this setting, a torrent could keep seeding a file that
 no longer needs to exist in `downloads/` at all.
 
+## Anime
+
+Anime has its own Sonarr and Radarr, as the
+[TRaSH Guides](https://trash-guides.info/) recommend. Anime releases need
+their own release groups, custom formats, naming and absolute episode
+numbers, which conflict with the regular profiles. The anime instances
+share the NAS mounts and download clients with the main instances, but
+use their own library folders and download categories.
+
+Seerr can send a request only to its default server, or to a server the
+requester picks. Its override rules cannot change the server. So a
+small router moves each pending anime request to the anime server before
+an admin approves it. See
+[Media stack settings: Request router](../../operations/media-stack.md#request-router).
+
 ## Request → playback flow
 
 ```mermaid
@@ -146,6 +166,7 @@ sequenceDiagram
     participant JF as Jellyfin
 
     U->>JS: request a movie/show
+    Note over JS: router moves a pending anime request<br/>to the anime Sonarr/Radarr
     JS->>Ar: forward approved request
     Ar->>Pr: search indexers
     Pr-->>Ar: results
