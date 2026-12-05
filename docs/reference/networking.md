@@ -225,11 +225,11 @@ cables pass through Patch panel B (U7).
 
 | Node | NIC | Hardware | Connects to | Native VLAN | Address |
 |---|---|---|---|---|---|
-| helium | `nic0` | 1GbE onboard | Flex A port 1 (Panel B #1) | 100 | `10.10.100.10` |
+| helium | `nic0` | 1GbE onboard | Cloud Gateway Fiber `eth0` (LLDP, 2026-12-05) | 100 | `10.10.100.10` |
 | helium | `nic1` (`vmbr0`) | 2.5GbE M.2 adapter | Flex B port 1 (Panel B #9) | 10 | `192.168.10.10` |
-| neon | `nic0` | 1GbE onboard | Flex A port 2 (Panel B #2) | 100 | `10.10.100.20` |
+| neon | `nic0` | 1GbE onboard | Cloud Gateway Fiber `eth1` (LLDP, 2026-12-05) | 100 | `10.10.100.20` |
 | neon | `nic1` (`vmbr0`) | 2.5GbE M.2 adapter | Flex B port 2 (Panel B #10) | 10 | `192.168.10.20` |
-| argon | `nic0` | 1GbE onboard | Flex A port 3 (Panel B #3) | 100 | `10.10.100.30` |
+| argon | `nic0` | 1GbE onboard | Cloud Gateway Fiber `eth2` (LLDP, 2026-12-05) | 100 | `10.10.100.30` |
 | argon | `nic1` (`vmbr0`) | 2.5GbE M.2 adapter | Flex B port 3 (Panel B #11) | 10 | `192.168.10.30` |
 
 ### Per-switch port assignments
@@ -247,7 +247,35 @@ Flex B ports 4 to 7 go to U12 to U15.
 
 ### Set the corosync switch ports
 
-The Flex A ports (the 1GbE `nic0` of each node) must carry **only** the
+!!! danger "Find the port with LLDP first"
+    On 2026-12-05 the cabling did not match this page's design. LLDP on
+    each node showed:
+
+    | Node | `nic0` (1GbE, corosync) | `nic1` (2.5GbE, management) |
+    |---|---|---|
+    | helium | UniFi Cloud Gateway Fiber, `eth0` | USW-Flex-2.5G-8, port 1 |
+    | neon | UniFi Cloud Gateway Fiber, `eth1` | USW-Flex-2.5G-8, port 2 |
+    | argon | UniFi Cloud Gateway Fiber, `eth2` | USW-Flex-2.5G-8, port 3 |
+
+    So the corosync ports are on the **gateway**, not on a Flex switch.
+    "Port 1" on the Flex switch is helium's **management** link. A change
+    to that port cut helium and its two Talos VMs (including the
+    Kubernetes API address `.160`) off VLAN 10 until it was reverted.
+
+    Before you change a port, read which switch and port each NIC is on.
+    UniFi devices send LLDP every 30 seconds:
+
+    ```sh
+    for n in nic0 nic1; do
+      echo "$n: $(timeout 35 tcpdump -nn -v -i $n -c 1 'ether proto 0x88cc' 2>/dev/null \
+        | grep -oP '(System Name|Port Description|Port ID) TLV.*: \K.*' | paste -sd' ')"
+    done
+    ```
+
+    Never change the port of `nic1`: it carries management, the VMs, and
+    corosync `link1`.
+
+The ports of the 1GbE `nic0` of each node must carry **only** the
 corosync VLAN, **untagged**:
 
 | UniFi port setting | Value |
@@ -275,9 +303,10 @@ To change the ports:
     corosync-cfgtool -s                    # every node "connected" on LINK ID 0 and LINK ID 1
     ```
 
-2. In UniFi, change **one** Flex A port at a time (ports 1 to 3 for
-   helium, neon and argon; also ports 4 to 7 for the future nodes). Set
-   the values in the table above, and apply.
+2. In UniFi, change **one** `nic0` port at a time: today the Cloud
+   Gateway Fiber ports `eth0`, `eth1` and `eth2` (UniFi shows them as
+   ports 1 to 3 of the gateway) for helium, neon and argon. Set the values
+   in the table above, and apply.
 
 3. On the node of that port, check `link0` again. It can take a few
    seconds:
@@ -292,7 +321,10 @@ To change the ports:
 If `link0` shows `disconnected` after a change, the port sends corosync
 tagged, or it is on the wrong network. Set the port back, and check the
 port settings. The cluster keeps quorum on `link1` while you fix it.
-Do not change Flex B at the same time: `link1` is the fallback.
+If instead `link1` goes down, or the node's `192.168.10.x` address stops
+answering, you changed the `nic1` (management) port: set it back to
+Native VLAN Management (10) at once. Do not change a `nic1` port during
+this work: `link1` is the fallback.
 
 After the change, unplug the old USB 2.5GbE adapters (the retired
 storage NICs). On 2026-12-05 they were still connected to neon and
