@@ -22,6 +22,18 @@
 
 fullnameOverride: helpdesk
 
+# The chart's default adds the capability "CAP_CHOWN". Kubernetes names
+# capabilities without the CAP_ prefix, so the namespace's baseline Pod
+# Security level rejected every Frappe pod. The image runs as the non-root
+# frappe user, where an added capability has no effect - drop it.
+securityContext:
+  allowPrivilegeEscalation: false
+  # Helm merges maps, so the default's add list must be overridden
+  # explicitly, not just omitted.
+  capabilities:
+    add: []
+    drop: ["ALL"]
+
 image:
   repository: ghcr.io/frappe/helpdesk
   tag: v16.3.0
