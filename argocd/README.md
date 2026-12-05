@@ -513,6 +513,29 @@ SABnzbd (Config > Servers).
     `radarr-anime.media.svc.cluster.local:7878`. Seerr can add the
     anime instances as extra servers, but sends a request to the default
     server unless the requester picks another.
+- **Languages** - set 2026-12-05 in each app's own database, not in git:
+  - Audio, in all four Sonarr/Radarr instances: two custom formats, scored
+    in every quality profile.
+    - *No English Audio* (-999999, blocks the release): no English
+      detected, and the title does not say dual audio, dubbed or MULTi.
+      Untagged releases count as the title's original language, so an
+      anime release with only Japanese audio is blocked.
+    - *French Audio* (+5000, less than one quality tier): French detected,
+      or the title has MULTi, VFF, VFQ, VF2 or TRUEFRENCH. Among releases
+      with English, prefers the one that also has French.
+    - Radarr quality profiles use language *Any*; the custom formats
+      decide.
+    - Profilarr's own *Not Original or English* format (-999999) still
+      applies. A `MULTi.VFF` release parses as French only and is blocked
+      by it. When you add French indexers, set each one's *Multi
+      Languages* to English and French in Radarr/Sonarr (Settings >
+      Indexers), so MULTi releases parse as both.
+    - A Profilarr sync can overwrite quality profile scores. If these two
+      formats lose their scores, set them again (or add them in
+      Profilarr).
+  - Subtitles, in both Bazarr instances: language profile *English +
+    French*, the default for new series and movies and set on every
+    existing one.
 - **Maintainerr** - configured 2026-12-05 (stored in its own database on
   its PVC, not in git):
   - Media server: Jellyfin "Openflix" (`jellyfin.pcenicni.ca`), plus
