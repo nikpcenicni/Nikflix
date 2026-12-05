@@ -416,7 +416,7 @@ own database.
 
 | Connection | Value |
 |---|---|
-| Media server | Jellyfin "Openflix" (`jellyfin.pcenicni.ca`) |
+| Media server | Jellyfin "Nikflix" (`https://nikflix.ca`, port 443, SSL; external URL `https://nikflix.ca`). Changed from `jellyfin.pcenicni.ca` on 2026-12-05 |
 | Seerr | This cluster's: `http://seerr.media.svc.cluster.local:5055` |
 | Sonarr / Radarr | This cluster's main instances, by in-cluster Service URL |
 | Tracearr | The legacy stack's |
