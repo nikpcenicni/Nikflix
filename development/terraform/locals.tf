@@ -24,6 +24,11 @@ locals {
   # physical host total - about 3.5GiB nominally free afterward, comfortable
   # margin even once the Proxmox host OS's own overhead is counted.
   #
+  # Worker boot disks grown 20 -> 40GB (2026-12-04): container images filled
+  # the 17.8GiB Talos /var on two workers during a rolling reboot and kubelet
+  # hit DiskPressure. Talos grows the EPHEMERAL (/var) partition on the next
+  # boot. local-lvm is thin, ~117GiB free per host at the time.
+  #
   # mgmt_ip is NOT applied by this config - see ../../terraform's
   # locals.tf for why (Talos ignores cloud-init; talosctl applies network
   # config afterward). Picked a distinct .121-.126 range purely so these
@@ -47,7 +52,7 @@ locals {
       role             = "worker"
       vcpu             = 3
       memory_mib       = 6 * 1024
-      boot_disk_gb     = 20
+      boot_disk_gb     = 40
       longhorn_disk_gb = 20
       mgmt_ip          = "192.168.10.122"
       enabled          = true
@@ -69,7 +74,7 @@ locals {
       role             = "worker"
       vcpu             = 3
       memory_mib       = 6 * 1024
-      boot_disk_gb     = 20
+      boot_disk_gb     = 40
       longhorn_disk_gb = 20
       mgmt_ip          = "192.168.10.124"
       enabled          = true
@@ -91,7 +96,7 @@ locals {
       role             = "worker"
       vcpu             = 3
       memory_mib       = 6 * 1024
-      boot_disk_gb     = 20
+      boot_disk_gb     = 40
       longhorn_disk_gb = 20
       mgmt_ip          = "192.168.10.126"
       enabled          = true
