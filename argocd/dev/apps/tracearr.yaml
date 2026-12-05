@@ -1,0 +1,33 @@
+# Tracearr - playback monitoring for Jellyfin (streams, history, account
+# sharing). Moved from the legacy stack (Komodo on the `monitor` VM) on
+# 2026-12-05, data copied as it was. Values in ../values/tracearr-values.yaml.
+#
+# Lives in the media namespace, so the media NetworkPolicies cover it
+# (internet egress to Jellyfin at nikflix.ca and GeoIP updates, ingress
+# from Traefik, Homepage and the other media apps, e.g. Maintainerr).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: tracearr
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://bjw-s-labs.github.io/helm-charts
+      chart: app-template
+      targetRevision: 5.0.1
+      helm:
+        valueFiles:
+          - $values/argocd/dev/values/tracearr-values.yaml
+    - repoURL: https://github.com/nikpcenicni/Nikflix.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: media
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

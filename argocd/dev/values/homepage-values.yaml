@@ -285,6 +285,12 @@ configMaps:
                   type: maintainerr
                   url: http://maintainerr.media.svc.cluster.local:6246
                   fields: ["itemsHandled", "moviesHandled", "showsHandled", "reclaimable"]
+            - Tracearr:
+                icon: tracearr.png
+                href: https://tracearr.lab.pcenicni.dev
+                description: Jellyfin playback monitoring
+                # No Homepage widget type for Tracearr - reachability only.
+                siteMonitor: http://tracearr.media.svc.cluster.local:3000/health
         - Downloads:
             - qBittorrent:
                 icon: qbittorrent.png
