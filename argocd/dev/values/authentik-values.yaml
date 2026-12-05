@@ -1669,6 +1669,8 @@ additionalObjects:
                   --ak-dark-background-lighter: var(--nf-bg-3);
                   --ak-dark-foreground: var(--nf-text);
                   --ak-dark-foreground-darker: var(--nf-muted);
+                  --ak-c-flow-executor__locale-select--Color: var(--nf-text);
+                  --ak-c-flow-executor__locale-select--Color--hover: var(--nf-accent);
                 }
                 @media (prefers-color-scheme: light) {
                   :root, :host { --nf-bg: #ffffff; --nf-bg-2: #f6f8fa; --nf-bg-3: #eaeef2; --nf-border: #d0d7de;
@@ -1691,7 +1693,10 @@ additionalObjects:
                 .pf-c-login__main-header .pf-c-title { font-family: var(--nf-mono); font-weight: 600; letter-spacing: -0.01em; }
                 .pf-c-login__main-header .pf-c-title::before { content: "$ "; color: var(--nf-accent); }
                 .pf-c-button, .pf-c-form-control { border-radius: 8px; }
-                .pf-c-button.pf-m-primary { font-weight: 600; }
+                /* Primary button: accent with dark ink in dark mode (white on the
+                   bright accent is hard to read), white on the darker light-mode accent. */
+                .pf-c-button.pf-m-primary { font-weight: 600; color: var(--nf-accent-ink) !important; background-color: var(--nf-accent) !important; }
+                .pf-c-button.pf-m-primary:hover, .pf-c-button.pf-m-primary:focus { background-color: var(--nf-accent-2) !important; color: var(--nf-accent-ink) !important; }
                 .pf-c-login__footer, .pf-c-list.pf-m-inline a { color: var(--nf-muted); font-family: var(--nf-mono); font-size: 0.85rem; }
       # Notifications to ntfy (topic lab-auth): configuration errors,
       # exceptions, system exceptions and update notices, for the
