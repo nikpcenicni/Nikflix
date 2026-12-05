@@ -131,6 +131,7 @@ nav:
       - Disaster recovery: operations/disaster-recovery.md
       - Maintenance: operations/maintenance.md
       - Media stack settings: operations/media-stack.md
+      - authentik user migration: operations/authentik-user-migration.md
       - Cilium migration: operations/cilium-migration.md
   - Reference:
       - reference/index.md

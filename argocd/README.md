@@ -804,6 +804,9 @@ database, not in git.
 - The legacy authentik still runs: Jellyfin signs in through its LDAPS
   outpost. Accounts created or changed there after 2026-12-05 are not
   copied.
+- The full procedure, the scripts (`scripts/authentik/`) and the problems
+  met on the way are in
+  [authentik user migration](../docs/operations/authentik-user-migration.md).
 
 ## Configuring the authentik admin account
 
