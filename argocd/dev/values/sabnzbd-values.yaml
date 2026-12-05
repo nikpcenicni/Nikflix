@@ -73,10 +73,14 @@ persistence:
     storageClass: local-path
     globalMounts:
       - path: /config
+  # Mounted at /usenet - the same path Sonarr and Radarr use for this
+  # export - so the paths SABnzbd reports for finished downloads exist
+  # as-is in the arr apps (no remote path mappings). SABnzbd's own folders
+  # (Config > Folders) are /usenet/incomplete and /usenet/completed.
   downloads:
     enabled: true
     type: nfs
     server: "192.168.50.105"
     path: /export/usenet
     globalMounts:
-      - path: /downloads
+      - path: /usenet
