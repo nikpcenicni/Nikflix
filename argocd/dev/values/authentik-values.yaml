@@ -1419,12 +1419,17 @@ additionalObjects:
             attrs:
               name: Jellyfin LDAP
               base_dn: "dc=ldap,dc=nikflix,dc=ca"
-              authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+              # The outpost runs authorization_flow as the bind flow (the UI
+              # calls it "Bind flow"); the consent flows need a session.
+              authorization_flow: !KeyOf flow-jellyfin-ldap-bind
               authentication_flow: !KeyOf flow-jellyfin-ldap-bind
               invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
               tls_server_name: ldap.lab.pcenicni.dev
               certificate: !Find [authentik_crypto.certificatekeypair, [name, ldap.lab.pcenicni.dev]]
-              bind_mode: cached
+              # direct: each bind runs the flow, so a password change or a
+              # removal from Jellyfin Users takes effect at once (cached
+              # binds need a login session, which this flow does not keep).
+              bind_mode: direct
               search_mode: cached
               mfa_support: false
               uid_start_number: 2000
