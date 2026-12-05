@@ -1,5 +1,5 @@
 # Raw ClusterRole/ClusterRoleBinding RBAC for the two cluster-wide OIDC
-# identity spaces (k8s-human-access, che) defined by the
+# identity spaces (k8s-human-access, headlamp) defined by the
 # AuthenticationConfiguration in development/talos/patches/cp-*.yaml -
 # ../manifests/oidc-rbac/. See that manifest's comments for the exact
 # group/claim reasoning. No dependency on another Application - RBAC

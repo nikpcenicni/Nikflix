@@ -1,21 +1,25 @@
 # Cilium CNI - values for the Cilium Helm chart.
 # See ../apps/cilium.yaml.
 #
-# MIGRATION FROM FLANNEL: the cluster currently runs kube-flannel. Before
-# syncing this Application, update the Talos machine configs to set the CNI
-# to "none" (custom), remove the flannel extension, and disable kube-proxy
-# (`proxy.disabled: true` in the machine config). Then sync with manual
-# approval. NetworkPolicy resources committed here will be enforced only after
-# Cilium is live.
+# MIGRATION FROM FLANNEL: follow docs/operations/cilium-migration.md. In
+# short: apply development/talos/patches/cilium.yaml to every node (CNI
+# "none", kube-proxy disabled), delete the kube-flannel and kube-proxy
+# DaemonSets, install this chart with helm, reboot the nodes, then sync the
+# ArgoCD Application by hand. The NetworkPolicies in
+# argocd/dev/manifests/network-policies/ are enforced from the moment
+# Cilium is running.
 
 # Replace kube-proxy entirely - standard for Talos which does not run
 # kube-proxy by default when Cilium handles it.
 kubeProxyReplacement: true
 
-# Control plane VIP - needed for kube-proxy replacement to reach the
-# API server. Matches the cluster endpoint in development/talos/README.md.
-k8sServiceHost: 192.168.10.160
-k8sServicePort: "6443"
+# With kube-proxy gone, Cilium cannot use the kubernetes Service ClusterIP
+# to reach the API server. Use KubePrism instead: Talos runs a local
+# load balancer on every node at localhost:7445 that fronts all control
+# plane nodes (enabled by default since Talos 1.6). This is what the Talos
+# Cilium guide uses, and it does not depend on the 192.168.10.160 VIP.
+k8sServiceHost: localhost
+k8sServicePort: "7445"
 
 # Talos mounts cgroupv2 at /sys/fs/cgroup and does not delegate the
 # mount to the container runtime - Cilium must not try to auto-mount it.
@@ -46,6 +50,20 @@ securityContext:
 
 ipam:
   mode: kubernetes
+
+# MetalLB owns LoadBalancer IPs in this cluster (argocd/dev/manifests/
+# metallb-pool). Stop Cilium's own LB-IPAM from claiming Services that have
+# no loadBalancerClass, so the two do not fight over .status.loadBalancer.
+defaultLBServiceIPAM: none
+
+# Several NetworkPolicies allow egress to the API server with
+# `ipBlock: 192.168.10.0/24` port 6443 (e.g. network-policies/argocd.yaml).
+# By default Cilium gives node IPs the host/remote-node identity, and an
+# ipBlock does NOT match them - those policies would silently block
+# ArgoCD, cert-manager, Kyverno, etc. from the API server. "nodes" lets
+# ipBlock selectors match node IPs, so the policies work as written.
+policyCIDRMatchMode:
+  - nodes
 
 operator:
   replicas: 1

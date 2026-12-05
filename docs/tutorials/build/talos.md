@@ -9,7 +9,7 @@ full reference is
 | Cluster name | `dev-noble` |
 | API endpoint | `https://192.168.10.160:6443` |
 | Talos version | `v1.13.7` (installer image pinned in every patch) |
-| CNI | Flannel (Talos default) today. A Cilium Application exists but is a manual-sync migration, not done yet |
+| CNI | Cilium, with kube-proxy replacement. Talos's own Flannel and kube-proxy are off (`patches/cilium.yaml`) |
 
 !!! warning "The `192.168.10.160` endpoint"
     The patches in git do not define `192.168.10.160`. It must reach a
@@ -40,14 +40,16 @@ All commands run from `development/talos/`.
 
     ```sh
     talosctl apply-config --insecure -n <vm-ip> \
-      -f controlplane.yaml --config-patch @patches/cp-<node>.yaml
+      -f controlplane.yaml --config-patch @patches/cp-<node>.yaml \
+      --config-patch @patches/cilium.yaml
     ```
 
     For each worker VM:
 
     ```sh
     talosctl apply-config --insecure -n <vm-ip> \
-      -f worker.yaml --config-patch @patches/worker-<node>.yaml
+      -f worker.yaml --config-patch @patches/worker-<node>.yaml \
+      --config-patch @patches/cilium.yaml
     ```
 
 4. **Bootstrap etcd, once, on one control-plane node only:**
@@ -73,7 +75,18 @@ All commands run from `development/talos/`.
 kubectl get nodes -o wide
 ```
 
-All six nodes are listed and `Ready` (Flannel starts with the cluster).
+All six nodes are listed but `NotReady`: there is no CNI yet. Install
+Cilium by hand, before ArgoCD (ArgoCD needs a pod network to run):
+
+```sh
+helm repo add cilium https://helm.cilium.io/
+helm install cilium cilium/cilium --version 1.20.5 -n kube-system \
+  -f ../../argocd/dev/values/cilium-values.yaml
+cilium status --wait
+```
+
+All six nodes are now `Ready`. The `cilium` Application adopts this
+release later.
 
 !!! note "Change for your lab"
     The control-plane patches (`patches/cp-*.yaml`) contain the OIDC

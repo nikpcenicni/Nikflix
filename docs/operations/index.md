@@ -19,6 +19,12 @@ breaks.</p>
     Patching Proxmox, dependency updates, health checks, and the
     recovery drill.
 
+-   :material-swap-horizontal:{ .lg .middle } **[Cilium migration](cilium-migration.md)**
+
+    ---
+
+    Runbook to replace Flannel and kube-proxy with Cilium.
+
 </div>
 
 ## Quick health check
@@ -31,5 +37,5 @@ kubectl get certificates -A | grep -v True
 ```
 
 All nodes are present and quorate. The last two commands print only the
-header line when everything is fine (`cilium` stays `OutOfSync` on
-purpose).
+header line when everything is fine (`network-policies` stays
+`OutOfSync` until its policies are fixed).

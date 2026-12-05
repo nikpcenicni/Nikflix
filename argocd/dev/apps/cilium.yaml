@@ -1,6 +1,7 @@
 # Cilium CNI, values in ../values/cilium-values.yaml.
-# Cilium was bootstrapped by hand before ArgoCD was installed; this
-# Application brings it under GitOps management.
+# Cilium is installed once by hand with helm during the Flannel cutover
+# (docs/operations/cilium-migration.md); this Application then adopts it
+# and keeps it under GitOps management.
 #
 # IMPORTANT: sync is intentionally manual (no automated syncPolicy).
 # Before triggering a sync, verify that cilium-values.yaml matches the
@@ -17,7 +18,7 @@ spec:
   sources:
     - repoURL: https://helm.cilium.io/
       chart: cilium
-      targetRevision: 1.17.4
+      targetRevision: 1.20.5
       helm:
         valueFiles:
           - $values/argocd/dev/values/cilium-values.yaml
