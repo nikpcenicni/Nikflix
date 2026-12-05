@@ -251,14 +251,17 @@ Flex B ports 4 to 7 go to U12 to U15.
     On 2026-12-05 the cabling did not match this page's design. LLDP on
     each node showed:
 
-    | Node | `nic0` (1GbE, corosync) | `nic1` (2.5GbE, management) |
-    |---|---|---|
-    | helium | UniFi Cloud Gateway Fiber, `eth0` | USW-Flex-2.5G-8, port 1 |
-    | neon | UniFi Cloud Gateway Fiber, `eth1` | USW-Flex-2.5G-8, port 2 |
-    | argon | UniFi Cloud Gateway Fiber, `eth2` | USW-Flex-2.5G-8, port 3 |
+    | Node | `nic0` (1GbE, corosync) | `nic1` (2.5GbE, management) | `nic2` (USB 2.5GbE) |
+    |---|---|---|---|
+    | helium | Cloud Gateway Fiber, `eth0` | Flex `a8:9c:6c:80:84:20`, port 1 | Flex `a8:9c:6c:80:b8:da`, port 1 |
+    | neon | Cloud Gateway Fiber, `eth1` | Flex `a8:9c:6c:80:84:20`, port 2 | Flex `a8:9c:6c:80:b8:da`, port 2 |
+    | argon | Cloud Gateway Fiber, `eth2` | Flex `a8:9c:6c:80:84:20`, port 3 | Flex `a8:9c:6c:80:b8:da`, port 3 (links at 1 Gb/s only) |
 
-    So the corosync ports are on the **gateway**, not on a Flex switch.
-    "Port 1" on the Flex switch is helium's **management** link. A change
+    Both Flex switches have the default name `USW-Flex-2.5G-8`. Tell them
+    apart by the chassis MAC address (the LLDP Chassis ID), or rename
+    them in UniFi. The corosync ports are on the **gateway**, not on a
+    Flex switch. "Port 1" on Flex `…:84:20` is helium's **management**
+    link. A change
     to that port cut helium and its two Talos VMs (including the
     Kubernetes API address `.160`) off VLAN 10 until it was reverted.
 
@@ -326,10 +329,13 @@ answering, you changed the `nic1` (management) port: set it back to
 Native VLAN Management (10) at once. Do not change a `nic1` port during
 this work: `link1` is the fallback.
 
-After the change, unplug the old USB 2.5GbE adapters (the retired
-storage NICs). On 2026-12-05 they were still connected to neon and
-argon, with no link. `ansible-playbook playbooks/network.yml` removes
-their `iface ... inet manual` lines from `/etc/network/interfaces`.
+Each node also keeps its USB 2.5GbE adapter (the old storage NIC) as
+`nic2`, cabled to the second Flex switch. It has no address and no job
+yet. The `network` role pins the name `nic2` to each adapter's MAC
+(`pve_nic_mac_overrides` in `ansible/inventory/host_vars/`). On
+2026-12-05 its switch ports sent VLAN 10 untagged and every other VLAN
+tagged. Before `nic2` gets a job, set those ports to only the VLAN it
+needs, and fix argon's link (1 Gb/s: check the cable).
 
 ## DNS
 
