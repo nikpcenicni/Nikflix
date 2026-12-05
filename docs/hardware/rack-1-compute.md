@@ -6,10 +6,15 @@ mini PCs. This document records the rack as it is now. Rack 1 is one of
 three physical racks. See [README.md](README.md) for the other racks and
 for the links between racks.
 
-The source for this document is the
-[MiniRackBuilder plan](https://minirackbuilder.com/b/yg68hc4v5f).
-[Known gaps and conflicts](#known-gaps-and-conflicts) lists the
-connections that are missing or unclear.
+The rack layout (frame, units, parts) comes from the
+[MiniRackBuilder plan](https://minirackbuilder.com/b/yg68hc4v5f). The
+**network connections come from UniFi and LLDP** (scan of 2026-12-05):
+see [Logical connectivity](#logical-connectivity) and
+[Switch port maps](#switch-port-maps). Where the builder plan differs
+from UniFi, UniFi wins: the patch-panel and cable tables below are the
+plan, not the verified state.
+[Known gaps and conflicts](#known-gaps-and-conflicts) lists the open
+items.
 
 ## Summary
 
@@ -32,12 +37,12 @@ Front view. U1 is at the top.
       +------------------------------------------------------+
  U1   | UniFi USW-Pro-XG-8-PoE    8x 10G RJ45 PoE++, 2x SFP+ |
  U2   | Patch panel A, 12 keystones (RJ45 #1-11, LC #12)     |
- U3   | UniFi USW-Flex-2.5G-8-PoE  -> Raspberry Pis          |
+ U3   | UniFi USW-Flex-2.5G-8-PoE  -> Pi-hole, Home Asst.   |
  U4   | + 8x Raspberry Pi (2U PETG mount)                    |
  U5   | +                                                    |
- U6   | UniFi USW-Flex-2.5G-8 (A)  -> U9-U15 1GbE, corosync |
+ U6   | UniFi USW-Flex-2.5G-8      (Flex Mgmt or Flex nic2) |
  U7   | Patch panel B, 16 keystones (switch | node side)     |
- U8   | UniFi USW-Flex-2.5G-8 (B)  -> U9-U15 2.5GbE, mgmt   |
+ U8   | UniFi USW-Flex-2.5G-8      (Flex Mgmt or Flex nic2) |
  U9   | HP EliteDesk 800 Mini   8 GB    256 GB               |
  U10  | HP EliteDesk 800 Mini  16 GB    256 GB               |
  U11  | HP EliteDesk 800 Mini  16 GB    256 GB               |
@@ -50,63 +55,55 @@ Front view. U1 is at the top.
 
 ## Logical connectivity
 
-The diagram shows each end-to-end link. The patch panels are passive, so
-the diagram does not show them. Each label gives the switch port and the
-speed of the link. Flex A carries the 1GbE corosync NIC of each compute
-node. Flex B carries the 2.5GbE management NIC. Port N on each Flex switch goes to
-the node in U(N + 8). Gray boxes are devices outside Rack 1.
+The diagram shows each end-to-end link that UniFi and LLDP show
+(2026-12-05). The patch panels are passive, so the diagram does not show
+them. Gray boxes are devices outside Rack 1. Which Flex switch sits at
+U6 and which at U8 is not verified.
 
 ```mermaid
 flowchart LR
-    trunk[("Fiber trunk<br/>far end not documented")]
+    gw["Cloud Gateway Fiber<br/>outside Rack 1"]
     mac["Mac Mini M4 · Rack 2<br/>10GbE"]
-    nas1["NAS 1<br/>10GbE"]
-    nas2["NAS 2<br/>10GbE"]
+    hh["USW Flex 2.5G 5<br/>household switches"]
+    pihole["Pi-hole"]
+    ha["Home Assistant"]
 
     xg["U1 · USW-Pro-XG-8-PoE<br/>core switch"]
     f3["U3 · USW-Flex-2.5G-8-PoE"]
-    f6["U6 · USW-Flex-2.5G-8 (A)"]
-    f8["U8 · USW-Flex-2.5G-8 (B)"]
-    pis["U4–U5 · 8 × Raspberry Pi"]
+    fm["Flex Mgmt · USW-Flex-2.5G-8<br/>a8:9c:6c:80:84:20"]
+    fn["Flex nic2 · USW-Flex-2.5G-8<br/>a8:9c:6c:80:b8:da"]
 
     n9["U9 · helium"]
     n10["U10 · neon"]
     n11["U11 · argon"]
-    n12["U12 · krypton"]
-    n13["U13 · xenon"]
-    n14["U14 · radon"]
-    n15["U15 · oganesson"]
 
-    trunk ---|"SFP+ 10 · fiber · 10G"| xg
+    gw ---|"SFP+ 1 ↔ core SFP+ 2 · fiber · 10G"| xg
     mac ---|"port 1 · 10G"| xg
-    nas1 ---|"port 2 · 10G"| xg
-    nas2 ---|"port 3 · 10G"| xg
+    xg ---|"SFP+ 1 · 10G"| f3
+    xg ---|"port 8 · 10G"| fm
+    xg ---|"port 7 · 10G"| fn
 
-    xg ---|"SFP+ 9 to SFP+ uplink · DAC · 10G"| f3
-    xg ---|"port 5 to 10G uplink · 10G"| f6
-    xg ---|"port 4 to 10G uplink · 10G"| f8
+    f3 ---|"port 1 · 1G"| ha
+    f3 ---|"port 2 · 1G"| pihole
+    f3 ---|"port 8 · 2.5G"| hh
 
-    f3 ---|"ports 1–8 · 1G"| pis
+    gw ---|"port 1 · 1G · corosync"| n9
+    gw ---|"port 2 · 1G · corosync"| n10
+    gw ---|"port 3 · 1G · corosync"| n11
 
-    f6 ---|"port 1 · 1G"| n9
-    f6 ---|"port 2 · 1G"| n10
-    f6 ---|"port 3 · 1G"| n11
-    f6 ---|"port 4 · 1G"| n12
-    f6 ---|"port 5 · 1G"| n13
-    f6 ---|"port 6 · 1G"| n14
-    f6 ---|"port 7 · 1G"| n15
+    fm ---|"port 1 · 2.5G"| n9
+    fm ---|"port 2 · 2.5G"| n10
+    fm ---|"port 3 · 2.5G"| n11
 
-    f8 ---|"port 1 · 2.5G"| n9
-    f8 ---|"port 2 · 2.5G"| n10
-    f8 ---|"port 3 · 2.5G"| n11
-    f8 ---|"port 4 · 2.5G"| n12
-    f8 ---|"port 5 · 2.5G"| n13
-    f8 ---|"port 6 · 2.5G"| n14
-    f8 ---|"port 7 · 2.5G"| n15
+    fn ---|"port 1 · 2.5G · nic2"| n9
+    fn ---|"port 2 · 2.5G · nic2"| n10
+    fn ---|"port 3 · 1G · nic2"| n11
 
     classDef external fill:#eeeeee,stroke:#888888,color:#333333
-    class trunk,mac,nas1,nas2 external
+    class gw,mac,hh,pihole,ha external
 ```
+
+U12 to U15 (the planned nodes) have no network connections in UniFi.
 
 ## Components
 
@@ -117,9 +114,9 @@ flowchart LR
 | U2 | Patch panel A: 10-inch 1U 12-port keystone panel | Native 10-inch |
 | U3 | UniFi USW-Flex-2.5G-8-PoE | 3D-printed mount |
 | U4–U5 | 8 × Raspberry Pi | 3D-printed PETG 2U mount |
-| U6 | UniFi USW-Flex-2.5G-8 (Flex A) | 3D-printed mount |
+| U6 | UniFi USW-Flex-2.5G-8 (Flex Mgmt or Flex nic2, not verified) | 3D-printed mount |
 | U7 | Patch panel B: 16-port panel | Direct 10-inch mount |
-| U8 | UniFi USW-Flex-2.5G-8 (Flex B) | 3D-printed mount |
+| U8 | UniFi USW-Flex-2.5G-8 (Flex Mgmt or Flex nic2, not verified) | 3D-printed mount |
 | U9–U15 | 7 × HP EliteDesk 800 Mini (G2–G6) | 3D-printed 1U mount each |
 
 > **Note:** The builder plan labels the U7 item only as "16". The cable
@@ -132,16 +129,18 @@ flowchart LR
 All nodes are HP EliteDesk 800 Mini. The plan does not give the
 generation (G2 to G6). U9 to U11 are the Proxmox nodes helium, neon, and
 argon. U12 to U15 are the planned nodes krypton, xenon, radon, and
-oganesson. Each node has
-two NICs (network interface cards) connected. The
+oganesson. helium, neon, and argon have three NICs connected. The
 [port map](../reference/port-map.md#proxmox-node-nics) gives the VLAN and
 the IP address of each NIC.
 
-- **1GbE NIC (`nic0`):** the onboard NIC. It connects to Flex A (U6). It
-  carries only corosync (VLAN 100), the Proxmox cluster heartbeat.
+- **1GbE NIC (`nic0`):** the onboard NIC. It connects to the Cloud
+  Gateway Fiber (ports 1 to 3), outside Rack 1. It carries only corosync
+  (VLAN 100), the Proxmox cluster heartbeat.
 - **2.5GbE NIC (`nic1`, `vmbr0`):** an M.2 to 2.5GbE adapter. It connects
-  to Flex B (U8) at 2.5G. It carries management, VM, Kubernetes, and
-  storage traffic (VLAN 10), and the corosync fallback link. On all nodes, the adapter uses the M.2 Wi-Fi slot
+  to Flex Mgmt at 2.5G. It carries management, VM, Kubernetes, and
+  storage traffic (VLAN 10), and the corosync fallback link.
+- **USB 2.5GbE NIC (`nic2`):** a Realtek RTL8156 USB adapter. It
+  connects to Flex nic2. It has no address and no job yet. On all nodes, the adapter uses the M.2 Wi-Fi slot
   (A+E key). The M.2 NVMe slot holds the boot drive. The adapter's RJ45
   port goes out through the Flex IO opening on the rear of the case. The
   Flex IO cover is removed and a 3D-printed adapter plate holds the
@@ -153,68 +152,42 @@ T253TZ001T0C101 ([product page](https://www.amazon.ca/dp/B09WMP5B5N)).
 
 | U | Host name | RAM | Storage | 1GbE NIC port (corosync) | 2.5GbE NIC port (management) |
 | - | --------- | --- | ---- | ---------------- | ------------------ |
-| U9 | helium | 8 GB (1 × 8 GB Kingston DDR4-3200) | 256 GB Patriot P300 NVMe | Flex A, port 1 | Flex B, port 1 |
-| U10 | neon | 16 GB (2 × 8 GB Kingston DDR4-3200) | 256 GB Patriot P300 NVMe | Flex A, port 2 | Flex B, port 2 |
-| U11 | argon | 16 GB (2 × 8 GB Kingston DDR4-3200) | 256 GB Patriot P300 NVMe | Flex A, port 3 | Flex B, port 3 |
-| U12 | krypton (planned) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Flex A, port 4 | Flex B, port 4 |
-| U13 | xenon (planned) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Flex A, port 5 | Flex B, port 5 |
-| U14 | radon (planned) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Flex A, port 6 | Flex B, port 6 |
-| U15 | oganesson (planned) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Flex A, port 7 | Flex B, port 7 |
+| U9 | helium | 8 GB (1 × 8 GB Kingston DDR4-3200) | 256 GB Patriot P300 NVMe | Gateway, port 1 | Flex Mgmt, port 1 |
+| U10 | neon | 16 GB (2 × 8 GB Kingston DDR4-3200) | 256 GB Patriot P300 NVMe | Gateway, port 2 | Flex Mgmt, port 2 |
+| U11 | argon | 16 GB (2 × 8 GB Kingston DDR4-3200) | 256 GB Patriot P300 NVMe | Gateway, port 3 | Flex Mgmt, port 3 |
+| U12 | krypton (planned) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Not connected | Not connected |
+| U13 | xenon (planned) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Not connected | Not connected |
+| U14 | radon (planned) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Not connected | Not connected |
+| U15 | oganesson (planned) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Not connected | Not connected |
 
 ## Switch port maps
 
-These tables give the end-to-end destination of each switch port. The
-"Path" column gives the patch-panel keystones between the two ends.
+The verified port tables for every switch (from UniFi, 2026-12-05) are
+on the [Port and VLAN map](../reference/port-map.md#per-switch-port-tables).
+In short, for the switches in this rack:
 
-### U1: USW-Pro-XG-8-PoE (core)
+| Switch | Port | Destination (UniFi / LLDP) | Link speed |
+| ------ | ---- | -------------------------- | ---------- |
+| U1 core | 1 | Mac Mini M4 (Rack 2) | 10G |
+| U1 core | 2–6 | Down | — |
+| U1 core | 7 | Flex nic2, 10G uplink | 10G |
+| U1 core | 8 | Flex Mgmt, 10G uplink | 10G |
+| U1 core | SFP+ 1 | U3 Flex PoE, SFP+ uplink | 10G |
+| U1 core | SFP+ 2 | Cloud Gateway Fiber, SFP+ 1 | 10G |
+| U3 Flex PoE | 1 | Home Assistant | 1G |
+| U3 Flex PoE | 2 | Pi-hole | 1G |
+| U3 Flex PoE | 8 | USW Flex 2.5G 5 (household) | 2.5G |
+| Flex Mgmt | 1–3 | helium, neon, argon `nic1` | 2.5G |
+| Flex Mgmt | 4–6 | Free | — |
+| Flex nic2 | 1–3 | helium, neon, argon `nic2` | 2.5G, 2.5G, 1G |
 
-| Port | Type | Destination | Path | Link speed |
-| ---- | ---- | ----------- | ---- | ---------- |
-| 1 | 10GbE RJ45 PoE++ | Mac Mini M4 (Rack 2) | Panel A #1 | 10G |
-| 2 | 10GbE RJ45 PoE++ | NAS 1 (external) | Panel A #2 | 10G |
-| 3 | 10GbE RJ45 PoE++ | NAS 2 (external) | Panel A #3 | 10G |
-| 4 | 10GbE RJ45 PoE++ | Flex B, 10G uplink | Panel A #4 → Panel B #16 | 10G |
-| 5 | 10GbE RJ45 PoE++ | Flex A, 10G uplink | Panel A #5 → Panel B #8 | 10G |
-| 6 | 10GbE RJ45 PoE++ | No device | Panel A #6 front only | — |
-| 7 | 10GbE RJ45 PoE++ | No device | Panel A #7 front only | — |
-| 8 | 10GbE RJ45 PoE++ | No device | Panel A #8 front only | — |
-| 9 | 10G SFP+ | Flex PoE (U3), SFP+ uplink | Direct, SFP+ DAC | 10G |
-| 10 | 10G SFP+ | Fiber trunk (external) | Panel A #12 (LC) | 10G |
-
-### U3: USW-Flex-2.5G-8-PoE
-
-| Port | Destination | Link speed |
-| ---- | ----------- | ---------- |
-| 1–8 | Raspberry Pi 1–8 (same number) | 1G |
-| 10G SFP+ uplink | Core switch, SFP+ 9 | 10G |
-
-### U6: USW-Flex-2.5G-8 (Flex A) - corosync, VLAN 100
-
-| Port | Destination | Path | Link speed |
-| ---- | ----------- | ---- | ---------- |
-| 1 | EliteDesk U9 (1GbE, corosync) | Panel B #1 | 1G |
-| 2 | EliteDesk U10 (1GbE, corosync) | Panel B #2 | 1G |
-| 3 | EliteDesk U11 (1GbE, corosync) | Panel B #3 | 1G |
-| 4 | EliteDesk U12 (1GbE, corosync) | Panel B #4 | 1G |
-| 5 | EliteDesk U13 (1GbE, corosync) | Panel B #5 | 1G |
-| 6 | EliteDesk U14 (1GbE, corosync) | Panel B #6 | 1G |
-| 7 | EliteDesk U15 (1GbE, corosync) | Panel B #7 | 1G |
-| 8 | No cable | — | — |
-| 10G combo uplink | Core switch, port 5 | Panel B #8 → Panel A #5 | 10G |
-
-### U8: USW-Flex-2.5G-8 (Flex B) - management, VLAN 10
-
-| Port | Destination | Path | Link speed |
-| ---- | ----------- | ---- | ---------- |
-| 1 | EliteDesk U9 (2.5GbE, management) | Panel B #9 | 2.5G |
-| 2 | EliteDesk U10 (2.5GbE, management) | Panel B #10 | 2.5G |
-| 3 | EliteDesk U11 (2.5GbE, management) | Panel B #11 | 2.5G |
-| 4 | EliteDesk U12 (2.5GbE, management) | Panel B #12 | 2.5G |
-| 5 | EliteDesk U13 (2.5GbE, management) | Panel B #13 | 2.5G |
-| 6 | EliteDesk U14 (2.5GbE, management) | Panel B #14 | 2.5G |
-| 7 | EliteDesk U15 (2.5GbE, management) | Panel B #15 | 2.5G |
-| 8 | No cable | — | — |
-| 10G combo uplink | Core switch, port 4 | Panel B #16 → Panel A #4 | 10G |
+!!! warning "The tables below are the builder plan"
+    The patch panels and the cable schedule below come from the builder
+    plan. They do not match UniFi: in the plan, the 1GbE NICs go to a
+    "Flex A" switch, the Flex uplinks are on core ports 4 and 5, NAS 1
+    and NAS 2 are on core ports 2 and 3, and eight Raspberry Pis are on
+    the Flex PoE switch. UniFi shows none of these. Trace the real cables
+    and update these tables when you can.
 
 ## Patch panels
 
@@ -326,15 +299,26 @@ Cable lengths come from the builder layout. They are estimates.
 
 Close each item, then remove it from this list.
 
+### Differences from UniFi
+
+1. **The 1GbE (corosync) NICs go to the Cloud Gateway Fiber**, not to a
+   Flex switch in this rack.
+2. **The Flex uplinks are on core ports 7 and 8**, not 4 and 5. Core
+   ports 2 to 6 are down.
+3. **The Flex PoE switch has two hosts (Home Assistant, Pi-hole) and a
+   household switch**, not eight Raspberry Pis.
+4. **The third NIC (`nic2`, USB) of each node goes to the second Flex
+   switch.** The plan has no third NIC.
+5. **The two Flex switches have the same name in UniFi.** Which one is at
+   U6 and which at U8 is not verified.
+
 ### Missing connections
 
 1. **Three core switch ports end at Panel A with no device.** Keystones
    #6, #7, and #8 have no rear cable. Keystones #9 to #11 are empty on
    both sides.
-2. **The far end of the fiber trunk is not documented.** The trunk
-   leaves Panel A #12. Record the rack, the device, and the port at the
-   far end. The far end needs an SFP+ optic. An LC fiber cannot connect
-   to an RJ45 port.
+2. **The fiber trunk goes to the Cloud Gateway Fiber, SFP+ 1** (UniFi
+   and LLDP, 2026-12-05). Record which rack the gateway is in.
 3. **There is no power distribution.** The plan has no PDU (power
    distribution unit) and no power cables. The maximum load is 995.5 W.
 

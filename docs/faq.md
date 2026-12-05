@@ -20,9 +20,11 @@ that are still open.</p>
     tries with tagged sub-interfaces (`nic0.100`) came up but passed no
     traffic. See [Proxmox lessons learned](reference/architecture/proxmox.md#notable-design-decisions--lessons-learned).
 
-??? question "Why does each network have its own switch?"
-    A fault or a busy link on one network cannot affect corosync or
-    storage. Corosync, in particular, needs low and steady latency.
+??? question "Why are the corosync and management NICs on different switches?"
+    A fault or a busy link on one network cannot affect the other.
+    Corosync, in particular, needs low and steady latency. Today the
+    corosync NICs connect to the gateway's own ports, and the management
+    NICs to a Flex switch.
 
 ??? question "Why is it called a development cluster if it runs real apps?"
     It stands in for the seven-node production design until the new

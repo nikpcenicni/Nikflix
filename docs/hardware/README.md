@@ -14,15 +14,17 @@ the racks connect to each other.
 
 ## Links between racks
 
-Rack 1 has four links that go out of the rack. All four go through Patch
-panel A (U2). Only the Mac Mini link has a known far-end rack.
+Rack 1 has four planned links out of the rack, all through Patch panel A
+(U2). UniFi (2026-12-05) shows the Mac Mini link and the fiber trunk
+up. Core ports 2 and 3 (NAS 1, NAS 2) are down. The corosync NICs of the
+nodes also leave the rack, to the gateway's ports 1 to 3.
 
 | Rack 1 end | Medium | Far end | Far-end rack |
 | ---------- | ------ | ------- | ------------ |
 | Panel A #1 rear (core port 1) | Cat6, 10G | Mac Mini M4 10GbE | Rack 2, U1–U2 |
 | Panel A #2 rear (core port 2) | Cat6, 10G | NAS 1 10GbE | TBD |
 | Panel A #3 rear (core port 3) | Cat6, 10G | NAS 2 10GbE | TBD |
-| Panel A #12 rear, LC (core SFP+ 10) | Fiber trunk, 10G | Not documented (likely the UniFi Cloud Gateway Fiber) | TBD |
+| Panel A #12 rear, LC (core SFP+ 10) | Fiber trunk, 10G | UniFi Cloud Gateway Fiber, SFP+ 1 (UniFi, 2026-12-05) | TBD |
 
 ```mermaid
 flowchart LR
@@ -39,7 +41,7 @@ flowchart LR
     end
     nas1["NAS 1<br/>(not identified)"]
     nas2["NAS 2<br/>(not identified)"]
-    gw["Far end of fiber trunk<br/>(not documented)"]
+    gw["Cloud Gateway Fiber<br/>SFP+ 1"]
 
     xg ---|"fiber trunk · 10G"| gw
     xg ---|"core port 1 · 10G"| mac
