@@ -361,6 +361,18 @@ username. Users can turn emails off in their own Seerr settings.
 After a rebuild, set these again. If the app password is lost, delete it
 in Fastmail and create a new one. Do not reuse authentik's or Helpdesk's.
 
+Branding:
+
+- Seerr's application title is **Nikflix** (Settings > General). It is in
+  email subjects and buttons ("View Media in Nikflix").
+- The email design comes from `argocd/dev/manifests/seerr-email-templates/`:
+  Seerr 3.5.2's five `html.pug` templates with the NIKFLIX logo, a black
+  background and the Nikflix blue button, mounted over the built-in ones.
+  The logo is `auth.nikflix.ca/static/dist/assets/nikflix/email-logo.png`
+  (a PNG: email apps do not show SVG).
+- After a Seerr update that changes its templates, copy the new
+  `/app/dist/templates/email/*/html.pug` files and make the same changes.
+
 ### Request router
 
 Seerr sends each request to its default server. Seerr's own override

@@ -24,6 +24,10 @@ spec:
     - repoURL: https://github.com/nikpcenicni/Nikflix.git
       targetRevision: main
       ref: values
+    # Nikflix-branded email templates (a ConfigMap the values mount).
+    - repoURL: https://github.com/nikpcenicni/Nikflix.git
+      targetRevision: main
+      path: argocd/dev/manifests/seerr-email-templates
   destination:
     server: https://kubernetes.default.svc
     namespace: media

@@ -25,6 +25,9 @@ configMapGenerator:
       - nikflix/logo.svg
       - nikflix/favicon.svg
       - nikflix/background.svg
+      # PNG wordmark for emails (Seerr, Helpdesk), served publicly at
+      # auth.nikflix.ca/static/dist/assets/nikflix/email-logo.png.
+      - nikflix/email-logo.png
   # Nikflix email templates and the email logo (PNG: email apps do not show
   # SVG). Mounted by the authentik server and worker - see
   # ../../values/authentik-values.yaml (email-templates, email-logo).
