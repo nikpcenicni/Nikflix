@@ -140,7 +140,8 @@ the IP address of each NIC.
   to `r1-mgmt` at 2.5G. It carries management, VM, Kubernetes, and
   storage traffic (VLAN 10), and the corosync fallback link.
 - **USB 2.5GbE NIC (`nic2`):** a Realtek RTL8156 USB adapter. It
-  connects to `r1-storage`. It has no address and no job yet. On all nodes, the adapter uses the M.2 Wi-Fi slot
+  connects to `r1-storage` and carries the storage network (VLAN 110,
+  `10.10.110.0/24`). On all nodes, the adapter uses the M.2 Wi-Fi slot
   (A+E key). The M.2 NVMe slot holds the boot drive. The adapter's RJ45
   port goes out through the Flex IO opening on the rear of the case. The
   Flex IO cover is removed and a 3D-printed adapter plate holds the

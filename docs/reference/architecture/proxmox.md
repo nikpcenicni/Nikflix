@@ -67,54 +67,58 @@ count for long.
 
 ## Per-node network layout
 
-Each node has three physical Network Interface Cards (NICs). Two carry
-the cluster's networks, each on its own switch; the third has no job
-yet:
+Each node has three physical Network Interface Cards (NICs). Each
+connects to one network, on its own switch:
 
 - **`nic0`** (1GbE onboard) carries only corosync, the cluster heartbeat.
   It has no bridge and no gateway.
 - **`nic1`** (2.5GbE M.2 adapter) carries `vmbr0`, the VLAN-aware Linux
   bridge. The Proxmox host's management IP is on `vmbr0`, and every Talos
-  VM attaches to it. It also carries storage traffic and the corosync
-  fallback link.
-- **`nic2`** (USB 2.5GbE adapter) is cabled to its own Flex switch, with
-  no address.
+  VM attaches to it. It also carries the VMs' storage traffic (NFS) and
+  the corosync fallback link.
+- **`nic2`** (USB 2.5GbE adapter) carries the storage network (VLAN 110,
+  `10.10.110.0/24`). It has no bridge and no gateway, like `nic0`. Only
+  the hosts are on it for now; it becomes a bridge (`vmbr1`) when VMs or
+  the NAS join.
 
 ```mermaid
 graph LR
     subgraph node["Proxmox node (e.g. helium)"]
         nic0["nic0<br/>1GbE onboard"]
         nic1["nic1<br/>2.5GbE M.2 adapter"]
+        nic2["nic2<br/>USB 2.5GbE adapter"]
         vmbr0["vmbr0<br/>Linux bridge, VLAN-aware"]
     end
 
     nic0 -->|"native VLAN 100<br/>no bridge, no gateway"| corosync[("Corosync network<br/>10.10.100.0/24")]
+    nic2 -->|"native VLAN 110<br/>no bridge, no gateway"| storage[("Storage network<br/>10.10.110.0/24<br/>hosts only for now")]
     nic1 --> vmbr0
-    vmbr0 -->|"native VLAN 10<br/>gateway .1"| mgmt[("Management network<br/>192.168.10.0/24<br/>host, VMs, storage, corosync link1")]
+    vmbr0 -->|"native VLAN 10<br/>gateway .1"| mgmt[("Management network<br/>192.168.10.0/24<br/>host, VMs, VM storage, corosync link1")]
 ```
 
-Both VLANs are native and untagged on their switch ports, not 802.1Q
-tagged. A `tcpdump` capture confirmed this (see
+All three VLANs are native and untagged on their switch ports, not
+802.1Q tagged. A `tcpdump` capture confirmed this (see
 [Notable design decisions](#notable-design-decisions--lessons-learned)).
-The config for `nic0` puts the IP address directly on the interface. The
-config does not use `.VLAN` sub-interfaces.
+The config for `nic0` and `nic2` puts the IP address directly on the
+interface. The config does not use `.VLAN` sub-interfaces.
 
-**Why two networks, not three.** An earlier design gave each node's
-third NIC (`nic2`, a 2.5GbE USB adapter) a storage network on VLAN 80.
-That network was dropped. Because each port can carry only one native
-VLAN, storage had to share a link:
+**Why three networks.** Each port carries only one native VLAN, so each
+network needs its own NIC:
 
 - Corosync keeps its own link. It needs low and steady latency, not
   bandwidth, and a busy link can cost the cluster quorum.
-- Storage joins management on the 2.5GbE link. No workload used VLAN 80:
-  Longhorn is not deployed, and the NAS is on a different VLAN. When
-  Longhorn arrives, its replication shares the 2.5GbE link with VM
-  traffic.
+- Storage gets its own link, so storage traffic (later Longhorn
+  replication and NAS traffic) does not compete with VM and Kubernetes
+  traffic, and stays off the gateway and its IPS.
 
-The `network` role removes the old `nic2` configuration from any node
-that still has it (`roles/network/tasks/retire_storage.yml`), including
-the installer's placeholders for old `enx<MAC>` names. The USB adapter itself stays on
-every node as `nic2` (pinned by MAC), with no address. For the corosync
+An earlier storage network (VLAN 80 on `nic2`) was retired on
+2026-12-04 and replaced by VLAN 110 on 2026-12-05. The `network` role
+(`roles/network/tasks/storage.yml`) writes `/etc/network/interfaces.d/storage`,
+keeps the installer's `iface nic2 inet manual` placeholder, and removes
+placeholders for old `enx<MAC>` names. `nic2` is pinned to the adapter's
+MAC; a pinned NIC that is idle under another name is renamed live.
+For the switch side, see
+[Networking: Set up the storage network](../networking.md#set-up-the-storage-network). For the corosync
 switch port settings, see
 [Networking: Set the corosync switch ports](../networking.md#set-the-corosync-switch-ports).
 
@@ -127,7 +131,7 @@ graph TB
     GW["UniFi Cloud Gateway Fiber<br/>router"]
     Core["r1-core<br/>core switch · Rack 1, U1"]
     FM["r1-mgmt<br/>VLAN 10 (management)"]
-    FN["r1-storage<br/>nic2 (no job yet)"]
+    FN["r1-storage<br/>VLAN 110 (storage)"]
 
     GW <-->|"fiber · 10G"| Core
     Core <-->|"port 8 · 10G"| FM

@@ -1,11 +1,13 @@
 ---
 # Configures the dedicated corosync network (VLAN pve_corosync_vlan on
-# nic0, the 1GbE NIC) on every node, removes the retired storage network
-# (VLAN 80 on nic2), pins NIC names from pve_nic_mac_overrides, then
-# verifies all nodes can reach each other over the corosync network.
+# nic0, the 1GbE NIC) and the storage network (VLAN pve_storage_vlan on
+# nic2, the USB 2.5GbE NIC) on every node, pins NIC names from
+# pve_nic_mac_overrides, then verifies all nodes can reach each other over
+# both networks.
 #
-# Each node has two NICs: nic0 (1GbE, Flex A, VLAN 100) and nic1/vmbr0
-# (2.5GbE, Flex B, VLAN 10). See docs/reference/networking.md.
+# Each node has three NICs: nic0 (1GbE, gateway ports 1-3, VLAN 100),
+# nic1/vmbr0 (2.5GbE, r1-mgmt, VLAN 10) and nic2 (USB 2.5GbE, r1-storage,
+# VLAN 110). See docs/reference/networking.md.
 #
 # Run this BEFORE cluster.yml - pvecm needs pve_corosync_ip to already
 # exist and be reachable. Requires the relevant switch ports on all three
@@ -15,7 +17,7 @@
 # Applies one node at a time (serial: 1) via `ifreload -a` so a bad config
 # is caught on the first node before it touches the rest.
 
-- name: Configure the corosync network
+- name: Configure the corosync and storage networks
   hosts: noble
   serial: 1
   roles:
@@ -28,4 +30,10 @@
       ansible.builtin.command: "ping -c 2 -W 2 {{ hostvars[item].pve_corosync_ip }}"
       loop: "{{ groups['noble'] }}"
       when: item != inventory_hostname
+      changed_when: false
+
+    - name: Ping peer nodes over the storage network
+      ansible.builtin.command: "ping -c 2 -W 2 {{ hostvars[item].pve_storage_ip }}"
+      loop: "{{ groups['noble'] }}"
+      when: item != inventory_hostname and hostvars[item].pve_storage_ip is defined
       changed_when: false

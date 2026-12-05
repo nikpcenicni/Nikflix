@@ -39,7 +39,7 @@ directly. They do not use privilege escalation.
 | `update.yml` | `common` | Disables the PVE enterprise repositories, adds the no-subscription repository, updates and fully upgrades all packages, installs baseline packages, and configures unattended security upgrades. | Run after key-based SSH access works, before `harden.yml`. |
 | `harden.yml` | `hardening` | Applies SSH hardening, sysctl hardening, `fail2ban`, and `auditd`. | Run after `update.yml`. Confirm key-based SSH access on all three nodes first. This playbook disables SSH password authentication. |
 | `site.yml` | `common`, `hardening` | Runs `update.yml` and then `harden.yml` against the `noble` hosts, one node at a time. | Run for a combined patch-and-harden pass on nodes that already have key-based SSH access. |
-| `network.yml` | `network` | Pins NIC names from `pve_nic_mac_overrides`, configures the dedicated corosync network on `nic0`, removes the retired storage network (`nic2`, VLAN 80) from any node that still has it, then pings every node from every other node over the corosync network. | Run after `harden.yml` and before `cluster.yml`. The Flex A ports must already carry VLAN 100 natively. |
+| `network.yml` | `network` | Pins NIC names from `pve_nic_mac_overrides`, configures the dedicated corosync network on `nic0` and the storage network on `nic2` (VLAN 110, `pve_storage_ip`), then pings every node from every other node over both networks. | Run after `harden.yml` and before `cluster.yml`. The corosync ports (gateway ports 1-3) must carry VLAN 100 natively; the storage ports (`r1-storage`) VLAN 110. |
 | `cluster.yml` | `cluster` | Sets up SSH trust between all three nodes, then forms or joins the `noble` PVE cluster, one node at a time. | Run after `network.yml`. The corosync network must already be live and reachable. |
 | `uncluster.yml` | `cluster` | Dissolves the `noble` cluster and returns every node to a standalone install. This playbook does not change local VM and container configuration. | Run only when you must remove cluster membership. Requires `-e uncluster_confirm=true`. |
 | `bootstrap.yml` | `ssh_bootstrap.yml`, `common`, `hardening`, `network`, `cluster` (chained with `import_playbook`) | Runs `ssh_bootstrap.yml`, `update.yml`, `harden.yml`, `network.yml`, and `cluster.yml` in order. | Run for the full setup of a brand-new node, from first SSH access through cluster membership. |
@@ -56,9 +56,10 @@ the password prompt on a node that already has key-based SSH access.
 - **`hardening`** (used by `harden.yml`) — configures SSH, sysctl,
   `fail2ban`, and `auditd`.
 - **`network`** (used by `network.yml`) — configures the corosync
-  network on `nic0` and removes the retired storage network on `nic2`
-  (its VLAN 80 config and address). The USB adapter stays as `nic2`,
-  pinned by MAC through `pve_nic_mac_overrides`, with no address.
+  network on `nic0` and the storage network on `nic2` (the USB 2.5GbE
+  adapter, pinned by MAC through `pve_nic_mac_overrides`; renamed live if
+  it is idle under another name). Both are native VLANs with the IP
+  directly on the NIC, no bridge and no gateway.
   If a host sets `pve_nic_mac_overrides` (for example
   `{nic1: "aa:bb:cc:dd:ee:ff"}` after a network interface controller
   (NIC) swap), this role writes a `50-pmx-<name>.link` file that pins

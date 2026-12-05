@@ -1,7 +1,9 @@
 ---
+pve_storage_ip: 10.10.110.30
 pve_corosync_ip: 10.10.100.30
 
-# The 3rd NIC: a USB 2.5GbE adapter (Realtek 8156) cabled to the second
-# USW-Flex-2.5G-8 (chassis a8:9c:6c:80:b8:da). Pinned so it is always nic2.
+# The 3rd NIC: a USB 2.5GbE adapter (Realtek 8156) cabled to the r1-storage
+# switch (USW-Flex-2.5G-8, a8:9c:6c:80:b8:da), for the storage network.
+# Pinned so it is always nic2.
 pve_nic_mac_overrides:
   nic2: "00:e0:4c:68:01:20"

@@ -1,0 +1,12 @@
+# Managed by Ansible (network role) - storage network on nic2, the USB
+# 2.5GbE adapter cabled to the r1-storage switch. Cluster-only: no bridge,
+# no gateway. VLAN {{ pve_storage_vlan }} is the native/untagged VLAN on the
+# switch port, so the IP goes directly on nic2.
+#
+# nic2 is declared (iface nic2 inet manual) as a placeholder in the main
+# /etc/network/interfaces, which PVE manages - this sourced file supplies
+# the real config, like interfaces.d/corosync does for nic0.
+
+auto nic2
+iface nic2 inet static
+	address {{ pve_storage_ip }}/{{ pve_storage_subnet_prefix }}

@@ -39,7 +39,7 @@ As UniFi shows it (scan of 2026-12-05):
 | UniFi Cloud Gateway Fiber | Router, two WANs. Ports 1-3 carry each node's `nic0` (corosync, VLAN 100). SFP+ 2 goes to the `mercury` Proxmox host |
 | `r1-core` (USW Pro XG 8 PoE) | Core switch ([Rack 1, U1](../hardware/rack-1-compute.md)) |
 | `r1-mgmt` (USW Flex 2.5G 8) | Management network, VLAN 10: each node's `nic1` |
-| `r1-storage` (USW Flex 2.5G 8) | Each node's third NIC (`nic2`, USB). No job yet |
+| `r1-storage` (USW Flex 2.5G 8) | Storage network, VLAN 110: each node's `nic2` (USB 2.5GbE) |
 | `r1-services` (USW Flex 2.5G 8 PoE) | Pi-hole, Home Assistant, household switches ([Rack 1, U3](../hardware/rack-1-compute.md)) |
 | Household: `office-sw`, `livingroom-sw`, `ap-bedroom`, `ap-livingroom` | Clients and Wi-Fi |
 

@@ -5,5 +5,5 @@
 - name: Configure corosync network
   ansible.builtin.import_tasks: corosync.yml
 
-- name: Remove the retired storage network
-  ansible.builtin.import_tasks: retire_storage.yml
+- name: Configure storage network
+  ansible.builtin.import_tasks: storage.yml
