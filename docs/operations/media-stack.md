@@ -542,7 +542,7 @@ The three connection URLs were changed in `settings.json` during the copy
 (they pointed at the legacy Tracearr, Jellyfin and Seerr). Change them
 later in Rewindarr's admin settings.
 
-To publish `rewind.nikflix.ca` (by hand, the same as `request.nikflix.ca`):
+Published 2026-12-05 (by hand, the same as `request.nikflix.ca`):
 a Cloudflare `A` record (DNS only), a Nginx Proxy Manager proxy host to
 `http://192.168.10.240:80` (WebSockets, Force SSL, HSTS, Let's Encrypt),
 and a Pi-hole record to `192.168.60.20`.
