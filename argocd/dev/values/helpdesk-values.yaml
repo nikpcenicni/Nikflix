@@ -18,7 +18,7 @@
 # provider is in authentik-values.yaml's blueprint. To recreate the key
 # (e.g. after rebuilding the site), in Helpdesk desk: Social Login Key >
 # New, provider Custom, name "authentik":
-#   Base URL         https://auth.lab.pcenicni.dev
+#   Base URL         https://auth.nikflix.ca  (public; was auth.lab.pcenicni.dev)
 #   Authorize URL    /application/o/authorize/
 #   Access Token URL /application/o/token/
 #   Redirect URL     /api/method/frappe.integrations.oauth2_logins.custom/authentik
@@ -26,6 +26,15 @@
 #   Auth URL Data    {"response_type": "code", "scope": "openid profile email"}
 #   User ID Property sub, Sign ups: Allow
 # Users are matched by email; new ones become customers (Website Users).
+#
+# Public site (2026-12-05): help.nikflix.ca, through Nginx Proxy Manager
+# (../manifests/ingress-apps/public-nikflix-ca.yaml). Also site data, not
+# in git - after a rebuild, set again:
+#   bench --site helpdesk.lab.pcenicni.dev set-config host_name https://help.nikflix.ca
+#   System Settings: "Disable Username/Password Login" on, "Login with
+#   email link" off - authentik is the only way in. To undo in an
+#   emergency, from the gunicorn pod: bench --site helpdesk.lab.pcenicni.dev
+#   console, then set System Settings.disable_user_pass_login = 0.
 # Make someone an agent in Helpdesk > Admin > Agents.
 # The authentik admin (akadmin@lab.pcenicni.dev) is a Helpdesk admin: an
 # HD Agent with the Agent, Agent Manager and System Manager roles (what
