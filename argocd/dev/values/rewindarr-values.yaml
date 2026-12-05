@@ -14,15 +14,14 @@
 
 controllers:
   main:
-    # 0 until the legacy /app/config is copied into the PVC.
-    replicas: 0
+    # The PVC holds the legacy /app/config (copied 2026-12-05).
+    replicas: 1
     strategy: Recreate
     containers:
       main:
         image:
           repository: ghcr.io/raunot/rewindarr
-          # Pinned to the legacy copy's image by digest once read; replaced
-          # in the next change.
+          # The legacy copy's exact image (by digest).
           tag: latest@sha256:d61b7391faed85e64d530c17a4dd553a1b28b014a5d0007b7bdb0fd2194a9da2
         env:
           TZ: "Canada/Eastern"

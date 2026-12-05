@@ -3,8 +3,8 @@
 # Moved from the legacy stack (Komodo, arrs VM). Values in ../values/rewindarr-values.yaml.
 #
 # Lives in the media namespace, so the media NetworkPolicies cover it
-# (internet egress to Jellyfin at nikflix.ca and GeoIP updates, ingress
-# from Traefik, Homepage and the other media apps, e.g. Maintainerr).
+# (intra-namespace to Tracearr, internet egress to Jellyfin at nikflix.ca
+# and Seerr at request.nikflix.ca, ingress from Traefik).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
