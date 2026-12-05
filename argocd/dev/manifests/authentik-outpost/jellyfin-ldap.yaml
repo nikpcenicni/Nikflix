@@ -37,9 +37,17 @@ spec:
       labels:
         app.kubernetes.io/name: authentik-outpost-jellyfin-ldap
     spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: ldap
           image: ghcr.io/goauthentik/ldap:2026.11.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           ports:
             - name: ldap
               containerPort: 3389

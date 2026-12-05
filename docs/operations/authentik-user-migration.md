@@ -158,6 +158,7 @@ lockouts. The SSH log on `auth1` (`journalctl -u ssh`) shows each attempt.
   copied groups are under a `Legacy` parent group (empty, duplicate and
   typo groups deleted); every application now has access bindings. See
   [Who may sign in to what](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#who-may-sign-in-to-what-application-access).
-- Move Jellyfin to an LDAP outpost on this authentik. Then the legacy
-  authentik, and its LDAPS port forward, can go.
+- Move Jellyfin to the LDAP outpost on this authentik (ready since
+  2026-12-05, see [Jellyfin LDAP](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#jellyfin-ldap-outpost-for-jellyfins-ldap-plugin)).
+  Then the legacy authentik, and its LDAPS port forward, can go.
 - Tell users that passkeys must be registered again.
