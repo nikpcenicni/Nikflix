@@ -11,17 +11,17 @@ Each request workflow has the same shape:
 
     Ticket created (webhook from Helpdesk)
       -> Check the request   read the ticket, look things up in authentik
-      -> Ask an admin        ntfy push (topic lab-approvals) with the form link
+      -> Ask an admin        Gotify push (lab application Approvals) with the form link
       -> Wait for approval   form: Approve / Deny (7 days at most)
       -> Carry out           change authentik, answer and close the ticket
 
-Two notification workflows send each user's own updates to their personal
-ntfy topic (u-<username>, see personalTopic):
+Two notification workflows send each user's own updates to their Gotify
+application "Nikflix", through gotify-bridge (see notifyUser):
 
     Notify: Help Desk ticket updates   agent replies; Resolved / Closed
     Notify: Seerr request updates      request and issue updates
 
-A thrown error runs "Alert: workflow failed", which sends an ntfy push.
+A thrown error runs "Alert: workflow failed", which sends a Gotify push.
 See docs/operations/helpdesk-requests.md.
 """
 
@@ -51,20 +51,35 @@ const comment = (ticket, html) => ticketMethod(ticket, 'new_comment', { content:
 const reply = (ticket, html) => ticketMethod(ticket, 'reply_via_agent', { message: html });
 const setTicket = (ticket, values) => hd('PUT', `/api/resource/HD Ticket/${encodeURIComponent(ticket)}`, values);
 const getTicket = async (name) => (await hd('GET', `/api/resource/HD Ticket/${encodeURIComponent(name)}`)).data;
-const ntfy = (msg) => this.helpers.httpRequest({
-  method: 'POST', url: $env.NTFY_URL, json: true,
-  headers: { Authorization: `Bearer ${$env.NTFY_TOKEN}` },
-  body: { topic: $env.NTFY_TOPIC, ...msg },
+// Admin notification: Gotify lab application "Approvals" (gotify-bridge
+// forwards it to every admin). Priorities on ntfy's 1-5 scale become
+// Gotify's 0-10; the click URL opens on tap.
+const notifyAdmins = (msg) => this.helpers.httpRequest({
+  method: 'POST', url: `${$env.GOTIFY_URL}/message`, json: true,
+  headers: { Authorization: `Bearer ${$env.GOTIFY_APPROVALS_TOKEN}` },
+  body: {
+    title: msg.title, message: msg.message,
+    priority: ({ 1: 1, 2: 3, 3: 5, 4: 8, 5: 10 })[msg.priority || 3],
+    ...(msg.click ? { extras: { 'client::notification': { click: { url: msg.click } } } } : {}),
+  },
 });
-// Personal ntfy topic of an authentik user. ntfy-provisioner
-// (argocd/dev/manifests/ntfy-provisioner/provisioner.py, personal_topic)
-// grants the user read access to the same name: keep the two in step.
-const personalTopic = (username) => ('u-' + String(username).replace(/[^A-Za-z0-9_-]/gu, '_')).slice(0, 64);
-const ntfyTo = (topic, msg) => this.helpers.httpRequest({
-  method: 'POST', url: $env.NTFY_URL, json: true,
-  headers: { Authorization: `Bearer ${$env.NTFY_TOKEN}` },
-  body: { topic, ...msg },
-});
+// Personal notification for an authentik user, through gotify-bridge
+// (argocd/dev/manifests/gotify/bridge.py): it goes to the user's Gotify
+// application "Nikflix". Users who have not set up notifications yet are
+// skipped (the bridge answers 404).
+const notifyUser = async (username, msg) => {
+  try {
+    await this.helpers.httpRequest({
+      method: 'POST', url: `${$env.GOTIFY_BRIDGE_URL}/api/notify`, json: true,
+      headers: { Authorization: `Bearer ${$env.GOTIFY_BRIDGE_TOKEN}` },
+      body: { username, title: msg.title, message: msg.message, priority: msg.priority || 5, click: msg.click },
+    });
+    return true;
+  } catch (e) {
+    if ((e.httpCode || e.statusCode) == 404) return false;
+    throw e;
+  }
+};
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g,
   (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ticketUrl = (t) => `${$env.HELPDESK_PUBLIC_URL}/helpdesk/tickets/${t}`;
@@ -91,7 +106,7 @@ const endIfNotApproved = async (r, what) => {
   const note = String(f['Message to requester'] || '').trim();
   if (!f['Decision']) {
     await comment(r.ticket, '<p>No admin answered within 7 days. The request is still open: carry it out or close it by hand.</p>');
-    await ntfy({ title: `Expired: ${what}`, message: 'No answer in 7 days. The ticket stays open.',
+    await notifyAdmins({ title: `Expired: ${what}`, message: 'No answer in 7 days. The ticket stays open.',
       tags: ['hourglass'], click: ticketUrl(r.ticket) });
     return true;
   }
@@ -220,13 +235,9 @@ const lines = [
   `Username: ${r.username}`,
   ...r.problems.map((p) => `⚠ ${p}`),
 ].filter(Boolean);
-await ntfy({
+await notifyAdmins({
   title: `Approve: invite ${r.name}?`, message: lines.join('\n'),
   priority: r.problems.length ? 4 : 3, tags: ['bust_in_silhouette'], click: form,
-  actions: [
-    { action: 'view', label: 'Review', url: form, clear: true },
-    { action: 'view', label: 'Ticket', url: ticketUrl(r.ticket) },
-  ],
 });
 await comment(r.ticket, `<p>Sent to an admin for approval (n8n execution ${esc($execution.id)}).</p>`);
 return [{ json: r }];
@@ -279,7 +290,7 @@ await comment(r.ticket, `<p>Approved: ${esc(done.join(', '))}.</p>` + issues.map
 await reply(r.ticket, `<p>${esc(r.name)} now has a Nikflix account. We sent an email to ${esc(r.email)}`
   + ' with a link to set a password. The link works for 7 days.</p>' + (note ? `<p>${esc(note)}</p>` : ''));
 await setTicket(r.ticket, { status: issues.length ? 'Open' : 'Resolved' });
-await ntfy({ title: `Done: ${username}`, message: [done.join(', '), ...issues.map((i) => `⚠ ${i}`)].join('\n'),
+await notifyAdmins({ title: `Done: ${username}`, message: [done.join(', '), ...issues.map((i) => `⚠ ${i}`)].join('\n'),
   tags: ['white_check_mark'], click: ticketUrl(r.ticket) });
 return [{ json: { ticket: r.ticket, result: 'approved', username, done, issues } }];
 """
@@ -342,13 +353,9 @@ const r = $input.first().json;
 const form = $execution.resumeFormUrl;
 const lines = [`${r.change}: ${r.groupName || '?'}`, `Asked by: ${r.requester}`,
   ...r.plan, ...r.problems.map((p) => `⚠ ${p}`)];
-await ntfy({
+await notifyAdmins({
   title: `Approve: family group change?`, message: lines.join('\n'),
   priority: r.problems.length ? 4 : 3, tags: ['family'], click: form,
-  actions: [
-    { action: 'view', label: 'Review', url: form, clear: true },
-    { action: 'view', label: 'Ticket', url: ticketUrl(r.ticket) },
-  ],
 });
 await comment(r.ticket, `<p>Sent to an admin for approval (n8n execution ${esc($execution.id)}).</p>`);
 return [{ json: r }];
@@ -403,7 +410,7 @@ await reply(r.ticket, `<p>Your family group change was approved${issues.length ?
   + (done.length ? `<ul>${done.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>` : '')
   + (note ? `<p>${esc(note)}</p>` : ''));
 await setTicket(r.ticket, { status: issues.length ? 'Open' : 'Resolved' });
-await ntfy({ title: issues.length ? `Partly done: ${r.groupName}` : `Done: ${r.groupName}`,
+await notifyAdmins({ title: issues.length ? `Partly done: ${r.groupName}` : `Done: ${r.groupName}`,
   message: [...done, ...issues.map((i) => `⚠ ${i}`)].join('\n') || 'Nothing to do',
   priority: issues.length ? 4 : 3, tags: [issues.length ? 'warning' : 'white_check_mark'], click: ticketUrl(r.ticket) });
 return [{ json: { ticket: r.ticket, result: 'approved', done, issues } }];
@@ -423,7 +430,7 @@ if (!email.includes('@')) return [];
 const u = (await ak('GET', `core/users/?email=${encodeURIComponent(email)}&is_active=true&type=internal`)).results[0];
 if (!u) return [{ json: { ticket: t.name, skipped: 'the requester has no authentik account' } }];
 const isReply = b.kind === 'reply';
-await ntfyTo(personalTopic(u.username), {
+await notifyUser(u.username, {
   title: isReply ? `Reply on ticket #${t.name}` : `Ticket #${t.name} ${String(b.status).toLowerCase()}`,
   message: (isReply ? `${t.subject}\n\n${String(b.text || '').trim()}` : t.subject).slice(0, 1000),
   tags: [isReply ? 'speech_balloon' : 'white_check_mark'],
@@ -463,7 +470,7 @@ const titles = {
   ISSUE_COMMENT: 'New comment on your issue', ISSUE_RESOLVED: 'Issue resolved', ISSUE_REOPENED: 'Issue reopened',
 };
 const link = b.media_type && b.media_tmdbid ? `${$env.SEERR_PUBLIC_URL}/${b.media_type}/${b.media_tmdbid}` : $env.SEERR_PUBLIC_URL;
-await ntfyTo(personalTopic(u.username), {
+await notifyUser(u.username, {
   title: `${titles[type] || type}: ${b.subject || ''}`.slice(0, 250),
   message: String(b.message || b.comment_message || '').slice(0, 1000) || ' ',
   tags: [type === 'MEDIA_AVAILABLE' ? 'tada' : type.startsWith('ISSUE') ? 'wrench' : 'movie_camera'],
@@ -478,12 +485,12 @@ const e = $input.first().json;
 const wf = (e.workflow || {}).name || 'unknown workflow';
 const ex = e.execution || {};
 await this.helpers.httpRequest({
-  method: 'POST', url: $env.NTFY_URL, json: true,
-  headers: { Authorization: `Bearer ${$env.NTFY_TOKEN}` },
+  method: 'POST', url: `${$env.GOTIFY_URL}/message`, json: true,
+  headers: { Authorization: `Bearer ${$env.GOTIFY_APPROVALS_TOKEN}` },
   body: {
-    topic: $env.NTFY_TOPIC, title: `n8n failed: ${wf}`, priority: 4, tags: ['warning'],
+    title: `n8n failed: ${wf}`, priority: 8,
     message: `${(ex.error || {}).message || 'Unknown error'}\nNode: ${ex.lastNodeExecuted || '?'}`,
-    ...(ex.url ? { click: ex.url } : {}),
+    ...(ex.url ? { extras: { 'client::notification': { click: { url: ex.url } } } } : {}),
   },
 });
 return [];

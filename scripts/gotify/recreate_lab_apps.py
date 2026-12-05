@@ -15,8 +15,10 @@ import json
 import sys
 import urllib.request
 
-NAMES = ["Grafana", "ArgoCD", "authentik", "Media", "Subtitles", "Requests",
-         "Proxmox", "Approvals", "Announcements"]
+# name -> default priority (used when a sender sends none, like Grafana).
+# Gotify: 8+ is urgent, 4-7 normal, 1-3 quiet.
+NAMES = {"Grafana": 8, "ArgoCD": 8, "authentik": 8, "Approvals": 8, "Proxmox": 5,
+         "Media": 5, "Requests": 5, "Announcements": 5, "Subtitles": 2}
 G = "http://gotify.gotify.svc.cluster.local"
 pw = sys.stdin.readline().strip()
 AUTH = {"Authorization": "Basic " + base64.b64encode(f"lab:{pw}".encode()).decode(),
@@ -33,10 +35,11 @@ def call(method, path, body=None):
 
 apps = call("GET", "/application")
 tokens = {}
-for name in NAMES:
+for name, priority in NAMES.items():
     for a in apps:
         if a["name"] == name:
             call("DELETE", f"/application/{a['id']}")
-    created = call("POST", "/application", {"name": name, "description": f"Lab sender: {name}"})
+    created = call("POST", "/application", {"name": name, "description": f"Lab sender: {name}",
+                                            "defaultPriority": priority})
     tokens[name] = created["token"]
 print(json.dumps(tokens))

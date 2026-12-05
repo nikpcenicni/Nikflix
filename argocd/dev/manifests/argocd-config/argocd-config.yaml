@@ -153,8 +153,8 @@ data:
   # HTTP->HTTPS itself and double-TLS breaks.
   server.insecure: "true"
 ---
-# Notifications: ArgoCD -> ntfy (topic lab-argocd). The webhook publishes
-# with ntfy's JSON API; $ntfy-token comes from argocd-notifications-secret
+# Notifications: ArgoCD -> Gotify (application ArgoCD, forwarded to every
+# admin by gotify-bridge). $gotify-token comes from argocd-notifications-secret
 # (../secrets/argocd-notifications.yaml). The global subscription sends
 # every Application's sync failures and Degraded health. Removed from
 # ../argocd/install.yaml in favour of this file, like argocd-cm.
@@ -170,31 +170,33 @@ metadata:
 data:
   context: |
     argocdUrl: https://argocd.lab.pcenicni.dev
-  service.webhook.ntfy: |
-    url: http://ntfy.ntfy.svc.cluster.local
+  service.webhook.gotify: |
+    url: http://gotify.gotify.svc.cluster.local
     headers:
       - name: Authorization
-        value: Bearer $ntfy-token
+        value: Bearer $gotify-token
       - name: Content-Type
         value: application/json
   template.app-sync-failed: |
     webhook:
-      ntfy:
+      gotify:
         method: POST
+        path: /message
         body: |
-          {"topic": "lab-argocd", "priority": 4, "tags": ["x"],
+          {"priority": 8,
            "title": "{{.app.metadata.name}}: sync failed",
            "message": {{ toJson (.app.status.operationState.message | default "Sync failed") }},
-           "click": "{{.context.argocdUrl}}/applications/argocd/{{.app.metadata.name}}"}
+           "extras": {"client::notification": {"click": {"url": "{{.context.argocdUrl}}/applications/argocd/{{.app.metadata.name}}"}}}}
   template.app-health-degraded: |
     webhook:
-      ntfy:
+      gotify:
         method: POST
+        path: /message
         body: |
-          {"topic": "lab-argocd", "priority": 4, "tags": ["warning"],
+          {"priority": 8,
            "title": "{{.app.metadata.name}} is degraded",
            "message": "Health is {{.app.status.health.status}}. Sync status: {{.app.status.sync.status}}.",
-           "click": "{{.context.argocdUrl}}/applications/argocd/{{.app.metadata.name}}"}
+           "extras": {"client::notification": {"click": {"url": "{{.context.argocdUrl}}/applications/argocd/{{.app.metadata.name}}"}}}}
   trigger.on-sync-failed: |
     - description: Application syncing has failed
       send: [app-sync-failed]
@@ -204,5 +206,5 @@ data:
       send: [app-health-degraded]
       when: app.status.health.status == 'Degraded'
   subscriptions: |
-    - recipients: [ntfy]
+    - recipients: [gotify]
       triggers: [on-sync-failed, on-health-degraded]
