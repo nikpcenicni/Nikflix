@@ -127,7 +127,6 @@ nav:
           - Manage secrets: tutorials/secrets.md
           - Add a Proxmox node: tutorials/add-a-node.md
           - Upgrade Talos: tutorials/upgrade-talos.md
-          - Get notifications (Gotify): tutorials/notifications.md
   - Operations:
       - operations/index.md
       - Disaster recovery: operations/disaster-recovery.md
@@ -145,4 +144,5 @@ nav:
           - Proxmox cluster: reference/architecture/proxmox.md
           - Talos and Kubernetes: reference/architecture/talos.md
           - Media stack: reference/architecture/media-stack.md
+          - Notifications: reference/architecture/notifications.md
   - Questions: faq.md

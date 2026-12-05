@@ -45,11 +45,12 @@ spec:
             - name: GOTIFY_URL
               value: http://gotify.gotify.svc.cluster.local
             - name: GOTIFY_PUBLIC_URL
-              value: https://gotify.nikflix.ca
-            - name: IGOTIFY_PUBLIC_URL
-              value: https://igotify.nikflix.ca
-            - name: PUBLIC_URL
               value: https://notify.nikflix.ca
+            - name: IGOTIFY_PUBLIC_URL
+              value: https://inotify.nikflix.ca
+            # Gotify has the rest of the host.
+            - name: PUBLIC_URL
+              value: https://notify.nikflix.ca/setup
             # Lab sender applications (owned by `lab`); forwarded to admins.
             - name: LAB_APPS
               value: Grafana,ArgoCD,authentik,Media,Subtitles,Requests,Proxmox,Approvals
@@ -66,11 +67,11 @@ spec:
             - name: api
               containerPort: 8081
           readinessProbe:
-            httpGet: {path: /healthz, port: http}
+            httpGet: {path: /setup/healthz, port: http}
             initialDelaySeconds: 10
             periodSeconds: 15
           livenessProbe:
-            httpGet: {path: /healthz, port: http}
+            httpGet: {path: /setup/healthz, port: http}
             initialDelaySeconds: 60
             periodSeconds: 60
             failureThreshold: 5

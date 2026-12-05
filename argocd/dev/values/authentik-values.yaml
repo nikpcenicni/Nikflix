@@ -820,13 +820,13 @@ additionalObjects:
           # --- Gotify (push notifications) -------------------------------
           # Gotify signs users in here (OIDC with PKCE); accounts are
           # created on first sign-in. Redirect URIs:
-          #   - the web app;
+          #   - the web app (notify.nikflix.ca);
           #   - gotify://oidc/callback - the Gotify Android app;
           #   - igotify://... - the iGotify iOS app (its exact callback is
           #     not documented, so any igotify:// path; a custom scheme only
           #     opens that app);
-          #   - https://notify.nikflix.ca/callback - gotify-bridge's setup
-          #     page, which uses Gotify's native-app flow.
+          #   - https://notify.nikflix.ca/setup/callback - gotify-bridge's
+          #     setup page, which uses Gotify's native-app flow.
           # No policy binding, like Helpdesk: every user may sign in, on
           # both logins. Gotify makes authentik Admins and Lab Admins admins
           # (groups claim, include_claims_in_id_token).
@@ -846,13 +846,13 @@ additionalObjects:
               client_secret: !Env GOTIFY_OAUTH_CLIENT_SECRET
               include_claims_in_id_token: true
               redirect_uris:
-                - url: "https://gotify.nikflix.ca/auth/oidc/callback"
+                - url: "https://notify.nikflix.ca/auth/oidc/callback"
                   matching_mode: strict
                 - url: "gotify://oidc/callback"
                   matching_mode: strict
                 - url: "^igotify://[A-Za-z0-9/._-]*$"
                   matching_mode: regex
-                - url: "https://notify.nikflix.ca/callback"
+                - url: "https://notify.nikflix.ca/setup/callback"
                   matching_mode: strict
               signing_key: !Find [authentik_crypto.certificatekeypair, [name, "authentik Self-signed Certificate"]]
               property_mappings:
@@ -869,7 +869,7 @@ additionalObjects:
               group: Apps
               provider: !KeyOf provider-gotify
               policy_engine_mode: any
-              meta_launch_url: "https://notify.nikflix.ca"
+              meta_launch_url: "https://notify.nikflix.ca/setup"
               meta_description: "Get notifications on your phone (Gotify)"
           # n8n (self-service approvals): carries out approved Helpdesk
           # requests. Least privilege:

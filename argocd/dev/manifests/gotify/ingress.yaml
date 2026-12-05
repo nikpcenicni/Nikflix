@@ -10,18 +10,17 @@ metadata:
 spec:
   ingressClassName: traefik
   rules:
-    - host: gotify.nikflix.ca
-      http:
-        paths:
-          - {path: /, pathType: Prefix, backend: {service: {name: gotify, port: {name: http}}}}
-    - host: igotify.nikflix.ca
-      http:
-        paths:
-          - {path: /, pathType: Prefix, backend: {service: {name: igotify, port: {name: http}}}}
+    # Gotify, and the setup page under /setup (gotify-bridge).
     - host: notify.nikflix.ca
       http:
         paths:
-          - {path: /, pathType: Prefix, backend: {service: {name: gotify-bridge, port: {name: http}}}}
+          - {path: /setup, pathType: Prefix, backend: {service: {name: gotify-bridge, port: {name: http}}}}
+          - {path: /, pathType: Prefix, backend: {service: {name: gotify, port: {name: http}}}}
+    # iGotify Notification Assistant (iPhones).
+    - host: inotify.nikflix.ca
+      http:
+        paths:
+          - {path: /, pathType: Prefix, backend: {service: {name: igotify, port: {name: http}}}}
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress

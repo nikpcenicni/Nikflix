@@ -46,7 +46,7 @@ spec:
             # The Gotify URL users type in the app | the address the
             # assistant uses to check their tokens (inside the cluster).
             - name: GOTIFY_REGISTRATION_URLS
-              value: "https://gotify.nikflix.ca|http://gotify.gotify.svc.cluster.local"
+              value: "https://notify.nikflix.ca|http://gotify.gotify.svc.cluster.local"
             - name: ENABLE_CONSOLE_LOG
               value: "true"
             - name: ENABLE_SCALAR_UI

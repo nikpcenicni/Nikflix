@@ -14,7 +14,7 @@
 #   - Pi-hole: local records for these names -> 192.168.60.20, so LAN
 #     clients take the same path and get the same certificate.
 #
-# gotify, igotify and notify.nikflix.ca have their Ingress in
+# notify and inotify.nikflix.ca (Gotify) have their Ingress in
 # ../gotify/ingress.yaml, same path and the same NPM setup.
 #
 # The *.lab.pcenicni.dev Ingresses stay as they are for LAN/admin use.

@@ -60,7 +60,7 @@ spec:
             - name: GOTIFY_OIDC_ISSUER
               value: https://auth.nikflix.ca/application/o/gotify/
             - name: GOTIFY_OIDC_REDIRECTURL
-              value: https://gotify.nikflix.ca/auth/oidc/callback
+              value: https://notify.nikflix.ca/auth/oidc/callback
             - name: GOTIFY_OIDC_AUTOREGISTER
               value: "true"
             - name: GOTIFY_OIDC_USERNAMECLAIM
