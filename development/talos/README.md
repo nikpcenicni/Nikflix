@@ -70,6 +70,12 @@ second `--config-patch` only during or after the Cilium migration. See
 kubelet clean up unused images at 75% disk use, before pod eviction
 starts at 85%. It applies without a reboot.
 
+`patches/harbor-host.yaml` also applies to all six VMs. It adds a hosts
+entry `registry.lab.pcenicni.dev` → `192.168.10.240` (Traefik), so
+containerd can pull images from Harbor: the nodes do not use Pi-hole, and
+public DNS has no `*.lab` record. It applies without a reboot
+(`talosctl -n <node> patch mc --patch @patches/harbor-host.yaml --mode=no-reboot`).
+
 ## Secrets: never commit the base configs or client configs
 
 `controlplane.yaml`, `worker.yaml`, `talosconfig`, and `kubeconfig` all
