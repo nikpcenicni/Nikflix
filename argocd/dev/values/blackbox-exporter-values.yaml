@@ -16,6 +16,10 @@
 #
 # Add a service: append a target with its `service`/`tier` labels. The
 # dashboard picks it up automatically.
+#
+# kubernetes-api uses http_apiserver, which also accepts 401: this cluster
+# disables anonymous auth, so even /readyz needs credentials. A 401 still
+# proves the API server is up and serving TLS.
 config:
   modules:
     http_up:
@@ -66,6 +70,17 @@ config:
       timeout: 10s
       tcp:
         preferred_ip_protocol: ip4
+    http_apiserver:
+      prober: http
+      timeout: 10s
+      http:
+        preferred_ip_protocol: ip4
+        follow_redirects: false
+        valid_status_codes:
+        - 200
+        - 401
+        tls_config:
+          insecure_skip_verify: true
 resources:
   requests:
     cpu: 10m
@@ -212,7 +227,7 @@ serviceMonitor:
     hostname: auth.lab.pcenicni.dev
   - name: kubernetes-api
     url: https://kubernetes.default.svc.cluster.local:443/readyz
-    module: http_insecure
+    module: http_apiserver
     additionalMetricsRelabels:
       service: kubernetes-api
       tier: platform
