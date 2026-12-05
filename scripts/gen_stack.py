@@ -62,6 +62,7 @@ APPS = {
     "prometheus-pve-exporter": ("observability", "Proxmox metrics"),
     # media
     "seerr": ("media", "Request portal"),
+    "maintainerr": ("media", "Rule-based library cleanup"),
     "sonarr": ("media", "TV automation"),
     "radarr": ("media", "Movie automation"),
     "prowlarr": ("media", "Indexer manager"),

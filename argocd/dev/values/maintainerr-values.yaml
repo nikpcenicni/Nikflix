@@ -1,0 +1,90 @@
+# Maintainerr - values for the bjw-s/app-template Helm chart. See
+# ../apps/maintainerr.yaml.
+#
+# Serves maintainerr.lab.pcenicni.dev behind the shared authentik
+# forward-auth Middleware, like the rest of the admin tools. That needs a
+# matching proxy provider on the media outpost - see the "Maintainerr"
+# entries in authentik-values.yaml's blueprint.
+#
+# Connections (Jellyfin, Sonarr, Radarr, Seerr) are set in Maintainerr's
+# own Settings UI and stored in its database on the PVC below. Use the
+# in-cluster Service addresses for the *arrs and Seerr:
+#   sonarr.media.svc.cluster.local:8989, radarr.media.svc.cluster.local:7878,
+#   seerr.media.svc.cluster.local:5055
+# Maintainerr deletes through Sonarr/Radarr's APIs, so it needs no NAS
+# mount of its own.
+#
+# NOT enrolled in Ballast - see homepage-values.yaml for why (it shrank
+# pods below their working set). The resources below are used as written.
+
+defaultPodOptions:
+  # The image runs as 1000:1000 and needs /opt/data writable; fsGroup
+  # makes the PVC group-writable for it.
+  securityContext:
+    runAsUser: 1000
+    runAsGroup: 1000
+    runAsNonRoot: true
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+
+controllers:
+  main:
+    containers:
+      main:
+        image:
+          repository: ghcr.io/maintainerr/maintainerr
+          tag: 3.33.0
+        env:
+          TZ: "Etc/UTC"
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+        probes:
+          liveness:
+            enabled: true
+          readiness:
+            enabled: true
+        resources:
+          requests:
+            cpu: 25m
+            memory: 256Mi
+          limits:
+            memory: 768Mi
+
+service:
+  main:
+    controller: main
+    ports:
+      http:
+        port: 6246
+
+ingress:
+  main:
+    className: traefik
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-prod
+      traefik.ingress.kubernetes.io/router.middlewares: media-authentik-forward-auth@kubernetescrd
+    hosts:
+      - host: maintainerr.lab.pcenicni.dev
+        paths:
+          - path: /
+            pathType: Prefix
+            service:
+              identifier: main
+              port: http
+    tls:
+      - hosts: ["maintainerr.lab.pcenicni.dev"]
+        secretName: maintainerr-tls
+
+persistence:
+  data:
+    enabled: true
+    type: persistentVolumeClaim
+    accessMode: ReadWriteOnce
+    size: 1Gi
+    storageClass: local-path
+    globalMounts:
+      - path: /opt/data

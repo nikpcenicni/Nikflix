@@ -51,6 +51,7 @@ on `local-path`. Media and downloads are NFS from `192.168.50.105`.
 | Application | Purpose | URL | SSO |
 |---|---|---|---|
 | seerr | Request portal | `seerr.` | Own login |
+| maintainerr | Rule-based library cleanup (Jellyfin, Seerr, Sonarr, Radarr) | `maintainerr.` | forward-auth |
 | sonarr | TV | `sonarr.` | forward-auth |
 | radarr | Movies | `radarr.` | forward-auth |
 | prowlarr | Indexers | `prowlarr.` | forward-auth |
