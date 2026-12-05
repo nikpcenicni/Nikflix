@@ -1,0 +1,51 @@
+{
+  "id": "nfErrorAlert0001",
+  "name": "Alert: workflow failed",
+  "active": false,
+  "nodes": [
+    {
+      "id": "error-trigger",
+      "name": "Error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "notify",
+      "name": "Notify",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const e = $input.first().json;\nconst wf = (e.workflow || {}).name || 'unknown workflow';\nconst ex = e.execution || {};\nawait this.helpers.httpRequest({\n  method: 'POST', url: $env.NTFY_URL, json: true,\n  headers: { Authorization: `Bearer ${$env.NTFY_TOKEN}` },\n  body: {\n    topic: $env.NTFY_TOPIC, title: `n8n failed: ${wf}`, priority: 4, tags: ['warning'],\n    message: `${(ex.error || {}).message || 'Unknown error'}\\nNode: ${ex.lastNodeExecuted || '?'}`,\n    ...(ex.url ? { click: ex.url } : {}),\n  },\n});\nreturn [];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Error": {
+      "main": [
+        [
+          {
+            "node": "Notify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "tags": []
+}

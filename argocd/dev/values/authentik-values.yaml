@@ -154,6 +154,15 @@ global:
           name: helpdesk-directory
           key: HELPDESK_DIRECTORY_TOKEN
           optional: true
+    # Key of the n8n-automation service account's API token (n8n
+    # self-service approvals) - own SopsSecret
+    # (../manifests/secrets/n8n.yaml).
+    - name: N8N_AUTHENTIK_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: authentik-n8n
+          key: N8N_AUTHENTIK_TOKEN
+          optional: true
     # Harbor - add HARBOR_OAUTH_CLIENT_ID and HARBOR_OAUTH_CLIENT_SECRET to
     # authentik-oauth-clients.yaml via `sops` before deploying harbor.yaml.
     - name: HARBOR_OAUTH_CLIENT_ID
@@ -777,6 +786,77 @@ additionalObjects:
               expiring: false
               key: !Env HELPDESK_DIRECTORY_TOKEN
               description: "Helpdesk directory sync (read-only)"
+          # n8n (self-service approvals): carries out approved Helpdesk
+          # requests. Least privilege:
+          #   - global: view users and groups, create users and groups;
+          #   - object permissions on Jellyfin Users (add members) and on
+          #     the recovery email stage (send set-password emails) - see
+          #     the `permissions:` of those entries;
+          #   - on what it creates itself (a family group, a new user):
+          #     change the group, add and remove members, send that user a
+          #     recovery email. authentik's InitialPermissions grants these;
+          #     blueprints cannot reference permissions, so that one object
+          #     is set by scripts/authentik/n8n_initial_permissions.py.
+          # It cannot change existing users or groups it did not create, and
+          # authentik refuses to let it add anyone to a superuser group.
+          - model: authentik_rbac.role
+            id: role-n8n-automation
+            identifiers:
+              name: n8n automation
+            attrs:
+              name: n8n automation
+              permissions:
+                - authentik_core.view_user
+                - authentik_core.view_group
+                - authentik_core.add_user
+                - authentik_core.add_group
+          - model: authentik_core.user
+            id: user-n8n-automation
+            identifiers:
+              username: n8n-automation
+            attrs:
+              username: n8n-automation
+              name: n8n automation
+              type: service_account
+              path: goauthentik.io/service-accounts
+              is_active: true
+              roles:
+                - !Find [authentik_rbac.role, [name, n8n automation]]
+          - model: authentik_core.token
+            identifiers:
+              identifier: n8n-automation
+            attrs:
+              identifier: n8n-automation
+              user: !KeyOf user-n8n-automation
+              intent: api
+              expiring: false
+              key: !Env N8N_AUTHENTIK_TOKEN
+              description: "n8n self-service approvals"
+          # n8n web UI, behind forward-auth (Lab Admins). Its approval forms
+          # (/form-waiting/...) are on the same host, so only Lab Admins can
+          # open an approval link.
+          - model: authentik_providers_proxy.proxyprovider
+            id: provider-n8n
+            identifiers:
+              name: "n8n"
+            attrs:
+              name: "n8n"
+              mode: forward_single
+              external_host: "https://n8n.lab.pcenicni.dev"
+              authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+              invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+          - model: authentik_core.application
+            id: application-n8n
+            identifiers:
+              slug: n8n
+            attrs:
+              name: n8n
+              slug: n8n
+              group: Admin
+              provider: !KeyOf provider-n8n
+              policy_engine_mode: any
+              meta_launch_url: "https://n8n.lab.pcenicni.dev"
+              meta_description: "Self-service approvals"
 
           # --- Harbor container registry OAuth2/OIDC provider + application -
           # Harbor reads the groups claim to assign admin rights - the custom
@@ -1212,6 +1292,7 @@ additionalObjects:
                 - !Find [authentik_providers_proxy.proxyprovider, [name, "WireGuard"]]
                 - !Find [authentik_providers_proxy.proxyprovider, [name, "Maintainerr"]]
                 - !Find [authentik_providers_proxy.proxyprovider, [name, "Tracearr"]]
+                - !Find [authentik_providers_proxy.proxyprovider, [name, "n8n"]]
           # --- Application access (who may sign in, and where it shows) -----
           # One expression policy per kind of app, bound alone to each app, so
           # an app is open only if BOTH hold:
@@ -1317,6 +1398,15 @@ additionalObjects:
           - model: authentik_policies.policybinding
             identifiers:
               target: !Find [authentik_core.application, [slug, homepage]]
+              policy: !KeyOf policy-nikflix-access-lab-admins
+            attrs:
+              order: 0
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !KeyOf application-n8n
               policy: !KeyOf policy-nikflix-access-lab-admins
             attrs:
               order: 0
@@ -1547,6 +1637,10 @@ additionalObjects:
               name: Jellyfin Users
             attrs:
               name: Jellyfin Users
+            # n8n adds approved new users here (self-service approvals).
+            permissions:
+              - permission: authentik_core.add_user_to_group
+                role: !Find [authentik_rbac.role, [name, n8n automation]]
           # Bind flow without MFA: TV and phone apps send only a username
           # and a password, so a one-time-code step would fail every bind.
           - model: authentik_flows.flow
@@ -2262,6 +2356,12 @@ additionalObjects:
               activate_user_on_success: true
               recovery_max_attempts: 5
               recovery_cache_timeout: minutes=5
+            # n8n sends approved new users this email to set their password.
+            # The role comes from system-apps.yaml; if this blueprint runs
+            # first, the next apply (hourly) adds the permission.
+            permissions:
+              - permission: authentik_stages_email.view_emailstage
+                role: !Find [authentik_rbac.role, [name, n8n automation]]
           - model: authentik_stages_prompt.promptstage
             id: stage-password
             identifiers:

@@ -1,0 +1,24 @@
+# n8n - self-service approvals for Helpdesk requests
+# (../manifests/n8n/). Needs the n8n SopsSecret
+# (../manifests/secrets/n8n.yaml); pods wait in CreateContainerConfigError
+# until it exists.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: n8n
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/nikpcenicni/Nikflix.git
+    targetRevision: main
+    path: argocd/dev/manifests/n8n
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: n8n
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

@@ -2,7 +2,8 @@
 
 <p class="lead">Forms in Nikflix Help Desk for account requests (invite
 someone, change a family group), the account and group pickers on them,
-and how an agent carries the requests out in authentik.</p>
+and the n8n workflows that carry a request out after an admin approves
+it.</p>
 
 | Template | Use it to | Link (`help.nikflix.ca`) |
 |---|---|---|
@@ -10,8 +11,8 @@ and how an agent carries the requests out in authentik.</p>
 | **Family group change** | Add or remove people, start a family group, or change who we contact | [`/helpdesk/tickets/new/Family group change`](https://help.nikflix.ca/helpdesk/tickets/new/Family%20group%20change) |
 | Default | Everything else. Its intro text links to the two forms above | [`/helpdesk/tickets/new`](https://help.nikflix.ca/helpdesk/tickets/new) |
 
-Any signed-in user can open these forms. An agent approves each request
-before anything changes.
+Any signed-in user can open these forms. Nothing changes until an admin
+approves the request: see [Approvals](#approvals).
 
 ## Family groups
 
@@ -82,10 +83,117 @@ with `nf_`, and they show in the ticket's *Request details* section.
 Helpdesk forms cannot pick more than one value in a field, so the family
 form has five person pickers and an *Anyone else* box.
 
-## Carry out a request
+## Approvals
 
-Do the steps in authentik (`auth.lab.pcenicni.dev`, *Directory*), then
-write the username in **authentik username** and close the ticket.
+n8n (`n8n.lab.pcenicni.dev`) carries out both requests. You only approve
+or deny.
+
+```mermaid
+sequenceDiagram
+  actor R as Requester
+  participant HD as Helpdesk
+  participant N as n8n
+  participant P as ntfy (lab-approvals)
+  actor A as Admin
+  participant AK as authentik
+  R->>HD: submits the form
+  HD->>N: webhook (ticket number)
+  N->>HD: reads the ticket
+  N->>AK: checks names, emails, groups
+  N->>P: "Approve: …?" with a Review link
+  N->>HD: internal comment: sent for approval
+  P->>A: push notification
+  A->>N: approval form: Approve / Deny
+  N->>AK: makes the change
+  N->>HD: reply to the requester, ticket Resolved
+  N->>P: "Done: …"
+```
+
+1. **A request comes in.** n8n reads the ticket and checks it: does the
+   email already have an account, does the family group exist, are the
+   picked accounts real. Problems show with ⚠ in the notification and
+   on the form. They do not stop the request: you decide.
+2. **You get a push** on the ntfy topic `lab-approvals`. Subscribe to it
+   in the ntfy app as `nik` (see [Notifications](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#notifications-ntfy)).
+   **Review** opens the approval form. It is on `n8n.lab.pcenicni.dev`,
+   so only Lab Admins can open it (authentik forward-auth), and the link
+   is signed for this one request.
+3. **You approve or deny.** For an invite you can change the suggested
+   username. *Message to requester* is added to the reply on the ticket.
+4. **n8n does the work and answers the ticket.** The requester gets the
+   reply by email.
+
+| Request | Approve does | Deny does |
+|---|---|---|
+| Invite a new user | Creates the account (type *Internal*), adds it to **Jellyfin Users** and to the family group, emails a set-password link (valid 7 days), writes the username on the ticket, replies, sets the ticket to *Resolved* | Replies "not approved" with your message, sets the ticket to *Closed* |
+| Family group change | Creates the group, adds or removes the picked people, sets the family contact, replies, sets *Resolved* | Same as above |
+
+- **No answer in 7 days:** the form expires. n8n comments on the ticket,
+  sends an "Expired" push, and leaves the ticket open for you.
+- **Part of a request failed**, or *Anyone else* has names: n8n does the
+  rest, lists what is left in an internal comment and a "Partly done"
+  push, and leaves the ticket *Open*. Finish it by hand (below).
+- **A workflow failed:** you get an "n8n failed" push with a link to the
+  execution. The ticket has a comment with what was already done.
+
+### What n8n may do in authentik
+
+n8n uses the `n8n-automation` service account. Its role,
+*n8n automation*, allows only what the two workflows need:
+
+| May | May not |
+|---|---|
+| See users and groups | Change or delete existing users |
+| Create users and groups | Add anyone to a superuser group (authentik refuses) |
+| Add members to **Jellyfin Users** | Change groups it did not create, except adding to Jellyfin Users |
+| Change, and add or remove members of, the groups it created | Send set-password emails to users it did not create |
+| Send a set-password email to the users it created | |
+
+So n8n can change only the family groups it created itself. For a
+family group made by hand, it reports "authentik refused (403)" and you
+do the change by hand. To avoid this, start new family groups with the
+*Family group change* form.
+
+The last two rows of *May* come from an authentik *InitialPermissions*
+object, which the blueprint cannot declare. Set it with
+[`scripts/authentik/n8n_initial_permissions.py`](https://github.com/nikpcenicni/Nikflix/blob/main/scripts/authentik/n8n_initial_permissions.py)
+(safe to run again; run it after restoring authentik's database):
+
+```sh
+kubectl -n authentik exec -i deploy/authentik-worker -- ak shell \
+  < scripts/authentik/n8n_initial_permissions.py
+```
+
+### The workflows
+
+| Workflow | Webhook (in the cluster) |
+|---|---|
+| Helpdesk: Invite a new user | `http://n8n.n8n.svc.cluster.local:5678/webhook/helpdesk-invite-user` |
+| Helpdesk: Family group change | `…/webhook/helpdesk-family-group` |
+| Alert: workflow failed | n8n's error workflow for both |
+
+They are built by
+[`scripts/n8n/build_workflows.py`](https://github.com/nikpcenicni/Nikflix/blob/main/scripts/n8n/build_workflows.py)
+into `argocd/dev/manifests/n8n/workflows/`. n8n imports them at every
+start, so **change the script, not the n8n editor**: edits in the editor
+are lost at the next restart. After a change, run the script, commit
+both, and ArgoCD restarts n8n with the new workflows.
+
+Helpdesk calls the webhooks from Frappe *Webhook* records named
+`n8n: <template>`, with a shared secret in the `X-Nikflix-Secret` header.
+n8n works on tickets as the Helpdesk agent `n8n@automation.invalid` (API
+key only, no mailbox). The helpdesk-directory-sync CronJob keeps both in
+place, so they come back by themselves after a site rebuild.
+
+The first time you open `n8n.lab.pcenicni.dev`, n8n asks you to create
+its owner account. That login is only for the editor: approvals do not
+need it.
+
+## Carry out a request by hand
+
+Use this when n8n left part of a request open, or when n8n is down. Do
+the steps in authentik (`auth.lab.pcenicni.dev`, *Directory*), then write
+the username in **authentik username** and close the ticket.
 
 ### Invite a new user
 

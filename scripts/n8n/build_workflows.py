@@ -1,0 +1,447 @@
+#!/usr/bin/env python3
+"""Build the n8n workflow files for self-service approvals.
+
+Writes argocd/dev/manifests/n8n/workflows/*.json, which the n8n init
+container imports on every start (argocd/dev/manifests/n8n/). Edit the
+JavaScript here, run this script, and commit both:
+
+    python3 scripts/n8n/build_workflows.py
+
+Each request workflow has the same shape:
+
+    Ticket created (webhook from Helpdesk)
+      -> Check the request   read the ticket, look things up in authentik
+      -> Ask an admin        ntfy push (topic lab-approvals) with the form link
+      -> Wait for approval   form: Approve / Deny (7 days at most)
+      -> Carry out           change authentik, answer and close the ticket
+
+A thrown error runs "Alert: workflow failed", which sends an ntfy push.
+See docs/operations/helpdesk-requests.md.
+"""
+
+import json
+from pathlib import Path
+
+OUT = Path(__file__).resolve().parents[2] / "argocd/dev/manifests/n8n/workflows"
+ERROR_WORKFLOW = "nfErrorAlert0001"
+
+# Shared helpers at the top of every Code node. Code nodes read the
+# configuration from $env (see argocd/dev/manifests/n8n/deployment.yaml).
+PRELUDE = r"""
+// --- helpers (scripts/n8n/build_workflows.py) ---
+const AK = $env.AUTHENTIK_URL;
+const HD = $env.HELPDESK_URL;
+const ak = (method, path, body) => this.helpers.httpRequest({
+  method, url: `${AK}/api/v3/${path}`, body, json: true,
+  headers: { Authorization: `Bearer ${$env.AUTHENTIK_TOKEN}` },
+});
+const hd = (method, path, body) => this.helpers.httpRequest({
+  method, url: `${HD}${path}`, body, json: true,
+  headers: { Authorization: `token ${$env.FRAPPE_API_KEY}:${$env.FRAPPE_API_SECRET}` },
+});
+const ticketMethod = (ticket, method, args) => hd('POST', '/api/method/run_doc_method',
+  { dt: 'HD Ticket', dn: ticket, method, args: JSON.stringify(args) });
+const comment = (ticket, html) => ticketMethod(ticket, 'new_comment', { content: html });
+const reply = (ticket, html) => ticketMethod(ticket, 'reply_via_agent', { message: html });
+const setTicket = (ticket, values) => hd('PUT', `/api/resource/HD Ticket/${encodeURIComponent(ticket)}`, values);
+const getTicket = async (name) => (await hd('GET', `/api/resource/HD Ticket/${encodeURIComponent(name)}`)).data;
+const ntfy = (msg) => this.helpers.httpRequest({
+  method: 'POST', url: $env.NTFY_URL, json: true,
+  headers: { Authorization: `Bearer ${$env.NTFY_TOKEN}` },
+  body: { topic: $env.NTFY_TOPIC, ...msg },
+});
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g,
+  (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ticketUrl = (t) => `${$env.HELPDESK_PUBLIC_URL}/helpdesk/tickets/${t}`;
+const plain = (html) => String(html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500);
+const akGroup = async (name) => name
+  ? (await ak('GET', `core/groups/?name=${encodeURIComponent(name)}&include_users=false`)).results[0] || null
+  : null;
+const akUser = async (username) =>
+  (await ak('GET', `core/users/?username=${encodeURIComponent(username)}`)).results[0] || null;
+// Checks the shared secret, then reads the ticket. Returns null when the
+// ticket is not for this workflow.
+const ticketFromWebhook = async (template) => {
+  const req = $input.first().json;
+  if ((req.headers || {})['x-nikflix-secret'] !== $env.N8N_WEBHOOK_SECRET) {
+    throw new Error('Webhook secret does not match: request ignored');
+  }
+  const t = await getTicket(String((req.body || {}).ticket || ''));
+  return t.template === template ? t : null;
+};
+// Ends a request that timed out or was denied. Returns true if it did.
+const endIfNotApproved = async (r, what) => {
+  const f = $input.first().json;
+  const note = String(f['Message to requester'] || '').trim();
+  if (!f['Decision']) {
+    await comment(r.ticket, '<p>No admin answered within 7 days. The request is still open: carry it out or close it by hand.</p>');
+    await ntfy({ title: `Expired: ${what}`, message: 'No answer in 7 days. The ticket stays open.',
+      tags: ['hourglass'], click: ticketUrl(r.ticket) });
+    return true;
+  }
+  if (f['Decision'] !== 'Approve') {
+    await reply(r.ticket, `<p>Your request (${esc(what)}) was not approved.</p>${note ? `<p>${esc(note)}</p>` : ''}`);
+    await setTicket(r.ticket, { status: 'Closed' });
+    return true;
+  }
+  return false;
+};
+const akError = (e) => {
+  const code = e.httpCode || e.statusCode || (e.response && e.response.status);
+  return code == 403
+    ? 'authentik refused (403). n8n may only change family groups it created itself: do this by hand.'
+    : e.message;
+};
+// --- end of helpers ---
+"""
+
+
+def code(name, js, x, y=0):
+    return {
+        "id": name.lower().replace(" ", "-"),
+        "name": name,
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [x, y],
+        "parameters": {"jsCode": PRELUDE + js.strip() + "\n"},
+    }
+
+
+def webhook(path, webhook_id):
+    return {
+        "id": "ticket-created",
+        "name": "Ticket created",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2,
+        "position": [0, 0],
+        "webhookId": webhook_id,
+        "parameters": {"httpMethod": "POST", "path": path, "responseMode": "onReceived", "options": {}},
+    }
+
+
+def wait_form(title, description, webhook_id, extra_fields=()):
+    fields = [
+        {"fieldLabel": "Decision", "fieldType": "dropdown", "requiredField": True,
+         "fieldOptions": {"values": [{"option": "Approve"}, {"option": "Deny"}]}},
+        *extra_fields,
+        {"fieldLabel": "Message to requester", "fieldType": "textarea",
+         "placeholder": "Optional. Added to the reply on the ticket."},
+    ]
+    return {
+        "id": "wait-for-approval",
+        "name": "Wait for approval",
+        "type": "n8n-nodes-base.wait",
+        "typeVersion": 1.1,
+        "position": [660, 0],
+        "webhookId": webhook_id,
+        "parameters": {
+            "resume": "form",
+            "formTitle": title,
+            "formDescription": description,
+            "formFields": {"values": fields},
+            "limitWaitTime": True,
+            "limitType": "afterTimeInterval",
+            "resumeAmount": 7,
+            "resumeUnit": "days",
+            "options": {},
+        },
+    }
+
+
+def chain(*names):
+    return {a: {"main": [[{"node": b, "type": "main", "index": 0}]]} for a, b in zip(names, names[1:])}
+
+
+def workflow(wid, name, nodes, active=True, error_workflow=True):
+    settings = {"executionOrder": "v1", "saveDataSuccessExecution": "all", "saveManualExecutions": True}
+    if error_workflow:
+        settings["errorWorkflow"] = ERROR_WORKFLOW
+    names = [n["name"] for n in nodes]
+    return {"id": wid, "name": name, "active": active, "nodes": nodes,
+            "connections": chain(*names), "settings": settings, "pinData": {}, "tags": []}
+
+
+# ---------------------------------------------------------------- invite
+INVITE_CHECK = r"""
+const t = await ticketFromWebhook('Invite a new user');
+if (!t) return [];
+const problems = [];
+const name = String(t.nf_person_name || '').trim();
+const email = String(t.nf_person_email || '').trim().toLowerCase();
+if (!name) problems.push('No name given.');
+if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) problems.push(`The email address looks wrong: ${email}`);
+const sameEmail = email ? (await ak('GET', `core/users/?email=${encodeURIComponent(email)}`)).results : [];
+if (sameEmail.length) problems.push(`An account with this email already exists: ${sameEmail.map((u) => u.username).join(', ')}`);
+
+// Suggested username: the name in lower case, "jane.smith"; a number is
+// added if it is taken.
+let base = name.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
+  .replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '');
+if (!base) base = email.split('@')[0].replace(/[^a-z0-9._-]+/g, '');
+let username = base;
+for (let i = 2; i < 50 && (await akUser(username)); i++) username = `${base}${i}`;
+
+const family = t.nf_family_group || '';
+const familyGroup = await akGroup(family);
+if (family && !familyGroup) problems.push(`Family group not found in authentik: ${family}`);
+const jellyfin = await akGroup('Jellyfin Users');
+if (!jellyfin) problems.push('Group "Jellyfin Users" not found in authentik.');
+
+return [{ json: {
+  ticket: t.name, subject: t.subject, requester: t.raised_by, description: plain(t.description),
+  name, email, username, family, familyPk: familyGroup ? familyGroup.pk : null,
+  jellyfinPk: jellyfin ? jellyfin.pk : null, problems,
+} }];
+"""
+
+INVITE_ASK = r"""
+const r = $input.first().json;
+const form = $execution.resumeFormUrl;
+const lines = [
+  `${r.name} <${r.email}>`,
+  `Asked by: ${r.requester}`,
+  r.family ? `Family group: ${r.family}` : null,
+  `Username: ${r.username}`,
+  ...r.problems.map((p) => `⚠ ${p}`),
+].filter(Boolean);
+await ntfy({
+  title: `Approve: invite ${r.name}?`, message: lines.join('\n'),
+  priority: r.problems.length ? 4 : 3, tags: ['bust_in_silhouette'], click: form,
+  actions: [
+    { action: 'view', label: 'Review', url: form, clear: true },
+    { action: 'view', label: 'Ticket', url: ticketUrl(r.ticket) },
+  ],
+});
+await comment(r.ticket, `<p>Sent to an admin for approval (n8n execution ${esc($execution.id)}).</p>`);
+return [{ json: r }];
+"""
+
+INVITE_DESCRIPTION = (
+    "={{ [`Ticket ${$json.ticket}: ${$json.subject}`, `Asked by: ${$json.requester}`, '',"
+    " `Name: ${$json.name}`, `Email: ${$json.email}`,"
+    " `Family group: ${$json.family || '(none)'}`, `Suggested username: ${$json.username}`, '',"
+    " ...$json.problems.map(p => '⚠ ' + p), $json.description ? `Note: ${$json.description}` : '',"
+    " '', 'Approve creates the account, adds it to Jellyfin Users (and the family group),"
+    " and emails a set-password link that works for 7 days.'].join('\\n') }}"
+)
+
+INVITE_DO = r"""
+const r = $('Check the request').first().json;
+if (await endIfNotApproved(r, `invite ${r.name}`)) return [];
+const f = $input.first().json;
+const note = String(f['Message to requester'] || '').trim();
+const username = (String(f['Username'] || '').trim() || r.username).toLowerCase();
+if (!/^[a-z0-9._-]+$/.test(username)) throw new Error(`Invalid username: ${username}`);
+if (await akUser(username)) throw new Error(`Username already taken: ${username}`);
+if (!r.jellyfinPk) throw new Error('Group "Jellyfin Users" not found in authentik');
+
+const done = [];
+const issues = [];
+try {
+  const user = await ak('POST', 'core/users/',
+    { username, name: r.name, email: r.email, type: 'internal', is_active: true, path: 'users' });
+  done.push(`created account ${username}`);
+  await ak('POST', `core/groups/${r.jellyfinPk}/add_user/`, { pk: user.pk });
+  done.push('added to Jellyfin Users');
+  if (r.familyPk) {
+    try {
+      await ak('POST', `core/groups/${r.familyPk}/add_user/`, { pk: user.pk });
+      done.push(`added to ${r.family}`);
+    } catch (e) { issues.push(`Not added to ${r.family}: ${akError(e)}`); }
+  }
+  const stage = (await ak('GET', 'stages/email/?name=nikflix-recovery-email')).results[0];
+  if (!stage) throw new Error('Email stage nikflix-recovery-email not found (or no permission to see it)');
+  await ak('POST', `core/users/${user.pk}/recovery_email/`, { email_stage: stage.pk, token_duration: 'days=7' });
+  done.push('sent the set-password email');
+} catch (e) {
+  await comment(r.ticket, `<p>Approved, but n8n stopped with an error: ${esc(akError(e))}</p>`
+    + (done.length ? `<p>Already done: ${esc(done.join(', '))}. Finish the rest by hand in authentik.</p>` : ''));
+  throw e;
+}
+await setTicket(r.ticket, { nf_authentik_username: username });
+await comment(r.ticket, `<p>Approved: ${esc(done.join(', '))}.</p>` + issues.map((i) => `<p>⚠ ${esc(i)}</p>`).join(''));
+await reply(r.ticket, `<p>${esc(r.name)} now has a Nikflix account. We sent an email to ${esc(r.email)}`
+  + ' with a link to set a password. The link works for 7 days.</p>' + (note ? `<p>${esc(note)}</p>` : ''));
+await setTicket(r.ticket, { status: issues.length ? 'Open' : 'Resolved' });
+await ntfy({ title: `Done: ${username}`, message: [done.join(', '), ...issues.map((i) => `⚠ ${i}`)].join('\n'),
+  tags: ['white_check_mark'], click: ticketUrl(r.ticket) });
+return [{ json: { ticket: r.ticket, result: 'approved', username, done, issues } }];
+"""
+
+# ---------------------------------------------------------------- family
+FAMILY_CHECK = r"""
+const t = await ticketFromWebhook('Family group change');
+if (!t) return [];
+const CREATE = 'Create a new family group';
+const REMOVE = 'Remove people from a family group';
+const CONTACT = 'Change the family contact';
+const change = t.nf_group_change || '';
+const problems = [];
+
+// Picked accounts: NF Account rows (by display name) -> authentik users.
+const picked = [...new Set([1, 2, 3, 4, 5].map((i) => t[`nf_member_${i}`]).filter(Boolean))];
+const wanted = [...new Set([...picked, t.nf_family_contact].filter(Boolean))];
+const accounts = {};
+if (wanted.length) {
+  const q = `filters=${encodeURIComponent(JSON.stringify([['name', 'in', wanted]]))}`
+    + `&fields=${encodeURIComponent(JSON.stringify(['name', 'username']))}&limit_page_length=0`;
+  for (const row of (await hd('GET', `/api/resource/NF Account?${q}`)).data) {
+    const u = await akUser(row.username);
+    if (u) accounts[row.name] = { name: row.name, username: u.username, pk: u.pk };
+  }
+}
+for (const n of wanted) if (!accounts[n]) problems.push(`Account not found: ${n}`);
+const members = picked.map((n) => accounts[n]).filter(Boolean);
+const contact = t.nf_family_contact ? accounts[t.nf_family_contact] || null : null;
+
+let groupName = '';
+if (change === CREATE) {
+  const raw = String(t.nf_new_family_group || t.nf_family_group || '').trim().replace(/^family\s*-\s*/i, '');
+  if (raw) groupName = `Family - ${raw}`; else problems.push('No name for the new family group.');
+} else {
+  groupName = t.nf_family_group || '';
+  if (!groupName) problems.push('No family group picked.');
+}
+const group = await akGroup(groupName);
+if (change === CREATE && group) problems.push(`${groupName} already exists: the people are added to it.`);
+if (change !== CREATE && groupName && !group) problems.push(`${groupName} not found in authentik.`);
+if (change !== CREATE && change !== CONTACT && !members.length) problems.push('No people picked.');
+if (change === CONTACT && !contact) problems.push('No family contact picked.');
+
+const others = String(t.nf_members || '').trim();
+const plan = [];
+if (change === CREATE && !group) plan.push(`Create ${groupName}`);
+for (const m of members) plan.push(`${change === REMOVE ? 'Remove' : 'Add'} ${m.name} (${m.username})`);
+if (contact) plan.push(`Family contact: ${contact.name} (${contact.username})`);
+if (others) plan.push(`By hand, not in the list: ${others.replace(/\n+/g, '; ')}`);
+
+return [{ json: {
+  ticket: t.name, subject: t.subject, requester: t.raised_by, description: plain(t.description),
+  change, groupName, groupPk: group ? group.pk : null, members, contact, others, plan, problems,
+} }];
+"""
+
+FAMILY_ASK = r"""
+const r = $input.first().json;
+const form = $execution.resumeFormUrl;
+const lines = [`${r.change}: ${r.groupName || '?'}`, `Asked by: ${r.requester}`,
+  ...r.plan, ...r.problems.map((p) => `⚠ ${p}`)];
+await ntfy({
+  title: `Approve: family group change?`, message: lines.join('\n'),
+  priority: r.problems.length ? 4 : 3, tags: ['family'], click: form,
+  actions: [
+    { action: 'view', label: 'Review', url: form, clear: true },
+    { action: 'view', label: 'Ticket', url: ticketUrl(r.ticket) },
+  ],
+});
+await comment(r.ticket, `<p>Sent to an admin for approval (n8n execution ${esc($execution.id)}).</p>`);
+return [{ json: r }];
+"""
+
+FAMILY_DESCRIPTION = (
+    "={{ [`Ticket ${$json.ticket}: ${$json.subject}`, `Asked by: ${$json.requester}`, '',"
+    " `${$json.change}: ${$json.groupName || '?'}`, ...$json.plan.map(p => '• ' + p), '',"
+    " ...$json.problems.map(p => '⚠ ' + p), $json.description ? `Note: ${$json.description}` : '',"
+    " '', 'Family groups are for organization only: they do not change what anyone can watch.'].join('\\n') }}"
+)
+
+FAMILY_DO = r"""
+const r = $('Check the request').first().json;
+if (await endIfNotApproved(r, `${r.change}: ${r.groupName}`)) return [];
+const f = $input.first().json;
+const note = String(f['Message to requester'] || '').trim();
+const REMOVE = r.change === 'Remove people from a family group';
+const done = [];
+const issues = [];
+let pk = r.groupPk;
+let created = false;
+try {
+  if (!pk) {
+    if (r.change !== 'Create a new family group' || !r.groupName) throw new Error(`${r.groupName || 'The family group'} not found`);
+    const g = await ak('POST', 'core/groups/',
+      { name: r.groupName, attributes: r.contact ? { contact: r.contact.username } : {} });
+    pk = g.pk;
+    created = true;
+    done.push(`Created ${r.groupName}`);
+    if (r.contact) done.push(`Family contact: ${r.contact.name}`);
+  }
+  for (const m of r.members) {
+    try {
+      await ak('POST', `core/groups/${pk}/${REMOVE ? 'remove_user' : 'add_user'}/`, { pk: m.pk });
+      done.push(`${REMOVE ? 'Removed' : 'Added'} ${m.name}`);
+    } catch (e) { issues.push(`${m.name}: ${akError(e)}`); }
+  }
+  if (r.contact && !created) {
+    try {
+      const g = await ak('GET', `core/groups/${pk}/?include_users=false`);
+      await ak('PATCH', `core/groups/${pk}/`, { attributes: { ...(g.attributes || {}), contact: r.contact.username } });
+      done.push(`Family contact: ${r.contact.name}`);
+    } catch (e) { issues.push(`Family contact: ${akError(e)}`); }
+  }
+} catch (e) { issues.push(akError(e)); }
+if (r.others) issues.push(`Not in the list, do by hand: ${r.others.replace(/\n+/g, '; ')}`);
+
+await comment(r.ticket, `<p>Approved.</p><ul>${done.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>`
+  + issues.map((i) => `<p>⚠ ${esc(i)}</p>`).join(''));
+await reply(r.ticket, `<p>Your family group change was approved${issues.length ? '. Part of it needs an admin, who will finish it' : ' and is done'}.</p>`
+  + (done.length ? `<ul>${done.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>` : '')
+  + (note ? `<p>${esc(note)}</p>` : ''));
+await setTicket(r.ticket, { status: issues.length ? 'Open' : 'Resolved' });
+await ntfy({ title: issues.length ? `Partly done: ${r.groupName}` : `Done: ${r.groupName}`,
+  message: [...done, ...issues.map((i) => `⚠ ${i}`)].join('\n') || 'Nothing to do',
+  priority: issues.length ? 4 : 3, tags: [issues.length ? 'warning' : 'white_check_mark'], click: ticketUrl(r.ticket) });
+return [{ json: { ticket: r.ticket, result: 'approved', done, issues } }];
+"""
+
+# ---------------------------------------------------------------- error alert
+ERROR_JS = r"""
+const e = $input.first().json;
+const wf = (e.workflow || {}).name || 'unknown workflow';
+const ex = e.execution || {};
+await this.helpers.httpRequest({
+  method: 'POST', url: $env.NTFY_URL, json: true,
+  headers: { Authorization: `Bearer ${$env.NTFY_TOKEN}` },
+  body: {
+    topic: $env.NTFY_TOPIC, title: `n8n failed: ${wf}`, priority: 4, tags: ['warning'],
+    message: `${(ex.error || {}).message || 'Unknown error'}\nNode: ${ex.lastNodeExecuted || '?'}`,
+    ...(ex.url ? { click: ex.url } : {}),
+  },
+});
+return [];
+"""
+
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    username_field = {"fieldLabel": "Username",
+                      "placeholder": "Leave empty to use the suggested username"}
+    invite = workflow("nfInviteUser0001", "Helpdesk: Invite a new user", [
+        webhook("helpdesk-invite-user", "7c1d3a52-0e8b-4d4f-9a61-5b2f0c9e1a01"),
+        code("Check the request", INVITE_CHECK, 220),
+        code("Ask an admin", INVITE_ASK, 440),
+        wait_form("=Invite {{ $json.name }}?", INVITE_DESCRIPTION,
+                  "7c1d3a52-0e8b-4d4f-9a61-5b2f0c9e1a02", [username_field]),
+        code("Carry out", INVITE_DO, 880),
+    ])
+    family = workflow("nfFamilyGroup001", "Helpdesk: Family group change", [
+        webhook("helpdesk-family-group", "7c1d3a52-0e8b-4d4f-9a61-5b2f0c9e1a03"),
+        code("Check the request", FAMILY_CHECK, 220),
+        code("Ask an admin", FAMILY_ASK, 440),
+        wait_form("={{ $json.change }}: {{ $json.groupName }}?", FAMILY_DESCRIPTION,
+                  "7c1d3a52-0e8b-4d4f-9a61-5b2f0c9e1a04"),
+        code("Carry out", FAMILY_DO, 880),
+    ])
+    alert = workflow(ERROR_WORKFLOW, "Alert: workflow failed", [
+        {"id": "error-trigger", "name": "Error", "type": "n8n-nodes-base.errorTrigger",
+         "typeVersion": 1, "position": [0, 0], "parameters": {}},
+        {**code("Notify", ERROR_JS, 220), "parameters": {"jsCode": ERROR_JS.strip() + "\n"}},
+    ], active=False, error_workflow=False)
+    for fname, wf in [("helpdesk-invite-user.json", invite),
+                      ("helpdesk-family-group.json", family),
+                      ("alert-workflow-failed.json", alert)]:
+        (OUT / fname).write_text(json.dumps(wf, indent=2, ensure_ascii=False) + "\n")
+        print("wrote", OUT / fname)
+
+
+if __name__ == "__main__":
+    main()
