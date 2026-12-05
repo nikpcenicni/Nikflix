@@ -11,8 +11,9 @@
 #              (grafana, argocd, authentik, media, proxmox)
 #
 # Topics: lab-alerts (Grafana), lab-argocd, lab-auth (authentik),
-# lab-media (Sonarr, Radarr, Prowlarr, Bazarr, SABnzbd, Maintainerr),
-# lab-requests (Seerr), lab-proxmox.
+# lab-media (Sonarr, Radarr, Prowlarr, SABnzbd, Maintainerr, Profilarr),
+# lab-subtitles (Bazarr), lab-requests (Seerr), lab-proxmox. See
+# ../../README.md "Notifications (ntfy)".
 #
 # Reachable on the LAN and over WireGuard only (*.lab.pcenicni.dev is not
 # public). upstream-base-url lets the iOS app get instant pushes through

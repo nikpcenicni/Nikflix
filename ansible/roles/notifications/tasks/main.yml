@@ -1,0 +1,70 @@
+---
+# Proxmox VE notifications -> ntfy (topic lab-proxmox). Cluster-wide
+# (/etc/pve is shared), so it runs once. Webhook target "ntfy" plus a
+# matcher "ntfy-all" that routes every notification (backups, replication,
+# package updates, fencing) to it. The built-in default-matcher
+# (mail-to-root) is left as it is.
+#
+# The token is the ntfy publisher token labelled "proxmox". It is not in
+# this repository: pass it in the NTFY_PROXMOX_TOKEN environment variable.
+# Without it, this role skips. PVE stores it as a webhook secret in
+# /etc/pve/priv/notifications.cfg.
+
+- name: Skip without a token
+  ansible.builtin.meta: end_role
+  when: ntfy_proxmox_token | length == 0
+
+- name: Check for the ntfy webhook target
+  ansible.builtin.command: pvesh get /cluster/notifications/endpoints/webhook --output-format json
+  register: pve_webhooks
+  changed_when: false
+  run_once: true
+
+# Webhook header values, secrets and the body are base64-encoded in the
+# PVE API. The body and headers are Handlebars templates.
+- name: Create or update the ntfy webhook target
+  ansible.builtin.command:
+    argv:
+      - pvesh
+      - "{{ 'set' if 'ntfy' in (pve_webhooks.stdout | from_json | map(attribute='name') | list) else 'create' }}"
+      - "{{ '/cluster/notifications/endpoints/webhook/ntfy' if 'ntfy' in (pve_webhooks.stdout | from_json | map(attribute='name') | list) else '/cluster/notifications/endpoints/webhook' }}"
+      - "{{ omit if 'ntfy' in (pve_webhooks.stdout | from_json | map(attribute='name') | list) else '--name' }}"
+      - "{{ omit if 'ntfy' in (pve_webhooks.stdout | from_json | map(attribute='name') | list) else 'ntfy' }}"
+      - --url
+      - "{{ ntfy_url }}/lab-proxmox"
+      - --method
+      - post
+      - --header
+      - "name=Authorization,value={{ 'Bearer {{ secrets.token }}' | b64encode }}"
+      - --header
+      - "name=X-Title,value={{ 'Proxmox: {{ title }}' | b64encode }}"
+      - --header
+      - "name=X-Tags,value={{ '{{ severity }}' | b64encode }}"
+      - --secret
+      - "name=token,value={{ ntfy_proxmox_token | b64encode }}"
+      - --body
+      - "{{ '{{ message }}' | b64encode }}"
+      - --comment
+      - "ntfy topic lab-proxmox (managed by Ansible, roles/notifications)"
+  run_once: true
+  no_log: true
+  changed_when: true
+
+- name: Check for the ntfy matcher
+  ansible.builtin.command: pvesh get /cluster/notifications/matchers --output-format json
+  register: pve_matchers
+  changed_when: false
+  run_once: true
+
+- name: Route every notification to ntfy
+  ansible.builtin.command:
+    argv: [pvesh, create, /cluster/notifications/matchers, --name, ntfy-all, --mode, all, --target, ntfy,
+           --comment, "All notifications to ntfy (managed by Ansible, roles/notifications)"]
+  when: "'ntfy-all' not in (pve_matchers.stdout | from_json | map(attribute='name') | list)"
+  run_once: true
+
+- name: Send a test notification
+  ansible.builtin.command: pvesh create /cluster/notifications/targets/ntfy/test
+  when: ntfy_send_test | bool
+  run_once: true
+  changed_when: false
