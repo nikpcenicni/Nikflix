@@ -35,6 +35,14 @@
 #   email link" off - authentik is the only way in. To undo in an
 #   emergency, from the gunicorn pod: bench --site helpdesk.lab.pcenicni.dev
 #   console, then set System Settings.disable_user_pass_login = 0.
+#
+# Outgoing email (2026-12-05), also site data: Email Account "Nikflix Help
+# Desk", noreply@nikflix.ca, smtp.fastmail.com:587 with TLS, login = the
+# Fastmail account with Helpdesk's own Fastmail app password (SMTP only),
+# default outgoing, account name and address always used as the sender.
+# No incoming mail: customers reply on the ticket in the portal, not by
+# email. After a rebuild, create the Email Account again (Helpdesk desk >
+# Email Account > New) with a new app password.
 # Make someone an agent in Helpdesk > Admin > Agents.
 # The authentik admin (akadmin@lab.pcenicni.dev) is a Helpdesk admin: an
 # HD Agent with the Agent, Agent Manager and System Manager roles (what

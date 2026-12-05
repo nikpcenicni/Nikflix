@@ -341,6 +341,26 @@ with Jellyfin.
 
 Add *Radarr (anime)* the same way when it has a root folder.
 
+### Email
+
+Seerr sends request and issue emails through Fastmail. The settings are
+in Seerr's own database (Settings > Notifications > Email), not in git:
+
+| Setting | Value |
+|---|---|
+| Sender | `Nikflix Requests <noreply@nikflix.ca>` |
+| SMTP | `smtp.fastmail.com`, port `587`, STARTTLS (Require TLS on) |
+| Login | The Fastmail account, with Seerr's own Fastmail app password (SMTP access only) |
+| Types | Pending, approved, auto-approved, declined, available, failed, and the four issue events |
+
+Each user's email address comes from their authentik account. On
+2026-12-05, the addresses of the 11 users that had none (their Jellyfin
+username was in the field) were copied from authentik, matched by
+username. Users can turn emails off in their own Seerr settings.
+
+After a rebuild, set these again. If the app password is lost, delete it
+in Fastmail and create a new one. Do not reuse authentik's or Helpdesk's.
+
 ### Request router
 
 Seerr sends each request to its default server. Seerr's own override
