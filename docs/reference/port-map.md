@@ -72,8 +72,9 @@ its default name.
 | krypton, xenon, radon, oganesson | HP EliteDesk 800 Mini, planned nodes | `192.168.10.40`-`.70` (planned) | Not connected | Rack 1, U12-U15 |
 | `mercury` | Proxmox host for the servers outside the cluster (10G Silicom NIC) | `192.168.50.100` | Gateway SFP+ 2 | Not in Rack 1 or 2 |
 | Mac mini M4 | Jellyfin | `192.168.50.155` (reserved) | Core port 1 (10G) | Rack 2, U1-U2 |
-| Pi-hole | LAN DNS | `192.168.1.127` (reserved) | Flex 2.5G 8 PoE port 2 | Not verified |
-| Home Assistant | Home automation | `192.168.40.33` | Flex 2.5G 8 PoE port 1 | Not verified |
+| Pi-hole | Raspberry Pi 5 (4 GB, PoE), LAN DNS | `192.168.1.127` (reserved) | Flex 2.5G 8 PoE port 2 | Not verified |
+| Pi-hole secondary × 2 (planned) | Raspberry Pi 5 (2 GB, PoE), backup LAN DNS | TBD (VLAN 1) | Flex 2.5G 8 PoE, ports TBD | Not verified |
+| Home Assistant | Raspberry Pi 4 (4 GB, PoE), home automation | `192.168.40.33` | Flex 2.5G 8 PoE port 1 | Not verified |
 | Minisforum MS-03 | Target NAS host | - | Not connected | Rack 2, U3-U4 |
 
 VMs on `mercury` that the lab depends on: the OpenMediaVault NAS
@@ -225,9 +226,13 @@ UniFi shows only the two devices above.
 - [ ] **helium RAM does not match.** The live node reports 15.5 GiB. Rack
       1 lists U9 with one 8 GB module. Correct the rack page.
 - [ ] Record `mercury` (rack, hardware) and its VMs.
-- [ ] Record where the Pi-hole and Home Assistant hosts are, and what the
-      Raspberry Pis in Rack 1 do (UniFi sees none of them on the Flex PoE
-      switch).
+- [x] Record the Pi-hole and Home Assistant hardware (2026-12-05). See
+      [Raspberry Pi hosts](../hardware/rack-1-compute.md#raspberry-pi-hosts).
+- [ ] Record the rack position of the Pi-hole and Home Assistant hosts,
+      and what the other Raspberry Pis in Rack 1 do (UniFi sees none of
+      them on the Flex PoE switch).
+- [ ] Add the two planned Pi-hole secondaries: reserve their addresses on
+      VLAN 1, pick their `r1-services` ports, and set up Nebula Sync.
 - [ ] Follow the [VLAN migration](networking.md#migration-from-todays-unifi-setup):
       IoT from 40 to 30, Guest on 40, household devices off VLAN 1, then
       the firewall zones.
