@@ -116,14 +116,6 @@ global:
           key: VIKUNJA_OAUTH_CLIENT_SECRET
     # Frappe Helpdesk - own SopsSecret (../manifests/secrets/helpdesk-oidc.yaml).
     # optional, so authentik still starts if it syncs before the Secret.
-    # ntfy publisher token for the notifications.yaml blueprint - own
-    # SopsSecret (../manifests/secrets/authentik-ntfy.yaml).
-    - name: NTFY_AUTHENTIK_TOKEN
-      valueFrom:
-        secretKeyRef:
-          name: authentik-ntfy
-          key: NTFY_AUTHENTIK_TOKEN
-          optional: true
     # Gotify token of the lab application "authentik" for the
     # notifications.yaml blueprint - SopsSecret ../manifests/secrets/gotify-senders.yaml.
     - name: GOTIFY_AUTHENTIK_TOKEN
@@ -2555,10 +2547,10 @@ additionalObjects:
               negate: false
               enabled: true
               timeout: 30
-      # Notifications to ntfy (topic lab-auth): configuration errors,
-      # exceptions, system exceptions and update notices, for the
+      # Notifications to Gotify (lab application "authentik"): configuration
+      # errors, exceptions, system exceptions and update notices, for the
       # authentik Admins group. A webhook transport with two mappings
-      # (ntfy JSON body, Bearer token header). Own rule rather than an
+      # (Gotify JSON body, Bearer token header). Own rule rather than an
       # edit to the default-notify-* rules, which authentik's built-in
       # events blueprint manages.
       notifications.yaml: |

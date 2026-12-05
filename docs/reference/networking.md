@@ -521,14 +521,15 @@ proxy can reach every internal network today. That is the gap
 | `auth.nikflix.ca` | authentik (sign-in, password reset, account settings) | Traefik `192.168.10.240:80` → `authentik-server` | Through Nginx Proxy Manager. Users and the Helpdesk login use this name |
 | `help.nikflix.ca` | Frappe Helpdesk | Traefik `192.168.10.240:80` → `helpdesk:8080` | Through Nginx Proxy Manager. Login with authentik only: Frappe's password form is off |
 | `request.nikflix.ca` | Seerr | Traefik `192.168.10.240:80` → `seerr:5055` | Through Nginx Proxy Manager. Seerr's own login (Jellyfin accounts), no forward-auth |
-| `ntfy.nikflix.ca` | ntfy (push notifications) | Traefik `192.168.10.240:80` → `ntfy:80` | Through Nginx Proxy Manager (2026-12-05), WebSockets on. ntfy's own login only: anonymous access denied, no sign-up, rate-limited per client IP |
-| `notify.nikflix.ca` | ntfy-provisioner (notifications self-service page) | Traefik `192.168.10.240:80` → `ntfy-provisioner:80` | Through Nginx Proxy Manager. Sign-in with authentik (OIDC); users set their ntfy password here |
+| `gotify.nikflix.ca` | Gotify (push notifications) | Traefik `192.168.10.240:80` → `gotify:80` | Through Nginx Proxy Manager, WebSockets on. Sign-in with authentik (OIDC) |
+| `igotify.nikflix.ca` | iGotify Notification Assistant (iPhones) | Traefik `192.168.10.240:80` → `igotify:80` | Through Nginx Proxy Manager, WebSockets on |
+| `notify.nikflix.ca` | gotify-bridge (notifications setup page) | Traefik `192.168.10.240:80` → `gotify-bridge:80` | Through Nginx Proxy Manager. Sign-in through Gotify's OIDC flow |
 | `rewind.nikflix.ca` | Rewindarr | Traefik `192.168.10.240:80` → `rewindarr:8383` | Through Nginx Proxy Manager (published 2026-12-05). Rewindarr's own sign-in, no forward-auth |
 | `nikflix.ca` (planned) | Jellyfin | Mac mini (`192.168.50.155`), port `8096` | Jellyfin handles its own login, so its apps keep working. The proxy does not add authentik forward-auth |
 
 ### Public cluster apps on nikflix.ca
 
-`auth`, `help`, `request`, `rewind`, `ntfy` and `notify.nikflix.ca` reach the cluster through Nginx
+`auth`, `help`, `request`, `rewind`, `gotify`, `igotify` and `notify.nikflix.ca` reach the cluster through Nginx
 Proxy Manager:
 
 1. Cloudflare `A` records (DNS only) point the names at the WAN IP.

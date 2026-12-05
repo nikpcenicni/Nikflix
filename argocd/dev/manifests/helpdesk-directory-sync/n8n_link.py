@@ -15,7 +15,7 @@ so they come back by themselves after a site rebuild):
             n8n reads the ticket itself;
           - "Ticket reply" and "Ticket status": an agent reply, or a ticket
             set to Resolved / Closed, so n8n can notify the requester on
-            their personal ntfy topic.
+            their Gotify application "Nikflix" (via gotify-bridge).
 
 If the helpdesk-n8n Secret is not there yet, it does nothing.
 See docs/operations/helpdesk-requests.md.
@@ -44,7 +44,7 @@ WEBHOOKS = {
                                "helpdesk-invite-user", TICKET_JSON),
     "n8n: Family group change": ("HD Ticket", "after_insert", request("Family group change"),
                                  "helpdesk-family-group", TICKET_JSON),
-    # Personal notifications (ntfy topic u-<username>): agent replies, and
+    # Personal notifications (Gotify, via gotify-bridge): agent replies, and
     # tickets set to Resolved or Closed.
     "n8n: Ticket reply": ("Communication", "after_insert",
                           'doc.reference_doctype == "HD Ticket" and doc.sent_or_received == "Sent"',

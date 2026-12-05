@@ -114,28 +114,9 @@ spec:
             matchLabels:
               kubernetes.io/metadata.name: homepage
 ---
-# Notifications: publish to ntfy in cluster
-# (http://ntfy.ntfy.svc.cluster.local). See ntfy.yaml.
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: allow-ntfy-egress
-  namespace: media
-spec:
-  podSelector: {}
-  policyTypes: [Egress]
-  egress:
-    - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: ntfy
-      ports:
-        - port: 8080
-          protocol: TCP
----
 # Seerr <-> n8n: Seerr's webhook sends request and issue updates to n8n,
 # which reads the request from Seerr's API to find the requester and sends
-# them a personal ntfy notification.
+# them a personal Gotify notification (through gotify-bridge).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

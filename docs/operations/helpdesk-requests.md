@@ -109,7 +109,7 @@ sequenceDiagram
   actor R as Requester
   participant HD as Helpdesk
   participant N as n8n
-  participant P as ntfy (lab-approvals)
+  participant P as Gotify (Approvals)
   actor A as Admin
   participant AK as authentik
   R->>HD: submits the form
@@ -129,9 +129,11 @@ sequenceDiagram
    email already have an account, does the family group exist, are the
    picked accounts real. Problems show with ⚠ in the notification and
    on the form. They do not stop the request: you decide.
-2. **You get a push** on the ntfy topic `lab-approvals`. Subscribe to it
-   in the ntfy app as `nik` (see [Get notifications](../tutorials/notifications.md)).
-   **Review** opens the approval form. It is on `n8n.lab.pcenicni.dev`,
+2. **You get a push** in your Gotify *Lab alerts* application, titled
+   `[Approvals] Approve: …?`. Set it up once at `notify.nikflix.ca` (see
+   [Get notifications](../tutorials/notifications.md)). Tapping it opens
+   the approval form.
+   It is on `n8n.lab.pcenicni.dev`,
    so only Lab Admins can open it (authentik forward-auth), and the link
    is signed for this one request.
 3. **You approve or deny.** For an invite you can change the suggested
@@ -149,7 +151,7 @@ sequenceDiagram
 - **Part of a request failed**, or *Anyone else* has names: n8n does the
   rest, lists what is left in an internal comment and a "Partly done"
   push, and leaves the ticket *Open*. Finish it by hand (below).
-- **A workflow failed:** you get an "n8n failed" push with a link to the
+- **A workflow failed:** you get an `[Approvals] n8n failed` push with a link to the
   execution. The ticket has a comment with what was already done.
 
 ### What n8n may do in authentik

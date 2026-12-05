@@ -78,7 +78,8 @@ APPS = {
     # household apps
     "homepage": ("apps", "Admin dashboard for every app"),
     "vikunja": ("apps", "Task manager"),
-    "ntfy": ("apps", "Push notifications for alerts and apps"),
+    "gotify": ("apps", "Push notifications for alerts, approvals and users"),
+    "n8n": ("apps", "Self-service approvals for Help Desk requests"),
     "authentik-branding": ("platform", "authentik login branding assets"),
     "helpdesk": ("apps", "Ticketing (Frappe Helpdesk)"),
     "opengym": ("apps", "Workout tracker"),
