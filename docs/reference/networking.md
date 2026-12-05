@@ -582,6 +582,7 @@ proxy can reach every internal network today. That is the gap
 | `notify.nikflix.ca` | Gotify (push notifications); `/setup` is gotify-bridge's setup page | Traefik `192.168.10.240:80` → `gotify:80`, `/setup` → `gotify-bridge:80` | Through Nginx Proxy Manager, WebSockets on. Sign-in with authentik (OIDC) |
 | `inotify.nikflix.ca` | iGotify Notification Assistant (iPhones) | Traefik `192.168.10.240:80` → `igotify:80` | Through Nginx Proxy Manager, WebSockets on |
 | `rewind.nikflix.ca` | Rewindarr | Traefik `192.168.10.240:80` → `rewindarr:8383` | Through Nginx Proxy Manager (published 2026-12-05). Rewindarr's own sign-in, no forward-auth |
+| `pcenicni.ca` | Redirect to `https://request.nikflix.ca/` (302) | Traefik `192.168.10.240:80`, Middleware `media/pcenicni-ca-to-request` | Through Nginx Proxy Manager (its existing `pcenicni.ca` proxy host). The Ingress is in `public-nikflix-ca.yaml` |
 | `nikflix.ca` (planned) | Jellyfin | Mac mini (`192.168.50.155`), port `8096` | Jellyfin handles its own login, so its apps keep working. The proxy does not add authentik forward-auth |
 
 ### Public cluster apps on nikflix.ca

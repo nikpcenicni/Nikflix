@@ -109,3 +109,42 @@ spec:
                 name: rewindarr
                 port:
                   number: 8383
+---
+# pcenicni.ca (the bare legacy domain) sends visitors to Seerr at
+# request.nikflix.ca. NPM already has a proxy host for pcenicni.ca (its own
+# Let's Encrypt certificate) that forwards to Traefik's web entrypoint; this
+# Ingress answers it with a redirect instead of Traefik's 404. Temporary
+# (302), so browsers do not cache it and the domain can be pointed
+# elsewhere later. The path is dropped: every URL goes to the Seerr home.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: pcenicni-ca-to-request
+  namespace: media
+spec:
+  redirectRegex:
+    regex: ^https?://[^/]+(/.*)?$
+    replacement: https://request.nikflix.ca/
+    permanent: false
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: pcenicni-ca-redirect
+  namespace: media
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.middlewares: media-pcenicni-ca-to-request@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: pcenicni.ca
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: seerr
+                port:
+                  number: 5055
