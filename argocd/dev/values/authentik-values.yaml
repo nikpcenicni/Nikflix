@@ -1084,6 +1084,27 @@ additionalObjects:
               policy_engine_mode: any
               meta_launch_url: "https://maintainerr.lab.pcenicni.dev"
 
+          - model: authentik_providers_proxy.proxyprovider
+            id: provider-tracearr
+            identifiers:
+              name: "Tracearr"
+            attrs:
+              name: "Tracearr"
+              mode: forward_single
+              external_host: "https://tracearr.lab.pcenicni.dev"
+              authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+              invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+          - model: authentik_core.application
+            id: application-tracearr
+            identifiers:
+              slug: tracearr
+            attrs:
+              name: Tracearr
+              slug: tracearr
+              provider: !KeyOf provider-tracearr
+              policy_engine_mode: any
+              meta_launch_url: "https://tracearr.lab.pcenicni.dev"
+
           - model: authentik_outposts.outpost
             id: outpost-media-forward-auth
             identifiers:
@@ -1108,6 +1129,7 @@ additionalObjects:
                 - !Find [authentik_providers_proxy.proxyprovider, [name, "Homepage"]]
                 - !Find [authentik_providers_proxy.proxyprovider, [name, "WireGuard"]]
                 - !Find [authentik_providers_proxy.proxyprovider, [name, "Maintainerr"]]
+                - !Find [authentik_providers_proxy.proxyprovider, [name, "Tracearr"]]
           # --- Application access (who may sign in, and where it shows) -----
           # One expression policy per kind of app, bound alone to each app, so
           # an app is open only if BOTH hold:
@@ -1222,6 +1244,15 @@ additionalObjects:
           - model: authentik_policies.policybinding
             identifiers:
               target: !Find [authentik_core.application, [slug, maintainerr]]
+              policy: !KeyOf policy-nikflix-access-lab-admins
+            attrs:
+              order: 0
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, tracearr]]
               policy: !KeyOf policy-nikflix-access-lab-admins
             attrs:
               order: 0
@@ -1551,6 +1582,11 @@ additionalObjects:
           - model: authentik_core.application
             identifiers:
               slug: maintainerr
+            attrs:
+              group: Media
+          - model: authentik_core.application
+            identifiers:
+              slug: tracearr
             attrs:
               group: Media
           - model: authentik_core.application
