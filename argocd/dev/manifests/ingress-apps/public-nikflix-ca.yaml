@@ -1,0 +1,84 @@
+# Public names on nikflix.ca, reachable from the internet.
+#
+# Path: Internet -> WAN TCP 80/443 -> Nginx Proxy Manager (192.168.60.20,
+# DMZ VLAN 60) -> Traefik web entrypoint (192.168.10.240:80, plain HTTP)
+# -> app. NPM terminates TLS with its own Let's Encrypt certificates
+# (HTTP-01), so these Ingresses have no tls section and listen only on
+# `web`. Traefik trusts NPM's X-Forwarded-* headers (traefik-values.yaml).
+#
+# Outside this repo (by hand):
+#   - Cloudflare: A records auth/help/request.nikflix.ca -> WAN IP, DNS only.
+#   - NPM: one proxy host per name -> http://192.168.10.240:80, WebSockets
+#     on, Force SSL, HSTS, Let's Encrypt certificate.
+#   - Pi-hole: local records for the three names -> 192.168.60.20, so LAN
+#     clients take the same path and get the same certificate.
+#
+# The *.lab.pcenicni.dev Ingresses stay as they are for LAN/admin use.
+# See docs/reference/networking.md#published-services.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: authentik-public
+  namespace: authentik
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: auth.nikflix.ca
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: authentik-server
+                port:
+                  name: http
+---
+# Frappe serves its single site whatever the Host header is
+# (helpdesk-values.yaml), so no second site is needed. Port 8080 is the
+# chart's nginx, which also proxies socket.io.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: helpdesk-public
+  namespace: helpdesk
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: help.nikflix.ca
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: helpdesk
+                port:
+                  number: 8080
+---
+# Seerr has its own login (Jellyfin accounts) and no forward-auth, the same
+# as on seerr.lab.pcenicni.dev.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: seerr-public
+  namespace: media
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: request.nikflix.ca
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: seerr
+                port:
+                  number: 5055
