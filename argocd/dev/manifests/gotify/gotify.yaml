@@ -1,0 +1,126 @@
+# Gotify server 3.x. SQLite on a local-path volume.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: gotify-data
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gotify
+  labels:
+    app.kubernetes.io/name: gotify
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: gotify
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: gotify
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gotify
+          image: docker.io/gotify/server:3.2.0
+          env:
+            - name: TZ
+              value: Etc/UTC
+            - name: GOTIFY_SERVER_PORT
+              value: "8080"
+            # Accounts come from authentik, not from the sign-up form.
+            - name: GOTIFY_REGISTRATION
+              value: "false"
+            # Built-in admin `lab`: owns the lab sender applications and is
+            # the break-glass login. Password: GOTIFY_DEFAULTUSER_PASS.
+            - name: GOTIFY_DEFAULTUSER_NAME
+              value: lab
+            # OIDC with authentik (application "Gotify"). Client ID and
+            # secret come from the gotify Secret (GOTIFY_OIDC_CLIENTID/
+            # CLIENTSECRET). Discovery and token exchange go to the public
+            # authentik name, like Helpdesk's login.
+            - name: GOTIFY_OIDC_ENABLED
+              value: "true"
+            - name: GOTIFY_OIDC_ISSUER
+              value: https://auth.nikflix.ca/application/o/gotify/
+            - name: GOTIFY_OIDC_REDIRECTURL
+              value: https://gotify.nikflix.ca/auth/oidc/callback
+            - name: GOTIFY_OIDC_AUTOREGISTER
+              value: "true"
+            - name: GOTIFY_OIDC_USERNAMECLAIM
+              value: preferred_username
+            - name: GOTIFY_OIDC_SCOPES
+              value: openid,profile,email
+            - name: GOTIFY_OIDC_IDP_NAME
+              value: Nikflix
+            # authentik's profile scope has the `groups` claim. Every
+            # authentik user may sign in; these two groups are admins.
+            - name: GOTIFY_OIDC_GROUPS_CLAIM
+              value: groups
+            - name: GOTIFY_OIDC_GROUPS_ADMIN
+              value: authentik Admins,Lab Admins
+          envFrom:
+            - secretRef:
+                name: gotify
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: gotify-data
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gotify
+  labels:
+    app.kubernetes.io/name: gotify
+spec:
+  selector:
+    app.kubernetes.io/name: gotify
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

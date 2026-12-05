@@ -1,0 +1,41 @@
+# Public names (Traefik `web`, behind Nginx Proxy Manager like the other
+# nikflix.ca names - see ../ingress-apps/public-nikflix-ca.yaml), and the
+# LAN name for Gotify. Each NPM proxy host needs Websockets Support on.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: gotify-public
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: gotify.nikflix.ca
+      http:
+        paths:
+          - {path: /, pathType: Prefix, backend: {service: {name: gotify, port: {name: http}}}}
+    - host: igotify.nikflix.ca
+      http:
+        paths:
+          - {path: /, pathType: Prefix, backend: {service: {name: igotify, port: {name: http}}}}
+    - host: notify.nikflix.ca
+      http:
+        paths:
+          - {path: /, pathType: Prefix, backend: {service: {name: gotify-bridge, port: {name: http}}}}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: gotify-lab
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: gotify.lab.pcenicni.dev
+      http:
+        paths:
+          - {path: /, pathType: Prefix, backend: {service: {name: gotify, port: {name: http}}}}
+  tls:
+    - hosts: [gotify.lab.pcenicni.dev]
+      secretName: gotify-lab-tls

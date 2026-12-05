@@ -1,0 +1,94 @@
+# iGotify Notification Assistant (github.com/androidseb25/iGotify-Notification-Assistent).
+# The iGotify iOS app registers each device here; the assistant watches
+# that user's Gotify stream and pushes through SecNtfy to Apple's APNs.
+# Registrations are kept in /app/data.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: igotify-data
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: igotify
+  labels:
+    app.kubernetes.io/name: igotify
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: igotify
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: igotify
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: igotify
+          image: ghcr.io/androidseb25/igotify-notification-assist:v1.6.1.0
+          env:
+            # The Gotify URL users type in the app | the address the
+            # assistant uses to check their tokens (inside the cluster).
+            - name: GOTIFY_REGISTRATION_URLS
+              value: "https://gotify.nikflix.ca|http://gotify.gotify.svc.cluster.local"
+            - name: ENABLE_CONSOLE_LOG
+              value: "true"
+            - name: ENABLE_SCALAR_UI
+              value: "false"
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /Version, port: http}
+            periodSeconds: 15
+          livenessProbe:
+            httpGet: {path: /Version, port: http}
+            initialDelaySeconds: 30
+            periodSeconds: 60
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: igotify-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: igotify
+  labels:
+    app.kubernetes.io/name: igotify
+spec:
+  selector:
+    app.kubernetes.io/name: igotify
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

@@ -163,26 +163,19 @@ global:
           name: authentik-n8n
           key: N8N_AUTHENTIK_TOKEN
           optional: true
-    # ntfy-provisioner: its read-only directory token, and the client of the
-    # "Notifications" OAuth2 provider - own SopsSecret
-    # (../manifests/secrets/ntfy-provisioner.yaml).
-    - name: NTFY_PROVISIONER_AK_TOKEN
+    # Gotify's OAuth2 client (application "Notifications", slug gotify) -
+    # own SopsSecret (../manifests/secrets/gotify.yaml).
+    - name: GOTIFY_OAUTH_CLIENT_ID
       valueFrom:
         secretKeyRef:
-          name: authentik-ntfy-provisioner
-          key: NTFY_PROVISIONER_AK_TOKEN
+          name: authentik-gotify
+          key: GOTIFY_OAUTH_CLIENT_ID
           optional: true
-    - name: NOTIFY_OAUTH_CLIENT_ID
+    - name: GOTIFY_OAUTH_CLIENT_SECRET
       valueFrom:
         secretKeyRef:
-          name: authentik-ntfy-provisioner
-          key: NOTIFY_OAUTH_CLIENT_ID
-          optional: true
-    - name: NOTIFY_OAUTH_CLIENT_SECRET
-      valueFrom:
-        secretKeyRef:
-          name: authentik-ntfy-provisioner
-          key: NOTIFY_OAUTH_CLIENT_SECRET
+          name: authentik-gotify
+          key: GOTIFY_OAUTH_CLIENT_SECRET
           optional: true
     # Harbor - add HARBOR_OAUTH_CLIENT_ID and HARBOR_OAUTH_CLIENT_SECRET to
     # authentik-oauth-clients.yaml via `sops` before deploying harbor.yaml.
@@ -807,47 +800,58 @@ additionalObjects:
               expiring: false
               key: !Env HELPDESK_DIRECTORY_TOKEN
               description: "Helpdesk directory sync (read-only)"
-          # ntfy-provisioner (../manifests/ntfy-provisioner/) reads every
-          # account to create its ntfy account. Same read-only role.
-          - model: authentik_core.user
-            id: user-ntfy-provisioner
+          # Old ntfy self-service (replaced by Gotify): delete its objects.
+          - model: authentik_core.application
+            state: absent
             identifiers:
-              username: ntfy-provisioner
-            attrs:
-              username: ntfy-provisioner
-              name: ntfy provisioner
-              type: service_account
-              path: goauthentik.io/service-accounts
-              is_active: true
-              roles:
-                - !Find [authentik_rbac.role, [name, Helpdesk directory reader]]
-          - model: authentik_core.token
-            identifiers:
-              identifier: ntfy-provisioner
-            attrs:
-              identifier: ntfy-provisioner
-              user: !KeyOf user-ntfy-provisioner
-              intent: api
-              expiring: false
-              key: !Env NTFY_PROVISIONER_AK_TOKEN
-              description: "ntfy-provisioner directory sync (read-only)"
-          # "Notifications": the self-service page https://notify.nikflix.ca
-          # (ntfy-provisioner) signs users in here. No policy binding, like
-          # Helpdesk: every user may open it, and it shows on both logins.
+              slug: notifications
           - model: authentik_providers_oauth2.oauth2provider
-            id: provider-notifications
+            state: absent
             identifiers:
               name: "Notifications"
+          - model: authentik_core.token
+            state: absent
+            identifiers:
+              identifier: ntfy-provisioner
+          - model: authentik_core.user
+            state: absent
+            identifiers:
+              username: ntfy-provisioner
+          # --- Gotify (push notifications) -------------------------------
+          # Gotify signs users in here (OIDC with PKCE); accounts are
+          # created on first sign-in. Redirect URIs:
+          #   - the web app;
+          #   - gotify://oidc/callback - the Gotify Android app;
+          #   - igotify://... - the iGotify iOS app (its exact callback is
+          #     not documented, so any igotify:// path; a custom scheme only
+          #     opens that app);
+          #   - https://notify.nikflix.ca/callback - gotify-bridge's setup
+          #     page, which uses Gotify's native-app flow.
+          # No policy binding, like Helpdesk: every user may sign in, on
+          # both logins. Gotify makes authentik Admins and Lab Admins admins
+          # (groups claim, include_claims_in_id_token).
+          - model: authentik_providers_oauth2.oauth2provider
+            id: provider-gotify
+            identifiers:
+              name: "Gotify"
             attrs:
-              name: "Notifications"
+              name: "Gotify"
               authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
               invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
               client_type: confidential
               grant_types:
                 - authorization_code
-              client_id: !Env NOTIFY_OAUTH_CLIENT_ID
-              client_secret: !Env NOTIFY_OAUTH_CLIENT_SECRET
+                - refresh_token
+              client_id: !Env GOTIFY_OAUTH_CLIENT_ID
+              client_secret: !Env GOTIFY_OAUTH_CLIENT_SECRET
+              include_claims_in_id_token: true
               redirect_uris:
+                - url: "https://gotify.nikflix.ca/auth/oidc/callback"
+                  matching_mode: strict
+                - url: "gotify://oidc/callback"
+                  matching_mode: strict
+                - url: "^igotify://[A-Za-z0-9/._-]*$"
+                  matching_mode: regex
                 - url: "https://notify.nikflix.ca/callback"
                   matching_mode: strict
               signing_key: !Find [authentik_crypto.certificatekeypair, [name, "authentik Self-signed Certificate"]]
@@ -856,17 +860,17 @@ additionalObjects:
                 - !Find [authentik_providers_oauth2.scopemapping, [scope_name, email]]
                 - !Find [authentik_providers_oauth2.scopemapping, [scope_name, profile]]
           - model: authentik_core.application
-            id: application-notifications
+            id: application-gotify
             identifiers:
-              slug: notifications
+              slug: gotify
             attrs:
               name: Notifications
-              slug: notifications
+              slug: gotify
               group: Apps
-              provider: !KeyOf provider-notifications
+              provider: !KeyOf provider-gotify
               policy_engine_mode: any
               meta_launch_url: "https://notify.nikflix.ca"
-              meta_description: "Get notifications on your phone (ntfy)"
+              meta_description: "Get notifications on your phone (Gotify)"
           # n8n (self-service approvals): carries out approved Helpdesk
           # requests. Least privilege:
           #   - global: view users and groups, create users and groups;

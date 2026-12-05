@@ -1,17 +1,7 @@
-# ntfy-provisioner - ntfy accounts for every active authentik account, and
-# the self-service page https://notify.nikflix.ca. See provisioner.py.
-# ../../apps/ntfy-provisioner.yaml deploys this.
+# ntfy-provisioner is replaced by gotify-bridge (../gotify/). Its resources
+# are empty so ArgoCD prunes them; this folder and its Application are
+# removed together with ntfy.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: ntfy
-resources:
-  - deployment.yaml
-  - service.yaml
-  - ingress.yaml
-configMapGenerator:
-  - name: ntfy-provisioner
-    files:
-      - provisioner.py
-generatorOptions:
-  labels:
-    app.kubernetes.io/name: ntfy-provisioner
+resources: []
