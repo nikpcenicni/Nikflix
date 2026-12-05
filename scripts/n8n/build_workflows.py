@@ -22,7 +22,7 @@ application "Nikflix", through gotify-bridge (see notifyUser):
     Notify: Seerr request updates      request and issue updates
 
 A thrown error runs "Alert: workflow failed", which sends a Gotify push.
-See docs/operations/helpdesk-requests.md.
+See docs/services/help-desk-requests.md.
 """
 
 import json

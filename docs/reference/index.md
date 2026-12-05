@@ -23,6 +23,13 @@ design write-ups.</p>
 
     What each folder holds, and which files are git-ignored secrets.
 
+-   :material-pencil-ruler:{ .lg .middle } **[Writing the docs](writing-docs.md)**
+
+    ---
+
+    Where each kind of content goes: this site, folder READMEs, or the
+    Help Desk knowledge base.
+
 -   :material-server:{ .lg .middle } **[Proxmox architecture](architecture/proxmox.md)**
 
     ---

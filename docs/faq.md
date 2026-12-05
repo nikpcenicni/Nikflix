@@ -48,8 +48,11 @@ that are still open.</p>
     **Change for your lab** box in the [build tutorial](tutorials/build/index.md).
 
 ??? question "How do I get into an app from outside the house?"
-    Connect to the WireGuard VPN (`wg.lab.pcenicni.dev` makes peer
-    configs). No web app is exposed to the internet.
+    Users reach the public services on `nikflix.ca` (Jellyfin, Requests,
+    Rewind, Help Desk, notifications, and the account page). See
+    [Services](services/index.md). For the admin apps on
+    `*.lab.pcenicni.dev`, connect to the WireGuard VPN
+    (`wg.lab.pcenicni.dev` makes peer configs).
 
 ??? question "A Renovate update broke an app. What now?"
     Revert the merge commit on `main`. ArgoCD rolls the app back within

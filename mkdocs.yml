@@ -94,6 +94,17 @@ markdown_extensions:
           class: mermaid
           format: !!python/name:pymdownx.superfences.fence_code_format
 
+plugins:
+  - search
+  - redirects:
+      redirect_maps:
+        operations/media-stack.md: services/media-stack.md
+        operations/helpdesk-requests.md: services/help-desk-requests.md
+        reference/architecture/notifications.md: services/notifications.md
+
+not_in_nav: |
+  hardware/rack-template.md
+
 nav:
   - Home: index.md
   - Explore: explore/index.md
@@ -107,10 +118,12 @@ nav:
       - Platform: current/platform.md
       - Security: current/security.md
       - Apps: current/apps.md
-  - Roadmap: roadmap.md
-  - Future stack:
-      - future/index.md
-      - Production cluster: future/production.md
+  - Services:
+      - services/index.md
+      - Help Desk: services/help-desk.md
+      - Help Desk requests: services/help-desk-requests.md
+      - Notifications (Gotify): services/notifications.md
+      - Media stack settings: services/media-stack.md
   - Tutorials:
       - tutorials/index.md
       - Build the lab:
@@ -131,18 +144,21 @@ nav:
       - operations/index.md
       - Disaster recovery: operations/disaster-recovery.md
       - Maintenance: operations/maintenance.md
-      - Media stack settings: operations/media-stack.md
-      - authentik user migration: operations/authentik-user-migration.md
-      - Help desk requests: operations/helpdesk-requests.md
-      - Cilium migration: operations/cilium-migration.md
+      - Completed migrations:
+          - authentik user migration: operations/authentik-user-migration.md
+          - Cilium migration: operations/cilium-migration.md
   - Reference:
       - reference/index.md
       - Networking: reference/networking.md
       - Port and VLAN map: reference/port-map.md
       - Repository layout: reference/repository.md
+      - Writing the docs: reference/writing-docs.md
       - Architecture:
           - Proxmox cluster: reference/architecture/proxmox.md
           - Talos and Kubernetes: reference/architecture/talos.md
           - Media stack: reference/architecture/media-stack.md
-          - Notifications: reference/architecture/notifications.md
-  - Questions: faq.md
+  - Project:
+      - Roadmap: roadmap.md
+      - Future stack: future/index.md
+      - Production cluster: future/production.md
+      - Questions: faq.md

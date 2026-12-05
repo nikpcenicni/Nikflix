@@ -5,7 +5,7 @@ created, so this deletes each lab application (owned by the built-in admin
 `lab`) and creates it again. Every sender that uses the old tokens stops
 working until it gets the new ones: run this only when setting Gotify up,
 or after losing the tokens. Then put the tokens into the SopsSecrets and
-the apps (see docs/tutorials/notifications.md, "Lab sender tokens").
+the apps (see docs/services/notifications.md, "Lab senders").
 
 Runs in the gotify-bridge pod (Python, reaches Gotify). The lab password
 comes on the first line of stdin; prints one JSON object {name: token}.

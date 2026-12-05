@@ -429,7 +429,7 @@ comes back.
 Gotify (namespace `gotify`, `https://notify.nikflix.ca`, LAN
 `https://gotify.lab.pcenicni.dev`) is the one place every app sends
 notifications to. People sign in with authentik (OIDC). Architecture and
-how admins send announcements: [Notifications](../docs/reference/architecture/notifications.md).
+how admins send announcements: [Notifications](../docs/services/notifications.md).
 User setup steps are the Help Desk article *Getting notifications on your
 phone* (signed-in users only).
 
@@ -560,7 +560,7 @@ ever fails unexpectedly.
 group-writable. The target is a dedicated `media` group (`1004`), used by
 this stack and the legacy stack. The OpenMediaVault steps (create the user
 and group, fix ownership, change `PGID`, move the legacy stack) are in
-[Media stack settings: NAS user and group](../docs/operations/media-stack.md#nas-user-and-group).
+[Media stack settings: NAS user and group](../docs/services/media-stack.md#nas-user-and-group).
 
 ### Sharing the NAS with another media stack
 
@@ -588,7 +588,7 @@ in git:
 | Sonarr naming (TRaSH, Plex/Emby id style - matches the existing library) | series `{Series TitleYear} {tvdb-{TvdbId}}`, `Season {season:00}`, standard/daily/anime episode formats from TRaSH (anime: absolute number, bit depth, audio languages), multi-episode *Prefixed Range*, smart colon replacement |
 | Radarr naming (TRaSH) | folder `{Movie CleanTitle} ({Release Year}) {tmdb-{TmdbId}}`, file with `{tmdb-}`, `{edition-}`, custom formats, quality, HDR, audio, codec, release group |
 | Sonarr / Radarr media management | rename on, import extra files (`srt`), propers/repacks *Do not prefer* (custom formats decide), hardlinks preferred (copies until the single `/data` export exists) |
-| Anime roots | Sonarr `/data/media/anime`. Radarr `/data/media/movies-anime` is **not added yet**: the NAS folder is `root:root 755`. Fixed by the [NAS user and group](../docs/operations/media-stack.md#nas-user-and-group) steps; then add the root folder |
+| Anime roots | Sonarr `/data/media/anime`. Radarr `/data/media/movies-anime` is **not added yet**: the NAS folder is `root:root 755`. Fixed by the [NAS user and group](../docs/services/media-stack.md#nas-user-and-group) steps; then add the root folder |
 
 qBittorrent skips its WebUI login for the pod network
 (`[WebUI] AuthSubnetWhitelist=10.244.0.0/16` in `qBittorrent.conf`), so
@@ -700,7 +700,7 @@ SABnzbd (Config > Servers).
     existing one.
 - **Tracearr** - moved from the legacy stack (Komodo on the `monitor` VM,
   `192.168.50.110`) on 2026-12-05. See
-  [Media stack settings: Tracearr](../docs/operations/media-stack.md#tracearr).
+  [Media stack settings: Tracearr](../docs/services/media-stack.md#tracearr).
   - `tracearr.lab.pcenicni.dev`, LAN only, authentik forward-auth (Lab
     Admins) plus Tracearr's own login. Other users get Rewinderr, not
     Tracearr.
@@ -713,7 +713,7 @@ SABnzbd (Config > Servers).
   config copied (`/app/config` on its PVC). Users' page: public
   `rewind.nikflix.ca` and LAN `rewind.lab.pcenicni.dev`, own sign-in.
   Reads from the cluster Tracearr. See
-  [Media stack settings: Rewindarr](../docs/operations/media-stack.md#rewindarr).
+  [Media stack settings: Rewindarr](../docs/services/media-stack.md#rewindarr).
 - **Maintainerr** - configured 2026-12-05 (stored in its own database on
   its PVC, not in git):
   - Media server: Jellyfin "Nikflix" (`https://nikflix.ca`; `jellyfin.pcenicni.ca` still works as an alias) and
