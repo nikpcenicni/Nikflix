@@ -207,6 +207,22 @@ fallback: `https://auth.lab.pcenicni.dev/if/flow/default-authentication-flow/`.
 To go back, set the brand's authentication flow to it (*System → Brands*)
 and remove the brand entry from `login-flow.yaml`.
 
+**Branding**, themed after `https://pcenicni.dev`: the brand entry in
+`login-flow.yaml` sets the title `pcenicni.dev`, the logo (the site's
+"p." mark plus the domain), the favicon, the login background and the
+custom CSS (the site's GitHub-dark palette, `#36bcf7` accent, Inter and
+Fira Code, terminal-style `$` heading, bordered card). It follows the
+viewer's light/dark preference, like the site. The files are in the
+`authentik-branding` ConfigMap (`dev/manifests/authentik-branding/`,
+Application `authentik-branding`), mounted into the authentik server at
+`/web/dist/assets/pcenicni` and served as
+`/static/dist/assets/pcenicni/<file>`. The fonts are self-hosted (SIL
+Open Font License), so the login page loads nothing from third parties.
+authentik applies the custom CSS inside each component's shadow DOM,
+where some browsers (Chrome) ignore `@font-face`; they then fall back to
+the system font. The footer link to `pcenicni.dev` is a system setting
+(*System → Settings → Footer links*), not in a blueprint.
+
 ### Who may sign in to what (application access)
 
 Every application is bound to groups in the blueprint (the

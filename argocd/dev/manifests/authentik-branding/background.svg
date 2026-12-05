@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <!-- Login background in the style of https://pcenicni.dev: flat
+       GitHub-dark base, a faint dot grid and two soft accent glows.
+       Switches to the light palette with the viewer's preference. -->
+  <style>
+    .bg { fill: #0d1117; } .dot { fill: #30363d; } .g1 { stop-color: #36bcf7; } .g2 { stop-color: #a5d6ff; }
+    @media (prefers-color-scheme: light) { .bg { fill: #f6f8fa; } .dot { fill: #d0d7de; } .g1 { stop-color: #0b7bb3; } .g2 { stop-color: #0a3069; } }
+  </style>
+  <defs>
+    <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle class="dot" cx="2" cy="2" r="1.4"/>
+    </pattern>
+    <radialGradient id="glow1" cx="18%" cy="12%" r="55%">
+      <stop offset="0" class="g1" stop-opacity="0.22"/>
+      <stop offset="1" class="g1" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="88%" cy="92%" r="50%">
+      <stop offset="0" class="g2" stop-opacity="0.12"/>
+      <stop offset="1" class="g2" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0.35"/>
+    </linearGradient>
+    <mask id="m"><rect width="1920" height="1080" fill="url(#fade)"/></mask>
+  </defs>
+  <rect class="bg" width="1920" height="1080"/>
+  <rect width="1920" height="1080" fill="url(#dots)" mask="url(#m)" opacity="0.55"/>
+  <rect width="1920" height="1080" fill="url(#glow1)"/>
+  <rect width="1920" height="1080" fill="url(#glow2)"/>
+</svg>

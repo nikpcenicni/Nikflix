@@ -135,6 +135,20 @@ server:
       memory: 512Mi
     limits:
       memory: 1Gi
+  # Branding assets (logo, favicon, background, fonts), themed after
+  # https://pcenicni.dev - the authentik-branding ConfigMap
+  # (../manifests/authentik-branding/), served as
+  # /static/dist/assets/pcenicni/<file>. The brand entry in the
+  # login-flow.yaml blueprint below points at them.
+  volumes:
+    - name: branding
+      configMap:
+        name: authentik-branding
+        optional: true
+  volumeMounts:
+    - name: branding
+      mountPath: /web/dist/assets/pcenicni
+      readOnly: true
   # Ingress for authentik itself lives in ../manifests/ingress-apps/, same as
   # every other app's Ingress in this cluster - not the chart's own Ingress.
   ingress:
@@ -1494,8 +1508,8 @@ additionalObjects:
             identifiers:
               slug: nikflix-authentication-flow
             attrs:
-              name: Welcome to authentik!
-              title: Welcome to authentik!
+              name: Sign in to pcenicni.dev
+              title: Sign in to pcenicni.dev
               designation: authentication
               authentication: none
               layout: stacked
@@ -1531,6 +1545,78 @@ additionalObjects:
               domain: authentik-default
             attrs:
               flow_authentication: !KeyOf flow-nikflix-authentication
+              # Branding themed after https://pcenicni.dev. Files are in the
+              # authentik-branding ConfigMap (../manifests/authentik-branding/),
+              # mounted at /web/dist/assets/pcenicni.
+              branding_title: pcenicni.dev
+              branding_logo: /static/dist/assets/pcenicni/logo.svg
+              branding_favicon: /static/dist/assets/pcenicni/favicon.svg
+              branding_default_flow_background: /static/dist/assets/pcenicni/background.svg
+              branding_custom_css: |
+                /* Themed after https://pcenicni.dev (same palette and fonts).
+                   authentik applies this to every component's shadow DOM. Dark is the
+                   default; the light palette follows the viewer's preference or a
+                   light theme chosen in authentik. */
+                @font-face { font-family: "Inter"; font-style: normal; font-weight: 400 700; font-display: swap;
+                  src: url("/static/dist/assets/pcenicni/inter-latin.woff2") format("woff2"); }
+                @font-face { font-family: "Fira Code"; font-style: normal; font-weight: 400 600; font-display: swap;
+                  src: url("/static/dist/assets/pcenicni/fira-code-latin.woff2") format("woff2"); }
+                :root, :host {
+                  --nf-bg: #0d1117; --nf-bg-2: #161b22; --nf-bg-3: #1c2128; --nf-border: #30363d;
+                  --nf-text: #e6edf3; --nf-muted: #8b949e; --nf-accent: #36bcf7; --nf-accent-2: #7dd3fc; --nf-accent-ink: #04121a;
+                  --nf-mono: "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+                  --nf-sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+                  --ak-accent: var(--nf-accent);
+                  --ak-font-family-sans-serif: var(--nf-sans);
+                  --pf-global--FontFamily--sans-serif: var(--nf-sans);
+                  --pf-global--FontFamily--heading--sans-serif: var(--nf-mono);
+                  --pf-global--FontFamily--monospace: var(--nf-mono);
+                  --pf-global--primary-color--100: var(--nf-accent);
+                  --pf-global--primary-color--200: var(--nf-accent-2);
+                  --pf-global--primary-color--dark-100: var(--nf-accent);
+                  --pf-global--link--Color: var(--nf-accent);
+                  --pf-global--link--Color--hover: var(--nf-accent-2);
+                  --pf-global--link--Color--dark: var(--nf-accent);
+                  --pf-global--link--Color--dark--hover: var(--nf-accent-2);
+                  --pf-global--link--Color--light: var(--nf-accent);
+                  --pf-global--link--Color--light--hover: var(--nf-accent-2);
+                  --pf-c-button--m-primary--BackgroundColor: var(--nf-accent);
+                  --pf-c-button--m-primary--hover--BackgroundColor: var(--nf-accent-2);
+                  --pf-c-button--m-primary--focus--BackgroundColor: var(--nf-accent-2);
+                  --pf-c-button--m-primary--active--BackgroundColor: var(--nf-accent-2);
+                  --pf-c-button--m-primary--Color: var(--nf-accent-ink);
+                  --pf-c-button--m-primary--hover--Color: var(--nf-accent-ink);
+                  --pf-c-button--m-primary--focus--Color: var(--nf-accent-ink);
+                  --pf-c-button--m-primary--active--Color: var(--nf-accent-ink);
+                  --ak-dark-background: var(--nf-bg);
+                  --ak-dark-background-light: var(--nf-bg-2);
+                  --ak-dark-background-lighter: var(--nf-bg-3);
+                  --ak-dark-foreground: var(--nf-text);
+                  --ak-dark-foreground-darker: var(--nf-muted);
+                }
+                @media (prefers-color-scheme: light) {
+                  :root, :host { --nf-bg: #ffffff; --nf-bg-2: #f6f8fa; --nf-bg-3: #eaeef2; --nf-border: #d0d7de;
+                    --nf-text: #1f2328; --nf-muted: #59636e; --nf-accent: #0b7bb3; --nf-accent-2: #095f8a; --nf-accent-ink: #ffffff; }
+                }
+                :host([theme="light"]), :root[data-theme="light"] {
+                  --nf-bg: #ffffff; --nf-bg-2: #f6f8fa; --nf-bg-3: #eaeef2; --nf-border: #d0d7de;
+                  --nf-text: #1f2328; --nf-muted: #59636e; --nf-accent: #0b7bb3; --nf-accent-2: #095f8a; --nf-accent-ink: #ffffff;
+                }
+                ::selection { background: var(--nf-accent); color: var(--nf-accent-ink); }
+                /* Login card: the portfolio's card style - bordered, rounded, slightly
+                   translucent over the background. */
+                .pf-c-login__main {
+                  background-color: color-mix(in srgb, var(--nf-bg-2) 90%, transparent) !important;
+                  border: 1px solid var(--nf-border);
+                  border-radius: 12px;
+                  box-shadow: 0 12px 40px rgb(0 0 0 / 0.35);
+                  backdrop-filter: blur(8px);
+                }
+                .pf-c-login__main-header .pf-c-title { font-family: var(--nf-mono); font-weight: 600; letter-spacing: -0.01em; }
+                .pf-c-login__main-header .pf-c-title::before { content: "$ "; color: var(--nf-accent); }
+                .pf-c-button, .pf-c-form-control { border-radius: 8px; }
+                .pf-c-button.pf-m-primary { font-weight: 600; }
+                .pf-c-login__footer, .pf-c-list.pf-m-inline a { color: var(--nf-muted); font-family: var(--nf-mono); font-size: 0.85rem; }
       # Notifications to ntfy (topic lab-auth): configuration errors,
       # exceptions, system exceptions and update notices, for the
       # authentik Admins group. A webhook transport with two mappings

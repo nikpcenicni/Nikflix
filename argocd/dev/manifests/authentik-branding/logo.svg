@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 64" width="330" height="64" role="img" aria-label="pcenicni.dev">
+  <!-- Wordmark for the login page: the pcenicni.dev "p." mark plus the
+       domain in a monospace face. Colours follow the viewer's light or
+       dark preference, like https://pcenicni.dev. -->
+  <style>
+    .t { font: 600 30px "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #e6edf3; }
+    .a { fill: #36bcf7; }
+    @media (prefers-color-scheme: light) { .t { fill: #1f2328; } .a { fill: #0b7bb3; } }
+  </style>
+  <rect width="64" height="64" rx="14" fill="#0d1117"/>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="12.5" fill="none" stroke="#30363d" stroke-width="3"/>
+  <g fill="none" stroke="#36bcf7" stroke-width="7" stroke-linecap="round">
+    <path d="M19 21v31"/>
+    <circle cx="30" cy="31" r="10.5"/>
+  </g>
+  <circle cx="48.5" cy="42.5" r="4.5" fill="#e6edf3"/>
+  <text x="80" y="43" class="t">pcenicni<tspan class="a">.dev</tspan></text>
+</svg>
