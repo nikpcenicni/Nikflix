@@ -6,3 +6,22 @@ ingressClass:
   isDefaultClass: true
 service:
   type: LoadBalancer
+  spec:
+    # Keep the client's source IP (no SNAT to a node IP), so the
+    # forwardedHeaders trust below sees Nginx Proxy Manager's real address.
+    externalTrafficPolicy: Local
+
+# The public *.nikflix.ca names (auth, help, request) come in through Nginx
+# Proxy Manager in the DMZ (192.168.60.20), which terminates TLS and forwards
+# plain HTTP to the web entrypoint. Trust its X-Forwarded-For/-Proto so the
+# apps see the real client IP (authentik's brute-force protection) and know
+# the request was HTTPS. See ../manifests/ingress-apps/public-nikflix-ca.yaml.
+ports:
+  web:
+    forwardedHeaders:
+      trustedIPs:
+        - 192.168.60.20/32
+  websecure:
+    forwardedHeaders:
+      trustedIPs:
+        - 192.168.60.20/32

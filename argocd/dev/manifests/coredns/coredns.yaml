@@ -47,6 +47,10 @@ data:
             192.168.10.240 argocd.lab.pcenicni.dev
             192.168.10.240 grafana.lab.pcenicni.dev
             192.168.10.240 headlamp.lab.pcenicni.dev
+            # Public authentik name: Nginx Proxy Manager holds its TLS
+            # certificate, so pods (Helpdesk's OIDC token exchange) go
+            # through NPM like everyone else, not straight to Traefik.
+            192.168.60.20 auth.nikflix.ca
             fallthrough
         }
         forward . /etc/resolv.conf {

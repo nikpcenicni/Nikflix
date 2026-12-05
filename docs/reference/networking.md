@@ -518,7 +518,33 @@ proxy can reach every internal network today. That is the gap
 | Public name | Service | Internal target | Notes |
 |---|---|---|---|
 | `*.pcenicni.ca` (legacy stack) | Legacy web services | Nginx Proxy Manager `192.168.60.20` | Today's setup |
+| `auth.nikflix.ca` | authentik (sign-in, password reset, account settings) | Traefik `192.168.10.240:80` → `authentik-server` | Through Nginx Proxy Manager. Users and the Helpdesk login use this name |
+| `help.nikflix.ca` | Frappe Helpdesk | Traefik `192.168.10.240:80` → `helpdesk:8080` | Through Nginx Proxy Manager. Login with authentik only: Frappe's password form is off |
+| `request.nikflix.ca` | Seerr | Traefik `192.168.10.240:80` → `seerr:5055` | Through Nginx Proxy Manager. Seerr's own login (Jellyfin accounts), no forward-auth |
 | `nikflix.ca` (planned) | Jellyfin | Mac mini (`192.168.50.155`), port `8096` | Jellyfin handles its own login, so its apps keep working. The proxy does not add authentik forward-auth |
+
+### Public cluster apps on nikflix.ca
+
+`auth`, `help` and `request.nikflix.ca` reach the cluster through Nginx
+Proxy Manager:
+
+1. Cloudflare `A` records (DNS only) point the three names at the WAN IP.
+2. WAN TCP 80 and 443 go to Nginx Proxy Manager (`192.168.60.20`). It
+   holds a Let's Encrypt certificate for each name (HTTP-01), and forwards
+   plain HTTP to Traefik `192.168.10.240:80` with WebSockets on.
+3. Traefik trusts `X-Forwarded-*` from `192.168.60.20` only, and its
+   Service keeps client source IPs (`externalTrafficPolicy: Local`). Thus
+   authentik sees the real client IP.
+4. The Ingresses are in `argocd/dev/manifests/ingress-apps/public-nikflix-ca.yaml`.
+   They listen only on the `web` entrypoint and have no TLS section.
+5. Pi-hole local records send the three names to `192.168.60.20`, so LAN
+   clients take the same path. CoreDNS sends `auth.nikflix.ca` to
+   `192.168.60.20` for pods (Helpdesk's OIDC token exchange).
+
+Helpdesk's authentik login (its Social Login Key, in Frappe's database)
+uses `https://auth.nikflix.ca` as its base URL, and the site's `host_name`
+is `https://help.nikflix.ca`. Seerr's application URL is
+`https://request.nikflix.ca`.
 
 ### Reverse proxy
 
