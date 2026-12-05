@@ -117,6 +117,13 @@ ingress:
       - hosts: ["qbittorrent.lab.pcenicni.dev"]
         secretName: qbittorrent-tls
 
+# Storage follows the TRaSH Guides layout (https://trash-guides.info/File-and-Folder-Structure/):
+# every container sees the NAS under /data - /data/torrents, /data/usenet,
+# /data/media - so a path reported by a download client is the same path in
+# Sonarr/Radarr. Today these are three separate NFS exports mounted side by
+# side, so imports are copies; once the NAS exports the parent directory as
+# one share, swap them for a single /data mount and imports become hardlinks
+# with no app reconfiguration. See ../../README.md "Storage".
 persistence:
   config:
     enabled: true
@@ -136,4 +143,4 @@ persistence:
     advancedMounts:
       main:
         qbittorrent:
-          - path: /torrents
+          - path: /data/torrents

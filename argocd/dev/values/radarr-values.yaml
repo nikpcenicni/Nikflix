@@ -64,6 +64,13 @@ ingress:
       - hosts: ["radarr.lab.pcenicni.dev"]
         secretName: radarr-tls
 
+# Storage follows the TRaSH Guides layout (https://trash-guides.info/File-and-Folder-Structure/):
+# every container sees the NAS under /data - /data/torrents, /data/usenet,
+# /data/media - so a path reported by a download client is the same path in
+# Sonarr/Radarr. Today these are three separate NFS exports mounted side by
+# side, so imports are copies; once the NAS exports the parent directory as
+# one share, swap them for a single /data mount and imports become hardlinks
+# with no app reconfiguration. See ../../README.md "Storage".
 persistence:
   config:
     enabled: true
@@ -80,7 +87,7 @@ persistence:
     server: "192.168.50.105"
     path: /export/torrents
     globalMounts:
-      - path: /torrents
+      - path: /data/torrents
   # SABnzbd's completed downloads land here.
   usenet:
     enabled: true
@@ -88,7 +95,7 @@ persistence:
     server: "192.168.50.105"
     path: /export/usenet
     globalMounts:
-      - path: /usenet
+      - path: /data/usenet
   # The shared library - Radarr's root folder gets set to /media/movies
   # through its own web UI after first sync.
   media:
@@ -97,4 +104,4 @@ persistence:
     server: "192.168.50.105"
     path: /export/media
     globalMounts:
-      - path: /media
+      - path: /data/media

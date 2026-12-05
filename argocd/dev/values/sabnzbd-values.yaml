@@ -64,6 +64,13 @@ ingress:
       - hosts: ["sabnzbd.lab.pcenicni.dev"]
         secretName: sabnzbd-tls
 
+# Storage follows the TRaSH Guides layout (https://trash-guides.info/File-and-Folder-Structure/):
+# every container sees the NAS under /data - /data/torrents, /data/usenet,
+# /data/media - so a path reported by a download client is the same path in
+# Sonarr/Radarr. Today these are three separate NFS exports mounted side by
+# side, so imports are copies; once the NAS exports the parent directory as
+# one share, swap them for a single /data mount and imports become hardlinks
+# with no app reconfiguration. See ../../README.md "Storage".
 persistence:
   config:
     enabled: true
@@ -73,14 +80,14 @@ persistence:
     storageClass: local-path
     globalMounts:
       - path: /config
-  # Mounted at /usenet - the same path Sonarr and Radarr use for this
-  # export - so the paths SABnzbd reports for finished downloads exist
-  # as-is in the arr apps (no remote path mappings). SABnzbd's own folders
-  # (Config > Folders) are /usenet/incomplete and /usenet/completed.
+  # Mounted at /data/usenet - the same path Sonarr and Radarr use - so the
+  # paths SABnzbd reports for finished downloads exist as-is in the arr
+  # apps (no remote path mappings). SABnzbd's own folders (Config >
+  # Folders) are /data/usenet/incomplete and /data/usenet/complete.
   downloads:
     enabled: true
     type: nfs
     server: "192.168.50.105"
     path: /export/usenet
     globalMounts:
-      - path: /usenet
+      - path: /data/usenet
