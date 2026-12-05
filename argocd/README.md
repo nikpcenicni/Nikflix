@@ -367,9 +367,9 @@ Sonarr and Radarr each mount all three, since either can import from
 either download client, then move the finished file into `/media` (see
 [media-stack.md's storage section](../docs/architecture/media-stack.md#storage-shared-nas-library)
 for why the design moves completed downloads into the library instead of
-hardlinking them). Sonarr's and Radarr's own root-folder settings get
-pointed at `/media/tv` and `/media/movies` respectively through their web
-UIs - see "First-time setup" below. `192.168.10.0/24` (the Talos VMs'
+hardlinking them). Sonarr's and Radarr's root folders are `/media/dev/tv`
+and `/media/dev/movies` - see "Sharing the NAS with another media stack"
+below. `192.168.10.0/24` (the Talos VMs'
 actual network) is already permitted on all three exports per
 `/etc/exports` on the NAS - confirm against that file directly if a mount
 ever fails unexpectedly.
@@ -386,6 +386,34 @@ right setgid + group-write pattern:
 chmod -R g+w /srv/mergerfs/Pool/Data/media /srv/mergerfs/Pool/Data/torrents
 chmod g+s /srv/mergerfs/Pool/Data/media /srv/mergerfs/Pool/Data/torrents
 ```
+
+### Sharing the NAS with another media stack
+
+Another media stack (outside this cluster) actively downloads into the
+same exports and owns the existing library (`/media/tv`, `/media/movies`,
+`/usenet/incomplete`, `/torrents/tv`, ...). The dev stack is kept
+separate - its own `dev/` subtree on every share - so the two never share
+an incomplete folder or import into the same library:
+
+| What | Dev cluster path | Where it is set |
+|---|---|---|
+| Library roots | `/media/dev/tv`, `/media/dev/movies` | Sonarr/Radarr root folders; Seerr's server defaults |
+| Torrents | `/torrents/dev/<category>` (`sonarr`, `radarr`), incomplete in `/torrents/dev/incomplete` | qBittorrent default save/temp path, automatic torrent management on |
+| Usenet | `/usenet/dev/incomplete`, `/usenet/dev/completed/<category>` (`tv`, `movies`) | SABnzbd Config > Folders |
+
+Every app mounts each export at the same path (`/torrents`, `/usenet`,
+`/media`), so paths reported by the download clients exist as-is in
+Sonarr/Radarr - no remote path mappings. Note the dev library is a
+separate, initially empty library: dev's Sonarr/Radarr do not see or
+manage the other stack's files.
+
+These folder settings live in each app's own config (PVC), not in git.
+
+qBittorrent skips its WebUI login for the pod network
+(`[WebUI] AuthSubnetWhitelist=10.244.0.0/16` in `qBittorrent.conf`), so
+Sonarr, Radarr and Prowlarr connect without a password - the same
+"authentik is the gate" model as Profilarr. Who can reach port 8080 at
+all is limited by the `media` namespace NetworkPolicies.
 
 ### qBittorrent's VPN sidecar
 
@@ -416,8 +444,14 @@ APIs. That Job did not work well, so this repository removed it.
 Configure each app by hand, once, through its own web UI, after the
 app's Application is healthy:
 
-- **Sonarr** - set the root folder to `/media/tv`.
-- **Radarr** - set the root folder to `/media/movies`.
+Status on 2026-12-04: everything below is done except indexers (add them
+in Prowlarr - they sync to Sonarr and Radarr) and a usenet provider in
+SABnzbd (Config > Servers).
+
+- **Sonarr** - root folder `/media/dev/tv`; download clients qBittorrent
+  (category `sonarr`) and SABnzbd (category `tv`).
+- **Radarr** - root folder `/media/dev/movies`; download clients
+  qBittorrent (category `radarr`) and SABnzbd (category `movies`).
 - **Prowlarr** - add Sonarr and Radarr as Applications. Add qBittorrent
   and SABnzbd as Download Clients. Point each entry at the target app's
   in-cluster Service address: `sonarr.media.svc.cluster.local:8989`,
