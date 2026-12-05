@@ -33,6 +33,13 @@ breaks.</p>
     How the legacy authentik's users and groups were copied, with
     passwords, and how to do it again.
 
+-   :material-ticket-account:{ .lg .middle } **[Help desk requests](helpdesk-requests.md)**
+
+    ---
+
+    Request forms to invite a new user or change a family group, and
+    how to carry them out in authentik.
+
 -   :material-swap-horizontal:{ .lg .middle } **[Cilium migration](cilium-migration.md)**
 
     ---
