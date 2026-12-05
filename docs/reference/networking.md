@@ -16,7 +16,8 @@ why the cluster network has this design.
 
 ## VLANs
 
-These are the networks configured in UniFi today.
+These are the networks configured in UniFi today (VLAN 110 since
+2026-12-05).
 
 | VLAN | UniFi name | Subnet | DHCP pool | DNS handed out | mDNS | Carries |
 |---|---|---|---|---|---|---|
@@ -27,14 +28,14 @@ These are the networks configured in UniFi today.
 | 50 | Internal | `192.168.50.0/24` | `.6`-`.95` | Pi-hole, then `1.1.1.1`; domain `lab.pcenicni.dev` | Off | Servers outside the cluster: the `mercury` Proxmox host and its VMs (OMV NAS, legacy authentik, legacy media stack), Mac mini |
 | 60 | DMZ | `192.168.60.0/24` | `.6`-`.254` | Pi-hole | On | Nginx Proxy Manager `192.168.60.20` (public reverse proxy) |
 | 100 | corosync | `10.10.100.0/24` | DHCP off | - | Off | Proxmox cluster heartbeat (`link0`, `nic0`) |
-| 110 | storage | `10.10.110.0/24` | DHCP off | - | Off | Storage traffic between the Proxmox hosts (`nic2`). **Not in UniFi yet**: see [Set up the storage network](#set-up-the-storage-network) |
+| 110 | storage | `10.10.110.0/24` (set on the hosts) | VLAN only: no gateway, no DHCP | - | - | Storage traffic between the Proxmox hosts (`nic2`). See [Set up the storage network](#set-up-the-storage-network) |
 
 - There is no VLAN 30 and no guest network. VLAN 80 (storage) is
   deleted.
 - *Auto-Scale Network* is off for Management (VLAN 10), IOT and Internal,
   so their DHCP ranges can be edited. It is on for the other networks.
 - Every network has internet access on, corosync included, and every
-  network has a gateway address at `.1`.
+  network except storage (VLAN only) has a gateway address at `.1`.
 - Two WAN connections: **Ebox** (PPPoE, primary) and **Internet 2**
   (DHCP).
 
@@ -291,6 +292,8 @@ UniFi (*Client Devices*, filter *Fixed IP*).
   (`192.168.50.30`). It now hands out Pi-hole.
 - The corosync ports (gateway ports 1-3) are native corosync with all
   tagged VLANs blocked.
+- The storage network (VLAN 110, VLAN only) exists, and the `r1-storage`
+  ports carry only it, untagged.
 - The UniFi devices have names by job (`r1-core`, `r1-mgmt`,
   `r1-storage`, `r1-services`, ...). Before, both cluster Flex switches
   were called `USW Flex 2.5G 8`, which led to a change on the wrong
@@ -308,7 +311,6 @@ UniFi (*Client Devices*, filter *Fixed IP*).
 | Wi-Fi is WPA2 only; no guest SSID; the printer SSID is on the server VLAN 50 | Weaker Wi-Fi security; printer on the server network | WPA3 (transition mode), guest SSID, move the printer to IoT |
 | mDNS is on for Default, Primary, IOT and DMZ | The design says 20 and 30 only | Turn it off for Default and DMZ |
 | About 15 stale DHCP reservations | Old Talos VMs and old node addresses on VLANs 1 and 50. For example, "Krypton" `192.168.1.70` is helium's `nic0` MAC | Delete them |
-| The storage network (VLAN 110) is not in UniFi yet. The `r1-storage` ports send VLAN 10 untagged and every other VLAN tagged | The storage addresses work, but on VLAN 10's segment | [Set up the storage network](#set-up-the-storage-network) |
 | Argon's `nic2` links at 1 Gb/s | The others link at 2.5 Gb/s | Check the cable |
 | Gateway port 5 has a 10G link, but UniFi shows no LAN device or client on it | It is the gateway's 10G RJ45 port, the usual WAN port on this model, so it is probably the Ebox or Internet 2 uplink | Confirm which WAN uses it, then record it |
 
@@ -346,7 +348,7 @@ graph TB
     Core ---|"SFP+ 1 · 10G"| FP
     Core ---|"port 1 · 10G"| MAC
     FM ---|"ports 1–3 · native VLAN 10"| N1
-    FN ---|"ports 1–3 · VLAN 110 (planned)"| N2
+    FN ---|"ports 1–3 · native VLAN 110"| N2
     FP ---|"port 8 · 2.5G"| F5
     F5 ---|"port 2 · 1G"| LT
     LT ---|"port 2"| U6
@@ -361,13 +363,13 @@ Verified with LLDP on each node and with the UniFi port tables
 |---|---|---|---|---|---|---|
 | helium | `nic0` | 1GbE onboard | Cloud Gateway Fiber, port 1 | 100 | 1G | `10.10.100.10` |
 | helium | `nic1` (`vmbr0`) | 2.5GbE M.2 adapter | `r1-mgmt`, port 1 | 10 | 2.5G | `192.168.10.10` |
-| helium | `nic2` | USB 2.5GbE adapter | `r1-storage`, port 1 | 10 today, 110 planned | 2.5G | `10.10.110.10` |
+| helium | `nic2` | USB 2.5GbE adapter | `r1-storage`, port 1 | 110 | 2.5G | `10.10.110.10` |
 | neon | `nic0` | 1GbE onboard | Cloud Gateway Fiber, port 2 | 100 | 1G | `10.10.100.20` |
 | neon | `nic1` (`vmbr0`) | 2.5GbE M.2 adapter | `r1-mgmt`, port 2 | 10 | 2.5G | `192.168.10.20` |
-| neon | `nic2` | USB 2.5GbE adapter | `r1-storage`, port 2 | 10 today, 110 planned | 2.5G | `10.10.110.20` |
+| neon | `nic2` | USB 2.5GbE adapter | `r1-storage`, port 2 | 110 | 2.5G | `10.10.110.20` |
 | argon | `nic0` | 1GbE onboard | Cloud Gateway Fiber, port 3 | 100 | 1G | `10.10.100.30` |
 | argon | `nic1` (`vmbr0`) | 2.5GbE M.2 adapter | `r1-mgmt`, port 3 | 10 | 2.5G | `192.168.10.30` |
-| argon | `nic2` | USB 2.5GbE adapter | `r1-storage`, port 3 | 10 today, 110 planned | 1G | `10.10.110.30` |
+| argon | `nic2` | USB 2.5GbE adapter | `r1-storage`, port 3 | 110 | 1G | `10.10.110.30` |
 
 The node side of each link calls the gateway ports `eth0` to `eth2` in
 LLDP; UniFi shows them as ports 1 to 3.
@@ -375,9 +377,8 @@ LLDP; UniFi shows them as ports 1 to 3.
 `nic2` carries the storage network. The `network` role pins the name
 `nic2` to each adapter's MAC (`pve_nic_mac_overrides` in
 `ansible/inventory/host_vars/`) and puts the storage address on it
-(`pve_storage_ip`). Until the `r1-storage` ports are moved to VLAN 110,
-the storage addresses share VLAN 10's segment. They work, but they are
-not separated yet.
+(`pve_storage_ip`). The `r1-storage` ports carry only VLAN 110, untagged
+(checked 2026-12-05: no tagged or other-subnet frames on `nic2`).
 
 ### Per-switch port assignments
 
@@ -455,8 +456,9 @@ Native VLAN Management (10) at once.
 
 ### Set up the storage network
 
-The nodes already have their storage addresses (Ansible, 2026-12-05).
-Only the UniFi side is left:
+Done on 2026-12-05. To set it up again (for example on new hardware):
+the nodes get their storage addresses from Ansible (`network.yml`), and
+the UniFi side is:
 
 1. **Create the network.** *Settings → Networks → New Virtual Network*:
     - Name `storage`, VLAN ID **110**.

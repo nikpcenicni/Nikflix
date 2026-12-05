@@ -32,13 +32,13 @@ what is connected to it.</p>
 | VLAN | UniFi name | Subnet | Native on |
 |---|---|---|---|
 | 1 | Default | `192.168.1.0/24` | Switch uplinks, AP ports, gateway port 4, Pi-hole port |
-| 10 | Management | `192.168.10.0/24` | Node `nic1` (`r1-mgmt` ports 1-6), node `nic2` (`r1-storage` ports 1-3) |
+| 10 | Management | `192.168.10.0/24` | Node `nic1` (`r1-mgmt` ports 1-6) |
 | 20 | Primary | `192.168.20.0/24` | Household wired devices |
 | 40 | IOT | `192.168.40.0/24` | Home Assistant, one media device |
 | 50 | Internal | `192.168.50.0/24` | Mac mini (core port 1), `mercury` (gateway SFP+ 2) |
 | 60 | DMZ | `192.168.60.0/24` | None (tagged on `mercury`'s link) |
 | 100 | corosync | `10.10.100.0/24` | Node `nic0` (gateway ports 1-3) |
-| 110 | storage (not in UniFi yet) | `10.10.110.0/24` | Node `nic2` (`r1-storage` ports 1-3), once created |
+| 110 | storage (VLAN only) | `10.10.110.0/24` | Node `nic2` (`r1-storage` ports 1-3) |
 
 Details (DHCP pools, DNS, mDNS) are in [Networking: VLANs](networking.md#vlans).
 
@@ -91,7 +91,7 @@ because tagged sub-interfaces did not pass traffic (see
 |---|---|---|---|---|---|
 | `nic0` | 1GbE onboard (RTL8111) | Cloud Gateway Fiber, ports 1-3 | 100 | corosync | Corosync `link0` only |
 | `nic1` / `vmbr0` | 2.5GbE M.2 adapter (RTL8125) | `r1-mgmt`, ports 1-3 | 10 | Management | Proxmox GUI/API/SSH, Talos VMs, Kubernetes, MetalLB, storage traffic, corosync `link1` fallback |
-| `nic2` | USB 2.5GbE adapter (RTL8156) | `r1-storage`, ports 1-3 | 10 today, 110 planned | storage | Storage between the Proxmox hosts |
+| `nic2` | USB 2.5GbE adapter (RTL8156) | `r1-storage`, ports 1-3 | 110 | storage | Storage between the Proxmox hosts |
 
 ### Per-node NICs
 
@@ -99,13 +99,13 @@ because tagged sub-interfaces did not pass traffic (see
 |---|---|---|---|---|---|---|---|---|
 | helium | U9 | `nic0` | `e8:d8:d1:4c:16:32` | Gateway port 1 | 100 | 1G | `10.10.100.10` | yes |
 | helium | U9 | `nic1` / `vmbr0` | `00:e0:4c:68:14:73` | `r1-mgmt` port 1 | 10 | 2.5G | `192.168.10.10` | yes |
-| helium | U9 | `nic2` | `00:e0:4c:68:01:59` | `r1-storage` port 1 | 10 (110 planned) | 2.5G | `10.10.110.10` | yes |
+| helium | U9 | `nic2` | `00:e0:4c:68:01:59` | `r1-storage` port 1 | 110 | 2.5G | `10.10.110.10` | yes |
 | neon | U10 | `nic0` | `e8:d8:d1:40:3f:0e` | Gateway port 2 | 100 | 1G | `10.10.100.20` | yes |
 | neon | U10 | `nic1` / `vmbr0` | `00:e0:4c:68:19:f7` | `r1-mgmt` port 2 | 10 | 2.5G | `192.168.10.20` | yes |
-| neon | U10 | `nic2` | `00:e0:4c:68:00:fb` | `r1-storage` port 2 | 10 (110 planned) | 2.5G | `10.10.110.20` | yes |
+| neon | U10 | `nic2` | `00:e0:4c:68:00:fb` | `r1-storage` port 2 | 110 | 2.5G | `10.10.110.20` | yes |
 | argon | U11 | `nic0` | `04:0e:3c:9b:ab:a8` | Gateway port 3 | 100 | 1G | `10.10.100.30` | yes |
 | argon | U11 | `nic1` / `vmbr0` | `00:e0:4c:68:14:87` | `r1-mgmt` port 3 | 10 | 2.5G | `192.168.10.30` | yes |
-| argon | U11 | `nic2` | `00:e0:4c:68:01:20` | `r1-storage` port 3 | 10 (110 planned) | **1G** | `10.10.110.30` | yes |
+| argon | U11 | `nic2` | `00:e0:4c:68:01:20` | `r1-storage` port 3 | 110 | **1G** | `10.10.110.30` | yes |
 
 Verified with LLDP from each NIC and with the UniFi port tables. To read
 a node's NICs, run `ip -br link` and `ethtool -i <nic>` on the node, or
@@ -166,9 +166,9 @@ neither.
 
 | Port | Connected device | Native VLAN | Tagged | Speed |
 |---|---|---|---|---|
-| 1 | helium `nic2` (storage) | 10 (Management), to become 110 | All, to become Block All | 2.5G |
-| 2 | neon `nic2` (storage) | 10 (Management), to become 110 | All, to become Block All | 2.5G |
-| 3 | argon `nic2` (storage) | 10 (Management), to become 110 | All, to become Block All | 1G |
+| 1 | helium `nic2` (storage) | 110 (storage) | Block All | 2.5G |
+| 2 | neon `nic2` (storage) | 110 (storage) | Block All | 2.5G |
+| 3 | argon `nic2` (storage) | 110 (storage) | Block All | 1G |
 | 9 (10G uplink) | Core port 7 | 1 (Default) | All | 10G |
 
 ### `r1-services`: USW Flex 2.5G 8 PoE (Rack 1, U3)
@@ -220,8 +220,8 @@ UniFi shows only the two devices above.
       and oganesson go: the gateway has no free 1G ports.
 - [x] Give `nic2` a job: the storage network, VLAN 110,
       `10.10.110.0/24` (nodes configured by Ansible, 2026-12-05).
-- [ ] Create the storage network in UniFi and move the `r1-storage` ports
-      to it. See [Set up the storage network](networking.md#set-up-the-storage-network).
+- [x] Create the storage network in UniFi and move the `r1-storage` ports
+      to it (2026-12-05). See [Set up the storage network](networking.md#set-up-the-storage-network).
 - [ ] Fix argon's `nic2` link: 1G, the others are 2.5G. Check the cable.
 - [ ] **helium RAM does not match.** The live node reports 15.5 GiB. Rack
       1 lists U9 with one 8 GB module. Correct the rack page.
@@ -256,3 +256,4 @@ UniFi shows only the two devices above.
 | 2026-12-05 | UniFi devices named by job: `r1-core`, `r1-mgmt`, `r1-storage` (the `nic2` switch), `r1-services`, `office-sw`, `livingroom-sw`, `ap-bedroom`, `ap-livingroom`. Checked in UniFi and with LLDP from the nodes |
 | 2026-12-05 | `nic2` carries a new storage network: VLAN 110, `10.10.110.0/24`, cluster-only. Nodes configured (`10.10.110.10`, `.20`, `.30`); the UniFi network and the `r1-storage` port changes are still to do |
 | 2026-12-05 | Rack positions confirmed: `r1-mgmt` at Rack 1 U6 (the top Flex), `r1-storage` at U8 |
+| 2026-12-05 | Storage network live in UniFi: `storage`, VLAN 110, VLAN only. `r1-storage` ports 1-3 native 110, tagged Block All. Checked from the nodes: storage pings pass, no tagged or other-subnet frames on `nic2` |
