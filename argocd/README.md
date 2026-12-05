@@ -409,18 +409,12 @@ actual network) is already permitted on all three exports per
 `/etc/exports` on the NAS - confirm against that file directly if a mount
 ever fails unexpectedly.
 
-`PUID`/`PGID` on every container are `1004`/`100`, matching the NAS's
-`media` system account and the `users` group the existing data already
-belongs to. `UMASK=002` on the apps that write into these exports keeps
-newly-created files group-writable. Two of the three shares needed a
-one-time permission fix before this would actually work - `media` and
-`torrents` were `755` (owner-only write), while `usenet` already had the
-right setgid + group-write pattern:
-
-```sh
-chmod -R g+w /srv/mergerfs/Pool/Data/media /srv/mergerfs/Pool/Data/torrents
-chmod g+s /srv/mergerfs/Pool/Data/media /srv/mergerfs/Pool/Data/torrents
-```
+`PUID`/`PGID` on every container are `1004`/`100` today: the NAS's
+`media` account and the shared `users` group. `UMASK=002` keeps new files
+group-writable. The target is a dedicated `media` group (`1004`), used by
+this stack and the legacy stack. The OpenMediaVault steps (create the user
+and group, fix ownership, change `PGID`, move the legacy stack) are in
+[Media stack settings: NAS user and group](../docs/operations/media-stack.md#nas-user-and-group).
 
 ### Sharing the NAS with another media stack
 
@@ -448,7 +442,7 @@ in git:
 | Sonarr naming (TRaSH, Plex/Emby id style - matches the existing library) | series `{Series TitleYear} {tvdb-{TvdbId}}`, `Season {season:00}`, standard/daily/anime episode formats from TRaSH (anime: absolute number, bit depth, audio languages), multi-episode *Prefixed Range*, smart colon replacement |
 | Radarr naming (TRaSH) | folder `{Movie CleanTitle} ({Release Year}) {tmdb-{TmdbId}}`, file with `{tmdb-}`, `{edition-}`, custom formats, quality, HDR, audio, codec, release group |
 | Sonarr / Radarr media management | rename on, import extra files (`srt`), propers/repacks *Do not prefer* (custom formats decide), hardlinks preferred (copies until the single `/data` export exists) |
-| Anime roots | Sonarr `/data/media/anime`. Radarr `/data/media/movies-anime` is **not added yet**: the NAS folder is `root:root 755`. On the NAS: `chown 1000:100 .../media/movies-anime && chmod 2775 .../media/movies-anime`, then add the root folder |
+| Anime roots | Sonarr `/data/media/anime`. Radarr `/data/media/movies-anime` is **not added yet**: the NAS folder is `root:root 755`. Fixed by the [NAS user and group](../docs/operations/media-stack.md#nas-user-and-group) steps; then add the root folder |
 
 qBittorrent skips its WebUI login for the pod network
 (`[WebUI] AuthSubnetWhitelist=10.244.0.0/16` in `qBittorrent.conf`), so
