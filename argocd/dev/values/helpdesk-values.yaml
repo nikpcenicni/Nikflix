@@ -44,10 +44,22 @@ image:
 dbRootUser: root
 mariadb-sts:
   enabled: true
+  # 11.8, matching frappe_docker's reference compose. The image's MariaDB
+  # client requires TLS by default; 10.6 offers none, so `bench new-site`
+  # failed ("SSL is required, but the server does not support it").
+  # MariaDB >= 11.4 enables TLS automatically.
   image:
     repository: mariadb
-    tag: "10.6"
+    tag: "11.8.5"
   rootPassword: ""
+  # Same server options as frappe_docker. 11.8 turns snapshot isolation
+  # on by default, which Frappe does not support.
+  myCnf: |
+    [mysqld]
+    character-set-server=utf8mb4
+    collation-server=utf8mb4_unicode_ci
+    skip-character-set-client-handshake
+    innodb-snapshot-isolation=OFF
   persistence:
     storageClass: local-path
     size: 5Gi
