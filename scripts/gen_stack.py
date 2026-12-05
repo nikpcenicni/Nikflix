@@ -73,6 +73,7 @@ APPS = {
     # household apps
     "homepage": ("apps", "Admin dashboard for every app"),
     "vikunja": ("apps", "Task manager"),
+    "helpdesk": ("apps", "Ticketing (Frappe Helpdesk)"),
     "opengym": ("apps", "Workout tracker"),
     "spoolman": ("apps", "3D-printer filament inventory"),
 }

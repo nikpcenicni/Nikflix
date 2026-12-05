@@ -1,0 +1,157 @@
+# Frappe Helpdesk - values for the official Frappe Helm chart (frappe/erpnext
+# from https://helm.erpnext.com). See ../apps/helpdesk.yaml.
+#
+# The chart is built for any Frappe app image; it runs ERPNext by default.
+# Here it runs ghcr.io/frappe/helpdesk - Frappe's own frappe_docker build of
+# Frappe + Telephony + Helpdesk - for every role: nginx frontend, gunicorn,
+# socket.io, short/default/long workers and the scheduler.
+#
+# Site: helpdesk.lab.pcenicni.dev (nginx picks the site from the Host
+# header, so the site name must match the ingress host).
+#
+# Login: Frappe's own (Administrator + users created in Helpdesk), not the
+# authentik forward-auth middleware - that would also sit in front of the
+# customer portal. authentik can be added as a Frappe "Social Login Key"
+# (OIDC) later.
+#
+# Secrets: the helpdesk SopsSecret (../manifests/secrets/helpdesk.yaml)
+# creates the helpdesk/helpdesk Secret with mariadb-root-password and
+# admin-password. The chart reads both from there: mariadb-sts.rootPassword
+# is left empty so the chart does not render its own Secret, and
+# fullnameOverride makes the chart look for a Secret named "helpdesk".
+
+fullnameOverride: helpdesk
+
+image:
+  repository: ghcr.io/frappe/helpdesk
+  tag: v16.3.0
+  pullPolicy: IfNotPresent
+
+# The chart's own MariaDB StatefulSet (official mariadb image), not the
+# Bitnami subchart (Bitnami images are gone from Docker Hub).
+dbRootUser: root
+mariadb-sts:
+  enabled: true
+  image:
+    repository: mariadb
+    tag: "10.6"
+  rootPassword: ""
+  persistence:
+    storageClass: local-path
+    size: 5Gi
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+valkey-cache:
+  enabled: true
+valkey-queue:
+  enabled: true
+
+# Frappe's shared "sites" directory. The chart expects ReadWriteMany; this
+# cluster only has local-path (node-local, ReadWriteOnce). That still works
+# because every Frappe pod mounts this one PVC, so the scheduler places them
+# all on the PV's node, and ReadWriteOnce allows many pods on one node.
+persistence:
+  worker:
+    enabled: true
+    storageClass: local-path
+    accessModes:
+      - ReadWriteOnce
+    size: 5Gi
+
+nginx:
+  environment:
+    # Traefik pods connect from the pod network; trust their
+    # X-Forwarded-For so Frappe logs the real client IP.
+    upstreamRealIPAddress: "10.244.0.0/16"
+    # Single-site install: serve this site whatever the Host header says,
+    # so in-cluster checks (Homepage) via the Service address work too.
+    frappeSiteNameHeader: helpdesk.lab.pcenicni.dev
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+
+worker:
+  gunicorn:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 384Mi
+      limits:
+        memory: 1Gi
+  default:
+    resources:
+      requests:
+        cpu: 25m
+        memory: 192Mi
+      limits:
+        memory: 512Mi
+  short:
+    resources:
+      requests:
+        cpu: 25m
+        memory: 192Mi
+      limits:
+        memory: 512Mi
+  long:
+    resources:
+      requests:
+        cpu: 25m
+        memory: 192Mi
+      limits:
+        memory: 512Mi
+  scheduler:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 128Mi
+      limits:
+        memory: 384Mi
+
+socketio:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
+ingress:
+  enabled: true
+  ingressName: helpdesk
+  className: traefik
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+  hosts:
+    - host: helpdesk.lab.pcenicni.dev
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: helpdesk-tls
+      hosts:
+        - helpdesk.lab.pcenicni.dev
+
+jobs:
+  # Fixed job names: the chart otherwise appends a timestamp, so ArgoCD
+  # would see a new Job on every render and re-run them.
+  configure:
+    jobName: helpdesk-configure
+  createSite:
+    enabled: true
+    jobName: helpdesk-create-site
+    siteName: helpdesk.lab.pcenicni.dev
+    adminExistingSecret: helpdesk
+    adminExistingSecretKey: admin-password
+    # telephony is a required app of helpdesk.
+    installApps:
+      - telephony
+      - helpdesk
+    dbType: mariadb
