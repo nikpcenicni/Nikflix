@@ -109,6 +109,14 @@ nginx:
     # Single-site install: serve this site whatever the Host header says,
     # so in-cluster checks (Homepage) via the Service address work too.
     frappeSiteNameHeader: helpdesk.lab.pcenicni.dev
+  envVars:
+    # Traefik terminates TLS and sends X-Forwarded-Proto: https. Without
+    # this, nginx replaces it with its own scheme (http) and Frappe builds
+    # http:// absolute URLs - the authentik OIDC redirect_uri among them,
+    # which authentik's strict redirect match rejects. Only Traefik,
+    # Homepage and monitoring can reach nginx (NetworkPolicies).
+    - name: TRUST_UPSTREAM_FORWARDED_PROTO
+      value: "on"
   resources:
     requests:
       cpu: 10m
