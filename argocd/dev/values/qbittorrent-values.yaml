@@ -37,9 +37,12 @@ controllers:
       gluetun:
         image:
           repository: qmcgaw/gluetun
-          # Pinned: `latest` tracks gluetun's development builds. Latest
-          # stable release; Renovate proposes upgrades.
-          tag: v3.41.3
+          # Pinned by digest to the `latest` (development) build that is
+          # known to connect to PIA (built 2026-12-04, commit 8e39ca5).
+          # The newest stable release, v3.41.3 (July 2026), failed the PIA
+          # OpenVPN TLS handshake on every attempt - test a stable tag
+          # again before moving off this digest.
+          tag: latest@sha256:ebc2f52f2a7bd31fa48f37fb68be2bd56718280171e1a6b6393f1fb168afef5c
         envFrom:
           - secretRef:
               name: qbittorrent-vpn-credentials
