@@ -5,3 +5,4 @@
 # MkDocs build output
 site/
 docs/explore/stack.json
+__pycache__/
