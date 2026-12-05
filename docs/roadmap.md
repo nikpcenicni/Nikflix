@@ -1,0 +1,147 @@
+# Roadmap
+
+<p class="lead">The state of the lab today, what was finished recently, and
+all the pending work in one list. Last updated 2026-12-05.</p>
+
+This page collects the open items from the other pages. The details stay
+on those pages: follow the links. For the long-term plan (production
+cluster, Longhorn, backups), see [Future stack](future/index.md#roadmap).
+
+**Legend:** <span class="pill ok">Done</span> works and is tested ·
+<span class="pill wip">In progress</span> started, or waiting on a step ·
+<span class="pill plan">Planned</span> not started.
+
+## Current state
+
+| Area | Status | Today |
+|---|---|---|
+| Proxmox cluster `noble` | <span class="pill ok">Done</span> | 3 nodes (helium, neon, argon), hardened with Ansible. Corosync on two links. `nic2` carries the storage network (VLAN 110, `10.10.110.0/24`, cluster only) |
+| Kubernetes `dev-noble` | <span class="pill ok">Done</span> | 6 Talos VMs, 2 per node. Cilium (no kube-proxy), NetworkPolicies enforced in every app namespace |
+| GitOps and secrets | <span class="pill ok">Done</span> | ArgoCD app-of-apps with automated sync. SOPS + age for all secrets |
+| Policy | <span class="pill wip">In progress</span> | Kyverno: 1 policy enforced, 2 in audit mode |
+| Identity (authentik 2026.11) | <span class="pill ok">Done</span> | 51 users migrated from the legacy authentik. Every app restricted to groups. App list grouped (Media, Admin, Apps); lab apps hidden on `auth.nikflix.ca`. Single-page login, password reset by email, pcenicni.dev and Nikflix branding |
+| Jellyfin logins | <span class="pill ok">Done</span> | Jellyfin's LDAP plugin uses the cluster's LDAP outpost (`ldaps://ldap.lab.pcenicni.dev:636`, LAN only) |
+| Public access | <span class="pill wip">In progress</span> | `nikflix.ca` (Jellyfin), `auth`, `help` and `request.nikflix.ca` through Nginx Proxy Manager in the DMZ. The old `jellyfin.pcenicni.ca` still works as an alias. Legacy services still on `*.pcenicni.ca` |
+| Media stack | <span class="pill wip">In progress</span> | Sonarr, Radarr and Bazarr (each with an anime instance), Prowlarr, Profilarr, qBittorrent (VPN), SABnzbd, Seerr with the anime request router, Maintainerr. Not downloading yet: no indexers, no Usenet provider |
+| Notifications | <span class="pill ok">Done</span> | ntfy at `ntfy.lab.pcenicni.dev`: Grafana alerts, ArgoCD, authentik, media apps, Proxmox |
+| Monitoring | <span class="pill ok">Done</span> | Prometheus, Grafana (SSO), alert rules to ntfy |
+| Network (UniFi) | <span class="pill wip">In progress</span> | VLANs, DHCP reservations and device names are correct. All VLANs are still in one firewall zone |
+| Storage | <span class="pill wip">In progress</span> | Kubernetes uses `local-path` (not replicated). Interim OpenMediaVault NAS on VLAN 50 |
+| Backups | <span class="pill plan">Planned</span> | Each app's own backup, copied by hand. See [Disaster recovery](operations/disaster-recovery.md) |
+
+## Recently finished
+
+<div class="nf-timeline" markdown>
+
+<div class="step ok" markdown>
+### Jellyfin on nikflix.ca and the cluster authentik <span class="pill ok">Done</span> { data-toc-label="Jellyfin on nikflix.ca" }
+Jellyfin signs in through the cluster's LDAP outpost (group *Jellyfin
+Users*). Seerr and Maintainerr use `https://nikflix.ca`. See
+[Jellyfin LDAP](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#jellyfin-ldap-outpost-for-jellyfins-ldap-plugin).
+</div>
+
+<div class="step ok" markdown>
+### authentik clean-up <span class="pill ok">Done</span> { data-toc-label="authentik clean-up" }
+User migration, Lab Admins and per-app access, app groups, per-host app
+visibility, branding, password reset by email. See
+[authentik user migration](operations/authentik-user-migration.md).
+</div>
+
+<div class="step ok" markdown>
+### Notifications with ntfy <span class="pill ok">Done</span> { data-toc-label="Notifications with ntfy" }
+One ntfy server for Grafana, ArgoCD, authentik, the media apps and
+Proxmox.
+</div>
+
+<div class="step ok" markdown>
+### Anime instances and request routing <span class="pill ok">Done</span> { data-toc-label="Anime instances" }
+Sonarr, Radarr and Bazarr for anime. A CronJob moves pending anime
+requests in Seerr to the anime servers. English audio required, French
+second where possible. See [Media stack settings](operations/media-stack.md).
+</div>
+
+<div class="step ok" markdown>
+### Network audit and storage network <span class="pill ok">Done</span> { data-toc-label="Network audit" }
+UniFi scan, the critical fixes, device names, and VLAN 110 for storage.
+See [Networking](reference/networking.md#known-issues-unifi-scan-2026-12-05).
+</div>
+
+</div>
+
+## Pending work
+
+The **Needs** column says what the item needs. *Repo* items can be done
+from this repository and the cluster. The other items need someone with
+that access.
+
+### 1. Security (do first)
+
+| Item | Needs | Details |
+|---|---|---|
+| Rotate the Jellyfin LDAP bind password (it was shown in a chat session), then update it in the Jellyfin LDAP plugin | Repo, Jellyfin admin | [Jellyfin LDAP](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#jellyfin-ldap-outpost-for-jellyfins-ldap-plugin) |
+| Delete the Pangolin `*.pcenicni.dev` wildcard CNAME. A dangling wildcard allows a subdomain takeover | Cloudflare | [Port map: open items](reference/port-map.md#open-items) |
+| Ask GitHub Support to purge the cached refs of pull requests #125 and #126 (they held user names that were removed from the history) | GitHub Support | [authentik user migration](operations/authentik-user-migration.md) |
+
+### 2. Retire the legacy stack
+
+| Item | Needs | Details |
+|---|---|---|
+| Watch Jellyfin logins for 1–2 weeks (users who changed their password on the legacy authentik after 2026-12-05 use the old one or reset it) | — | [After the migration](operations/authentik-user-migration.md#after-the-migration) |
+| Then stop the legacy authentik on `auth1` | `auth1` access | [After the migration](operations/authentik-user-migration.md#after-the-migration) |
+| Delete the LDAPS port forward (WAN 636) and the unused `ldap` forward (WAN 386) | UniFi admin | [Known issues](reference/networking.md#known-issues-unifi-scan-2026-12-05) |
+| Tell users the new Jellyfin address `https://nikflix.ca`, and that passkeys must be registered again | — | — |
+| After 30–60 days, remove the `jellyfin.pcenicni.ca` alias (check Nginx Proxy Manager logs first) | Nginx Proxy Manager | [Public cluster apps](reference/networking.md#public-cluster-apps-on-nikflixca) |
+| Decide what happens to the legacy Seerr and Tracearr (they still use the old Jellyfin address) | — | — |
+
+### 3. Media stack go-live
+
+| Item | Needs | Details |
+|---|---|---|
+| Create the `media` user and group on the NAS, and move both stacks to it | NAS | [Open items](operations/media-stack.md#open-items) |
+| Then add the Radarr (anime) root folder, and add *Radarr (anime)* to Seerr | Repo (after the NAS step) | [Open items](operations/media-stack.md#open-items) |
+| Add indexers to Prowlarr | Indexer accounts | [Open items](operations/media-stack.md#open-items) |
+| Add a Usenet provider to SABnzbd | Provider account | [Open items](operations/media-stack.md#open-items) |
+| One NAS export for the parent of `torrents`, `usenet` and `media`, so imports are hardlinks | NAS | [Open items](operations/media-stack.md#open-items) |
+| Import the anime series into Sonarr (anime) | Repo | [Open items](operations/media-stack.md#open-items) |
+| Subtitle providers in both Bazarr instances (mute the `lab-subtitles` topic first) | Provider accounts | [Open items](operations/media-stack.md#open-items) |
+
+### 4. Network
+
+| Item | Needs | Details |
+|---|---|---|
+| Firewall zones and rules (today all VLANs are in one zone) | UniFi admin | [Migration from today's setup](reference/networking.md#migration-from-todays-unifi-setup) |
+| VLAN migration: IoT from 40 to 30, Guest on 40, household devices off VLAN 1 | UniFi admin | [Migration from today's setup](reference/networking.md#migration-from-todays-unifi-setup) |
+| Corosync VLAN 100 not routed; Pi-hole DNS on all networks; mDNS only on 20 and 30 | UniFi admin | [Known issues](reference/networking.md#known-issues-unifi-scan-2026-12-05) |
+| Wi-Fi: WPA3 transition mode, a guest SSID, printer to IoT | UniFi admin | [Known issues](reference/networking.md#known-issues-unifi-scan-2026-12-05) |
+| Delete about 15 stale DHCP reservations | UniFi admin | [Known issues](reference/networking.md#known-issues-unifi-scan-2026-12-05) |
+| Confirm which WAN uses gateway port 5 | UniFi admin | [Port map: open items](reference/port-map.md#open-items) |
+| Argon `nic2` links at 1G (the others at 2.5G): check the cable | Hands on | [Port map: open items](reference/port-map.md#open-items) |
+| Decide where the corosync (`nic0`) ports of the four new nodes go (the gateway has no free 1G ports) | Decision | [Port map: open items](reference/port-map.md#open-items) |
+
+### 5. Hardware and records
+
+| Item | Needs | Details |
+|---|---|---|
+| Correct helium's RAM on the rack page (the node reports 15.5 GiB) | Hands on | [Port map: open items](reference/port-map.md#open-items) |
+| Record `mercury` (rack, hardware) and its VMs | Hands on | [Port map: open items](reference/port-map.md#open-items) |
+| Two Pi-hole secondaries (slots 3–4) with Nebula Sync | Hardware, UniFi | [Port map: open items](reference/port-map.md#open-items) |
+| k3s DMZ cluster (slots 5–8) and the `r1-services` PoE budget check | Hardware, UniFi | [Port map: open items](reference/port-map.md#open-items) |
+
+### 6. Platform (long term)
+
+| Item | Status | Details |
+|---|---|---|
+| Enforce the two Kyverno audit policies, then make the Trivy CI scan fail the build | <span class="pill wip">In progress</span> | [Security](current/security.md#kyverno-policies) |
+| Phase 1: Longhorn on today's nodes (fix the SSDs on neon and argon first) | <span class="pill plan">Planned</span> | [Future stack](future/index.md#roadmap) |
+| Phase 2: add krypton, xenon, radon and oganesson | <span class="pill plan">Planned</span> | [Add a Proxmox node](tutorials/add-a-node.md) |
+| Phase 3: worker VMs and Longhorn on all seven SSDs | <span class="pill plan">Planned</span> | [Future stack](future/index.md#roadmap) |
+| Phase 4: backups to S3 on the NAS (Garage or SeaweedFS) | <span class="pill plan">Planned</span> | [Future stack](future/index.md#roadmap) |
+| Phase 5: production cluster cutover | <span class="pill plan">Planned</span> | [Production cluster](future/production.md) |
+| Optional: single sign-on button for the Jellyfin web player (on top of LDAP) | <span class="pill plan">Planned</span> | — |
+
+## Keep this page current
+
+When you finish an item, delete its row here, mark it done on the page it
+links to, and add a line under [Recently finished](#recently-finished)
+if it is a large change. When you find new work, add a row in the right
+group, with a link to where the details are.

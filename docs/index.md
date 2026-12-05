@@ -40,6 +40,15 @@ back after a failure.
 
     [:octicons-arrow-right-24: Current stack](current/index.md)
 
+-   :material-map-check-outline:{ .lg .middle } **Roadmap**
+
+    ---
+
+    Where the lab stands today, and every pending item in one list, with
+    what each one needs.
+
+    [:octicons-arrow-right-24: Roadmap](roadmap.md)
+
 -   :material-rocket-launch-outline:{ .lg .middle } **Future stack**
 
     ---
