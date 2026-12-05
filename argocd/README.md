@@ -718,10 +718,22 @@ SABnzbd (Config > Servers).
   - Subtitles, in both Bazarr instances: language profile *English +
     French*, the default for new series and movies and set on every
     existing one.
+- **Tracearr** - moved from the legacy stack (Komodo on the `monitor` VM,
+  `192.168.50.110`) on 2026-12-05. See
+  [Media stack settings: Tracearr](../docs/operations/media-stack.md#tracearr).
+  - `tracearr.lab.pcenicni.dev`, LAN only, authentik forward-auth (Lab
+    Admins) plus Tracearr's own login. Other users get Rewinderr, not
+    Tracearr.
+  - Image: `registry.lab.pcenicni.dev/library/tracearr:supervised-3.2.1-novolumes`,
+    a copy of the upstream `supervised-3.2.1` with its four `VOLUME`
+    entries removed (`scripts/registry/strip_volumes.py`). Pulling from
+    Harbor needs the Talos hosts entry in
+    `development/talos/patches/harbor-host.yaml`.
 - **Maintainerr** - configured 2026-12-05 (stored in its own database on
   its PVC, not in git):
   - Media server: Jellyfin "Nikflix" (`https://nikflix.ca`; `jellyfin.pcenicni.ca` still works as an alias) and
-    Tracearr - the *other* stack's, set by hand.
+    Tracearr - this cluster's (`http://tracearr.media.svc.cluster.local:3000`,
+    same API key and server ID; moved from the legacy stack 2026-12-05).
   - Seerr: this cluster's (`http://seerr.media.svc.cluster.local:5055`,
     API key from Seerr's Settings > General). Changed from the other
     stack's Seerr on 2026-12-05.
