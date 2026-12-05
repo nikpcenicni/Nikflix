@@ -14,6 +14,9 @@
 #   - Pi-hole: local records for these names -> 192.168.60.20, so LAN
 #     clients take the same path and get the same certificate.
 #
+# notify.nikflix.ca (ntfy-provisioner) has its Ingress in
+# ../ntfy-provisioner/ingress.yaml, same path and the same NPM setup.
+#
 # The *.lab.pcenicni.dev Ingresses stay as they are for LAN/admin use.
 # See docs/reference/networking.md#published-services.
 apiVersion: networking.k8s.io/v1

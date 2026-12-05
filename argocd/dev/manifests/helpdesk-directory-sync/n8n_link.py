@@ -8,10 +8,13 @@ so they come back by themselves after a site rebuild):
         Agent, with the API key and secret from the helpdesk-n8n Secret.
         n8n uses it to read tickets, comment, reply and close them.
         The address is not a mailbox (example.com is reserved): nothing can be delivered to it.
-  Webhook  "n8n: <template>"  one per request template: when a ticket
-        with that template is created, POST {"ticket", "template"} to
-        n8n, with the shared secret in the X-Nikflix-Secret header. n8n
-        then reads the ticket itself through the API.
+  Webhook  "n8n: ..."  (WEBHOOKS below), all with the shared secret in
+        the X-Nikflix-Secret header:
+          - one per request template: a new ticket with that template
+            POSTs {"ticket", "template"}; n8n reads the ticket itself;
+          - "Ticket reply" and "Ticket status": an agent reply, or a ticket
+            set to Resolved / Closed, so n8n can notify the requester on
+            their personal ntfy topic.
 
 If the helpdesk-n8n Secret is not there yet, it does nothing.
 See docs/operations/helpdesk-requests.md.
@@ -24,9 +27,24 @@ BENCH = "/home/frappe/frappe-bench"
 SITE = os.environ["FRAPPE_SITE"]
 N8N_URL = "http://n8n.n8n.svc.cluster.local:5678/webhook/"
 USER = "n8n@example.com"
+TICKET_JSON = '{"ticket": {{ doc.name | tojson }}, "template": {{ doc.template | tojson }}}'
+# name -> (doctype, event, condition, n8n webhook path, JSON body)
 WEBHOOKS = {
-    "Invite a new user": "helpdesk-invite-user",
-    "Family group change": "helpdesk-family-group",
+    "n8n: Invite a new user": ("HD Ticket", "after_insert", "doc.template == 'Invite a new user'",
+                               "helpdesk-invite-user", TICKET_JSON),
+    "n8n: Family group change": ("HD Ticket", "after_insert", "doc.template == 'Family group change'",
+                                 "helpdesk-family-group", TICKET_JSON),
+    # Personal notifications (ntfy topic u-<username>): agent replies, and
+    # tickets set to Resolved or Closed.
+    "n8n: Ticket reply": ("Communication", "after_insert",
+                          'doc.reference_doctype == "HD Ticket" and doc.sent_or_received == "Sent"',
+                          "helpdesk-ticket-update",
+                          '{"ticket": {{ doc.reference_name | tojson }}, "kind": "reply", '
+                          '"text": {{ (doc.content or "") | striptags | truncate(400) | tojson }}}'),
+    "n8n: Ticket status": ("HD Ticket", "on_update",
+                           'doc.has_value_changed("status") and doc.status in ("Resolved", "Closed")',
+                           "helpdesk-ticket-update",
+                           '{"ticket": {{ doc.name | tojson }}, "kind": "status", "status": {{ doc.status | tojson }}}'),
 }
 
 
@@ -78,16 +96,15 @@ def main():
             changed.append("agent active")
 
         # Webhooks
-        for template, path in WEBHOOKS.items():
-            name = f"n8n: {template}"
+        for name, (doctype, event, condition, path, body) in WEBHOOKS.items():
             values = {
-                "webhook_doctype": "HD Ticket",
-                "webhook_docevent": "after_insert",
-                "condition": f"doc.template == {template!r}",
+                "webhook_doctype": doctype,
+                "webhook_docevent": event,
+                "condition": condition,
                 "request_url": N8N_URL + path,
                 "request_method": "POST",
                 "request_structure": "JSON",
-                "webhook_json": '{"ticket": {{ doc.name | tojson }}, "template": {{ doc.template | tojson }}}',
+                "webhook_json": body,
                 "enabled": 1,
                 "timeout": 10,
             }

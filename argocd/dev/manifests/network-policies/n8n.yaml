@@ -1,8 +1,8 @@
 # n8n namespace - self-service approvals. Deny by default, then allow:
 #   in:  Traefik (editor and approval forms, behind forward-auth),
-#        Helpdesk (ticket webhooks, straight to the Service)
+#        Helpdesk (ticket webhooks), Seerr in media (request webhooks)
 #   out: Traefik (authentik API at auth.lab.pcenicni.dev), Helpdesk's
-#        nginx (Frappe API), ntfy (approval notifications)
+#        nginx (Frappe API), ntfy (notifications), Seerr's API (5055)
 # No internet: telemetry, templates and version checks are off.
 ---
 apiVersion: networking.k8s.io/v1
@@ -47,7 +47,7 @@ spec:
             matchExpressions:
               - key: kubernetes.io/metadata.name
                 operator: In
-                values: [traefik, helpdesk]
+                values: [traefik, helpdesk, media]
       ports:
         - port: 5678
           protocol: TCP
@@ -78,4 +78,14 @@ spec:
               kubernetes.io/metadata.name: ntfy
       ports:
         - port: 8080
+          protocol: TCP
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: media
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: seerr
+      ports:
+        - port: 5055
           protocol: TCP

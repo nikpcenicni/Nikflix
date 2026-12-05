@@ -132,3 +132,33 @@ spec:
       ports:
         - port: 8080
           protocol: TCP
+---
+# Seerr <-> n8n: Seerr's webhook sends request and issue updates to n8n,
+# which reads the request from Seerr's API to find the requester and sends
+# them a personal ntfy notification.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-seerr-n8n
+  namespace: media
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: seerr
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: n8n
+      ports:
+        - port: 5055
+          protocol: TCP
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: n8n
+      ports:
+        - port: 5678
+          protocol: TCP

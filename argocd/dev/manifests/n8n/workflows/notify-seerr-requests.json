@@ -1,0 +1,58 @@
+{
+  "id": "nfNotifySeerr001",
+  "name": "Notify: Seerr request updates",
+  "active": true,
+  "nodes": [
+    {
+      "id": "ticket-created",
+      "name": "Ticket created",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "7c1d3a52-0e8b-4d4f-9a61-5b2f0c9e1a06",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "seerr-request-update",
+        "responseMode": "onReceived",
+        "options": {}
+      }
+    },
+    {
+      "id": "notify-the-requester",
+      "name": "Notify the requester",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "\n// --- helpers (scripts/n8n/build_workflows.py) ---\nconst AK = $env.AUTHENTIK_URL;\nconst HD = $env.HELPDESK_URL;\nconst ak = (method, path, body) => this.helpers.httpRequest({\n  method, url: `${AK}/api/v3/${path}`, body, json: true,\n  headers: { Authorization: `Bearer ${$env.AUTHENTIK_TOKEN}` },\n});\nconst hd = (method, path, body) => this.helpers.httpRequest({\n  method, url: `${HD}${path}`, body, json: true,\n  headers: { Authorization: `token ${$env.FRAPPE_API_KEY}:${$env.FRAPPE_API_SECRET}` },\n});\nconst ticketMethod = (ticket, method, args) => hd('POST', '/api/method/run_doc_method',\n  { dt: 'HD Ticket', dn: ticket, method, args: JSON.stringify(args) });\nconst comment = (ticket, html) => ticketMethod(ticket, 'new_comment', { content: html });\nconst reply = (ticket, html) => ticketMethod(ticket, 'reply_via_agent', { message: html });\nconst setTicket = (ticket, values) => hd('PUT', `/api/resource/HD Ticket/${encodeURIComponent(ticket)}`, values);\nconst getTicket = async (name) => (await hd('GET', `/api/resource/HD Ticket/${encodeURIComponent(name)}`)).data;\nconst ntfy = (msg) => this.helpers.httpRequest({\n  method: 'POST', url: $env.NTFY_URL, json: true,\n  headers: { Authorization: `Bearer ${$env.NTFY_TOKEN}` },\n  body: { topic: $env.NTFY_TOPIC, ...msg },\n});\n// Personal ntfy topic of an authentik user. ntfy-provisioner\n// (argocd/dev/manifests/ntfy-provisioner/provisioner.py, personal_topic)\n// grants the user read access to the same name: keep the two in step.\nconst personalTopic = (username) => ('u-' + String(username).replace(/[^A-Za-z0-9_-]/gu, '_')).slice(0, 64);\nconst ntfyTo = (topic, msg) => this.helpers.httpRequest({\n  method: 'POST', url: $env.NTFY_URL, json: true,\n  headers: { Authorization: `Bearer ${$env.NTFY_TOKEN}` },\n  body: { topic, ...msg },\n});\nconst esc = (s) => String(s ?? '').replace(/[&<>\"']/g,\n  (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst ticketUrl = (t) => `${$env.HELPDESK_PUBLIC_URL}/helpdesk/tickets/${t}`;\nconst plain = (html) => String(html || '').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 500);\nconst akGroup = async (name) => name\n  ? (await ak('GET', `core/groups/?name=${encodeURIComponent(name)}&include_users=false`)).results[0] || null\n  : null;\nconst akUser = async (username) =>\n  (await ak('GET', `core/users/?username=${encodeURIComponent(username)}`)).results[0] || null;\n// Checks the shared secret, then reads the ticket. Returns null when the\n// ticket is not for this workflow.\nconst ticketFromWebhook = async (template) => {\n  const req = $input.first().json;\n  if ((req.headers || {})['x-nikflix-secret'] !== $env.N8N_WEBHOOK_SECRET) {\n    throw new Error('Webhook secret does not match: request ignored');\n  }\n  const t = await getTicket(String((req.body || {}).ticket || ''));\n  return t.template === template ? t : null;\n};\n// Ends a request that timed out or was denied. Returns true if it did.\nconst endIfNotApproved = async (r, what) => {\n  const f = $input.first().json;\n  const note = String(f['Message to requester'] || '').trim();\n  if (!f['Decision']) {\n    await comment(r.ticket, '<p>No admin answered within 7 days. The request is still open: carry it out or close it by hand.</p>');\n    await ntfy({ title: `Expired: ${what}`, message: 'No answer in 7 days. The ticket stays open.',\n      tags: ['hourglass'], click: ticketUrl(r.ticket) });\n    return true;\n  }\n  if (f['Decision'] !== 'Approve') {\n    await reply(r.ticket, `<p>Your request (${esc(what)}) was not approved.</p>${note ? `<p>${esc(note)}</p>` : ''}`);\n    await setTicket(r.ticket, { status: 'Closed' });\n    return true;\n  }\n  return false;\n};\nconst akError = (e) => {\n  const code = e.httpCode || e.statusCode || (e.response && e.response.status);\n  return code == 403\n    ? 'authentik refused (403). n8n may only change family groups it created itself: do this by hand.'\n    : e.message;\n};\n// --- end of helpers ---\nconst req = $input.first().json;\nif ((req.headers || {})['x-nikflix-secret'] !== $env.SEERR_WEBHOOK_SECRET) {\n  throw new Error('Webhook secret does not match: request ignored');\n}\nconst b = req.body || {};\nconst type = String(b.notification_type || '');\nif (type === 'TEST_NOTIFICATION') return [{ json: { test: true } }];\nconst seerr = (path) => this.helpers.httpRequest({\n  url: `${$env.SEERR_URL}/api/v1/${path}`, json: true, headers: { 'X-Api-Key': $env.SEERR_API_KEY },\n});\n// Who asked: the requester of a request, or the reporter of an issue.\nlet who = null;\nif (b.request_id) who = (await seerr(`request/${b.request_id}`)).requestedBy;\nelse if (b.issue_id) who = (await seerr(`issue/${b.issue_id}`)).createdBy;\nif (!who) return [{ json: { type, skipped: 'no requester' } }];\n// Do not tell people about their own comments.\nif (type === 'ISSUE_COMMENT' && b.commentedBy_username && b.commentedBy_username === (who.displayName || who.username)) {\n  return [{ json: { type, skipped: 'own comment' } }];\n}\n// Jellyfin signs in through authentik (LDAP): its username is the authentik one.\nlet u = who.jellyfinUsername ? await akUser(who.jellyfinUsername) : null;\nif (!u && who.email) u = (await ak('GET', `core/users/?email=${encodeURIComponent(String(who.email).toLowerCase())}&type=internal`)).results[0] || null;\nif (!u || !u.is_active) return [{ json: { type, skipped: 'no active authentik account' } }];\nconst titles = {\n  MEDIA_PENDING: 'Request received', MEDIA_AUTO_REQUESTED: 'Request received',\n  MEDIA_APPROVED: 'Request approved', MEDIA_AUTO_APPROVED: 'Request approved',\n  MEDIA_AVAILABLE: 'Now available', MEDIA_DECLINED: 'Request declined', MEDIA_FAILED: 'Request failed',\n  ISSUE_COMMENT: 'New comment on your issue', ISSUE_RESOLVED: 'Issue resolved', ISSUE_REOPENED: 'Issue reopened',\n};\nconst link = b.media_type && b.media_tmdbid ? `${$env.SEERR_PUBLIC_URL}/${b.media_type}/${b.media_tmdbid}` : $env.SEERR_PUBLIC_URL;\nawait ntfyTo(personalTopic(u.username), {\n  title: `${titles[type] || type}: ${b.subject || ''}`.slice(0, 250),\n  message: String(b.message || b.comment_message || '').slice(0, 1000) || ' ',\n  tags: [type === 'MEDIA_AVAILABLE' ? 'tada' : type.startsWith('ISSUE') ? 'wrench' : 'movie_camera'],\n  click: link,\n});\nreturn [{ json: { type, user: u.username } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Ticket created": {
+      "main": [
+        [
+          {
+            "node": "Notify the requester",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "errorWorkflow": "nfErrorAlert0001"
+  },
+  "pinData": {},
+  "tags": []
+}

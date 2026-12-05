@@ -14,7 +14,9 @@
 # Topics: lab-alerts (Grafana), lab-argocd, lab-auth (authentik),
 # lab-media (Sonarr, Radarr, Prowlarr, SABnzbd, Maintainerr, Profilarr),
 # lab-subtitles (Bazarr), lab-requests (Seerr), lab-proxmox, lab-approvals
-# (n8n). See
+# (n8n); for users: nikflix-announcements and u-<username> (own tickets and
+# requests, from n8n). Every authentik account gets an ntfy account from
+# ntfy-provisioner (../manifests/ntfy-provisioner/). See
 # ../../README.md "Notifications (ntfy)".
 #
 # Two names (2026-12-05):

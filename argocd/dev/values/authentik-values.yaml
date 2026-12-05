@@ -163,6 +163,27 @@ global:
           name: authentik-n8n
           key: N8N_AUTHENTIK_TOKEN
           optional: true
+    # ntfy-provisioner: its read-only directory token, and the client of the
+    # "Notifications" OAuth2 provider - own SopsSecret
+    # (../manifests/secrets/ntfy-provisioner.yaml).
+    - name: NTFY_PROVISIONER_AK_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: authentik-ntfy-provisioner
+          key: NTFY_PROVISIONER_AK_TOKEN
+          optional: true
+    - name: NOTIFY_OAUTH_CLIENT_ID
+      valueFrom:
+        secretKeyRef:
+          name: authentik-ntfy-provisioner
+          key: NOTIFY_OAUTH_CLIENT_ID
+          optional: true
+    - name: NOTIFY_OAUTH_CLIENT_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: authentik-ntfy-provisioner
+          key: NOTIFY_OAUTH_CLIENT_SECRET
+          optional: true
     # Harbor - add HARBOR_OAUTH_CLIENT_ID and HARBOR_OAUTH_CLIENT_SECRET to
     # authentik-oauth-clients.yaml via `sops` before deploying harbor.yaml.
     - name: HARBOR_OAUTH_CLIENT_ID
@@ -786,6 +807,66 @@ additionalObjects:
               expiring: false
               key: !Env HELPDESK_DIRECTORY_TOKEN
               description: "Helpdesk directory sync (read-only)"
+          # ntfy-provisioner (../manifests/ntfy-provisioner/) reads every
+          # account to create its ntfy account. Same read-only role.
+          - model: authentik_core.user
+            id: user-ntfy-provisioner
+            identifiers:
+              username: ntfy-provisioner
+            attrs:
+              username: ntfy-provisioner
+              name: ntfy provisioner
+              type: service_account
+              path: goauthentik.io/service-accounts
+              is_active: true
+              roles:
+                - !Find [authentik_rbac.role, [name, Helpdesk directory reader]]
+          - model: authentik_core.token
+            identifiers:
+              identifier: ntfy-provisioner
+            attrs:
+              identifier: ntfy-provisioner
+              user: !KeyOf user-ntfy-provisioner
+              intent: api
+              expiring: false
+              key: !Env NTFY_PROVISIONER_AK_TOKEN
+              description: "ntfy-provisioner directory sync (read-only)"
+          # "Notifications": the self-service page https://notify.nikflix.ca
+          # (ntfy-provisioner) signs users in here. No policy binding, like
+          # Helpdesk: every user may open it, and it shows on both logins.
+          - model: authentik_providers_oauth2.oauth2provider
+            id: provider-notifications
+            identifiers:
+              name: "Notifications"
+            attrs:
+              name: "Notifications"
+              authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+              invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+              client_type: confidential
+              grant_types:
+                - authorization_code
+              client_id: !Env NOTIFY_OAUTH_CLIENT_ID
+              client_secret: !Env NOTIFY_OAUTH_CLIENT_SECRET
+              redirect_uris:
+                - url: "https://notify.nikflix.ca/callback"
+                  matching_mode: strict
+              signing_key: !Find [authentik_crypto.certificatekeypair, [name, "authentik Self-signed Certificate"]]
+              property_mappings:
+                - !Find [authentik_providers_oauth2.scopemapping, [scope_name, openid]]
+                - !Find [authentik_providers_oauth2.scopemapping, [scope_name, email]]
+                - !Find [authentik_providers_oauth2.scopemapping, [scope_name, profile]]
+          - model: authentik_core.application
+            id: application-notifications
+            identifiers:
+              slug: notifications
+            attrs:
+              name: Notifications
+              slug: notifications
+              group: Apps
+              provider: !KeyOf provider-notifications
+              policy_engine_mode: any
+              meta_launch_url: "https://notify.nikflix.ca"
+              meta_description: "Get notifications on your phone (ntfy)"
           # n8n (self-service approvals): carries out approved Helpdesk
           # requests. Least privilege:
           #   - global: view users and groups, create users and groups;
