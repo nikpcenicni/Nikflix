@@ -1,0 +1,24 @@
+# Branding assets for authentik, themed after https://pcenicni.dev. One
+# ConfigMap, mounted into the authentik server at
+# /web/dist/assets/pcenicni (served as /static/dist/assets/pcenicni/...)
+# - see ../../values/authentik-values.yaml (server.volumes) and the brand
+# entry in its login-flow.yaml blueprint.
+#
+# Fonts: Inter and Fira Code, latin subset (woff2, from Google Fonts),
+# both under the SIL Open Font License 1.1. Self-hosted so the login page
+# loads nothing from third parties.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: authentik
+configMapGenerator:
+  - name: authentik-branding
+    files:
+      - favicon.svg
+      - logo.svg
+      - background.svg
+      - inter-latin.woff2
+      - fira-code-latin.woff2
+generatorOptions:
+  disableNameSuffixHash: true
+  labels:
+    app.kubernetes.io/name: authentik-branding

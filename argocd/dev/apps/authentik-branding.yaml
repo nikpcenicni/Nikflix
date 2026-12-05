@@ -1,0 +1,22 @@
+# authentik branding assets (logo, favicon, background, fonts) in a
+# ConfigMap - ../manifests/authentik-branding/. The authentik server
+# mounts it; the brand settings that use it are in the authentik
+# blueprint. See ../../README.md's "Login page" section.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: authentik-branding
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/nikpcenicni/Nikflix.git
+    targetRevision: main
+    path: argocd/dev/manifests/authentik-branding
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: authentik
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
