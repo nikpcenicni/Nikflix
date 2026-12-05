@@ -66,7 +66,10 @@ Each Proxmox node runs two Talos VMs:
 
 | VM | vCPU | RAM | Boot disk | Data disk |
 |---|---|---|---|---|
-| `talos-dev-cp-<node>` | 3 | 6 GiB | 20 GB | 20 GB |
-| `talos-dev-worker-<node>` | 3 | 6 GiB | 20 GB | 20 GB |
+| `talos-dev-cp-<node>` | 3 | 4 GiB | 20 GB | 20 GB |
+| `talos-dev-worker-<node>` | 3 | 9 GiB | 40 GB | 20 GB |
 
-This sizing uses 12 GiB of each host's 15.5 GiB.
+This sizing uses 13 GiB of each host's 15.46 GiB, which leaves about 2.5 GiB
+for Proxmox (its own use peaks at about 1.1 GiB). The control planes were
+reduced from 6 GiB on 2026-12-05 after a load test: they peak at about
+2.9 GiB.

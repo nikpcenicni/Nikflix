@@ -24,6 +24,16 @@ locals {
   # physical host total - about 3.5GiB nominally free afterward, comfortable
   # margin even once the Proxmox host OS's own overhead is counted.
   #
+  # Rebalanced 2026-12-05: control planes 6 -> 4GiB, workers 6 -> 9GiB
+  # (13GiB of VMs per host, ~2.5GiB left for Proxmox; hosts have 15.46GiB
+  # usable and Proxmox/QEMU overhead peaked at ~1.1GiB). Measured before the
+  # change: control planes peaked at 2.9GiB (cp-argon), and restarting the
+  # ArgoCD application controller with a hard refresh of every app added
+  # only ~0.16GiB. A control-plane reboot shifts its API clients to the
+  # other two, est. +0.3-0.5GiB each, so 4GiB leaves ~0.9GiB at the
+  # measured peak. If kube-apiserver starts timing out or a control plane
+  # drops below ~300MB available, go back to 5GiB (and workers to 8GiB).
+  #
   # Worker boot disks grown 20 -> 40GB (2026-12-04): container images filled
   # the 17.8GiB Talos /var on two workers during a rolling reboot and kubelet
   # hit DiskPressure. Talos grows the EPHEMERAL (/var) partition on the next
@@ -40,7 +50,7 @@ locals {
       node             = "helium"
       role             = "controlplane"
       vcpu             = 3
-      memory_mib       = 6 * 1024
+      memory_mib       = 4 * 1024
       boot_disk_gb     = 20
       longhorn_disk_gb = 20
       mgmt_ip          = "192.168.10.121"
@@ -51,7 +61,7 @@ locals {
       node             = "helium"
       role             = "worker"
       vcpu             = 3
-      memory_mib       = 6 * 1024
+      memory_mib       = 9 * 1024
       boot_disk_gb     = 40
       longhorn_disk_gb = 20
       mgmt_ip          = "192.168.10.122"
@@ -62,7 +72,7 @@ locals {
       node             = "neon"
       role             = "controlplane"
       vcpu             = 3
-      memory_mib       = 6 * 1024
+      memory_mib       = 4 * 1024
       boot_disk_gb     = 20
       longhorn_disk_gb = 20
       mgmt_ip          = "192.168.10.123"
@@ -73,7 +83,7 @@ locals {
       node             = "neon"
       role             = "worker"
       vcpu             = 3
-      memory_mib       = 6 * 1024
+      memory_mib       = 9 * 1024
       boot_disk_gb     = 40
       longhorn_disk_gb = 20
       mgmt_ip          = "192.168.10.124"
@@ -84,7 +94,7 @@ locals {
       node             = "argon"
       role             = "controlplane"
       vcpu             = 3
-      memory_mib       = 6 * 1024
+      memory_mib       = 4 * 1024
       boot_disk_gb     = 20
       longhorn_disk_gb = 20
       mgmt_ip          = "192.168.10.125"
@@ -95,7 +105,7 @@ locals {
       node             = "argon"
       role             = "worker"
       vcpu             = 3
-      memory_mib       = 6 * 1024
+      memory_mib       = 9 * 1024
       boot_disk_gb     = 40
       longhorn_disk_gb = 20
       mgmt_ip          = "192.168.10.126"
