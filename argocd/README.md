@@ -420,6 +420,12 @@ on the admin Mac).
   | Proxmox node down | `pve_up` for a Proxmox node is 0 for 5 minutes |
 
   Provisioned alerting is read-only in the Grafana UI: change it in git.
+- **ArgoCD** (`dev/manifests/argocd-config/argocd-config.yaml`,
+  `argocd-notifications-cm`): an ntfy webhook, and a global subscription
+  that sends every Application's sync failures (`on-sync-failed`) and
+  Degraded health (`on-health-degraded`) to `lab-argocd`. The token is in
+  `argocd-notifications-secret` (SopsSecret). Both objects are excluded
+  from the vendored `install.yaml`.
 - **In cluster**, apps publish to `http://ntfy.ntfy.svc.cluster.local`;
   the `allow-ntfy-egress` NetworkPolicies let `argocd`, `authentik` and
   `media` reach it (`monitoring` allows all egress).

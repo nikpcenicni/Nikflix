@@ -5,7 +5,7 @@
 # ../../apps/argocd.yaml. This vendored copy matches the version already
 # running, so applying it is a no-op against the live cluster.
 #
-# Five resources from the upstream file are deliberately removed, because
+# Six resources from the upstream file are deliberately removed, because
 # ArgoCD (or an operator) mutates their live content at runtime in ways this
 # static file can't represent, and re-applying the stock/empty upstream
 # version would blow that state away:
@@ -20,13 +20,17 @@
 #     Upstream's copy is an empty placeholder; applying it would blank out
 #     the real values and break login for everyone.
 #   - Secret/argocd-notifications-secret - same reasoning, for
-#     argocd-notifications-controller's own credential storage, currently
-#     empty but not something this file should ever declare content for.
+#     argocd-notifications-controller's own credential storage. Now a
+#     SopsSecret (../secrets/argocd-notifications.yaml) holding the ntfy
+#     token.
+#   - ConfigMap/argocd-notifications-cm - managed by argocd-config
+#     (../argocd-config/), which adds the ntfy webhook, triggers and
+#     subscriptions.
 #
 # To upgrade ArgoCD: download the new version's install.yaml from the same
-# URL pattern above, re-remove these same five resources, and replace this
+# URL pattern above, re-remove these same six resources, and replace this
 # file. Do not hand-edit the resources this file does keep - it should stay
-# a straight (minus the five exclusions) copy of the upstream file so a
+# a straight (minus the six exclusions) copy of the upstream file so a
 # future diff against a newer release stays meaningful.
 # This is an auto-generated file. DO NOT EDIT
 apiVersion: apiextensions.k8s.io/v1
@@ -31203,15 +31207,6 @@ metadata:
     app.kubernetes.io/name: argocd-gpg-keys-cm
     app.kubernetes.io/part-of: argocd
   name: argocd-gpg-keys-cm
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  labels:
-    app.kubernetes.io/component: notifications-controller
-    app.kubernetes.io/name: argocd-notifications-controller
-    app.kubernetes.io/part-of: argocd
-  name: argocd-notifications-cm
 ---
 apiVersion: v1
 data:
