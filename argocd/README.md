@@ -28,6 +28,7 @@ argocd/
 │   │   ├── authentik.yaml
 │   │   ├── ballast.yaml
 │   │   ├── bazarr.yaml
+│   │   ├── bazarr-anime.yaml
 │   │   ├── cert-manager.yaml
 │   │   ├── headlamp.yaml
 │   │   ├── homepage.yaml
@@ -64,6 +65,7 @@ argocd/
 │   │   ├── authentik-values.yaml
 │   │   ├── ballast-values.yaml
 │   │   ├── bazarr-values.yaml
+│   │   ├── bazarr-anime-values.yaml
 │   │   ├── cert-manager-values.yaml
 │   │   ├── headlamp-values.yaml
 │   │   ├── homepage-values.yaml
@@ -139,6 +141,7 @@ groups:
 | `authentik` | Helm chart `authentik` from the authentik chart repository, values in `dev/values/authentik-values.yaml` | `authentik` | Identity provider (SSO). Serves `auth.lab.pcenicni.dev`. Its values file embeds a declarative [blueprint](https://docs.goauthentik.io/customize/blueprints/) (`authentik-blueprints` ConfigMap) that creates the OAuth2/OIDC provider, application, and RBAC groups for Grafana, ArgoCD, and Headlamp - see [SSO / authentik](#sso--authentik). The server and worker pods each expose their own `:9300` metrics endpoint; `server.metrics`/`worker.metrics` (chart-native `enabled`/`serviceMonitor.enabled`, not raw manifests) turn on the Service + ServiceMonitor pair for each, feeding a Grafana authentik dashboard. Depends on `sops-secrets-operator` and `secrets` having synced first. |
 | `ballast` | Helm chart `ballast` from `ghcr.io/tight-line/charts` (OCI), values in `dev/values/ballast-values.yaml` | `ballast` | [Ballast](https://github.com/Tight-Line/ballast) - auto-rightsizing operator. Measures real CPU/memory/ephemeral-storage usage per workload (via `metrics-server` and the kubelet Summary API) and applies rightsized requests/limits, either at admission or on already-running pods through the in-place pod resize API. This Application installs the operator, its CRDs (`WorkloadProfile`, `ClusterResourcePolicy`/`ResourcePolicy`, `MetricsSource`, `BallastConfig`), and its cert-manager-backed admission webhook - it is opt-in per workload via a `ballast.tightlinesoftware.com/mode` label on the workload's pod template (set through `defaultPodOptions.labels` in that app-template Application's own values file, not here). **Nothing is enrolled any more** (2026-12-05): Ballast sized pods from idle usage - memory and ephemeral-storage limits far below what imports, unpacking and page loads need - and OOM-killed or evicted Homepage, qBittorrent and Sonarr. Every workload now uses the resources in its own values file. Bundles its own Valkey instance (PVC-backed, `local-path`) for usage history. Depends on `cert-manager` having synced first (the chart's own self-signed Issuer/Certificate for its webhook's serving certificate) and `metrics-server` having synced first (its default `MetricsSource` needs the Metrics API to actually read from). |
 | `bazarr` | Helm chart `app-template` from the bjw-s chart repository, values in `dev/values/bazarr-values.yaml` | `media` | Subtitle automation - watches the Sonarr/Radarr libraries and fetches matching subtitles. See [Media stack](#media-stack). |
+| `bazarr-anime` | Helm chart `app-template` from the bjw-s chart repository, values in `dev/values/bazarr-anime-values.yaml` | `media` | A second Bazarr, for the anime Sonarr/Radarr (`bazarr-anime.lab.pcenicni.dev`). See [Media stack](#media-stack). |
 | `cert-manager` | Helm chart `cert-manager` from the jetstack chart repository, values in `dev/values/cert-manager-values.yaml` | `cert-manager` | Issues and renews TLS certificates. Brought under GitOps at the chart version already running (`cert-manager-v1.21.0`) - see [Applications brought under GitOps](#applications-brought-under-gitops). `cluster-issuers` depends on this. Syncs with `ServerSideApply=true`, same annotation-size reasoning as `kube-prometheus-stack`. |
 | `headlamp` | Helm chart `headlamp` from the Headlamp chart repository, values in `dev/values/headlamp-values.yaml` | `headlamp` | Web-based Kubernetes dashboard. Brought under GitOps at the chart version already running (`headlamp-0.43.0`). SSO-wired against authentik - see [SSO / authentik](#sso--authentik) and [Cluster-wide OIDC / RBAC](#cluster-wide-oidc--rbac). Depends on the `headlamp-oidc` SopsSecret and `sops-secrets-operator` having synced first. |
 | `helpdesk` | Helm chart `erpnext` from the Frappe chart repository (`helm.erpnext.com`, generic for any Frappe app image), values in `dev/values/helpdesk-values.yaml` | `helpdesk` | [Frappe Helpdesk](https://frappe.io/helpdesk) - ticketing. Runs `ghcr.io/frappe/helpdesk` (Frappe + Telephony + Helpdesk) for every role: nginx, gunicorn, socket.io, three worker queues, scheduler. Brings its own MariaDB (the chart's `mariadb-sts`, official image) and Valkey cache/queue - no Bitnami images. The shared `sites` volume is `local-path` (ReadWriteOnce), so all Frappe pods run on that PV's node. Site `helpdesk.lab.pcenicni.dev`, created once by the `helpdesk-create-site` Job (fixed job names - the chart's default timestamped names would re-run on every ArgoCD sync). Frappe's own login page plus "Login with authentik" (OIDC via a Frappe Social Login Key named `authentik`; client credentials from the `helpdesk-oidc` SopsSecret, which exists in both the `authentik` and `helpdesk` namespaces), not forward-auth (it would also block the customer portal). MariaDB root and Administrator passwords come from the `helpdesk` SopsSecret. |
@@ -335,10 +338,10 @@ comes back.
 ## Media stack
 
 `seerr`, `sonarr`, `radarr`, `sonarr-anime`, `radarr-anime`, `prowlarr`,
-`qbittorrent`, `sabnzbd`, `bazarr`, and `profilarr` (all in the `media` namespace) are the Talos-side
+`qbittorrent`, `sabnzbd`, `bazarr`, `bazarr-anime`, and `profilarr` (all in the `media` namespace) are the Talos-side
 half of [docs/architecture/media-stack.md](../docs/architecture/media-stack.md).
 Jellyfin itself runs on a Mac Mini outside the cluster and outside this
-GitOps tree entirely - see that doc for why. All ten Applications use the
+GitOps tree entirely - see that doc for why. All eleven Applications use the
 generic [bjw-s/app-template](https://github.com/bjw-s-labs/helm-charts)
 chart, since none of these images ship an official Helm chart.
 
@@ -372,7 +375,7 @@ mappings).
 |---|---|---|
 | `/export/torrents` | `/data/torrents` | qbittorrent, sonarr, radarr, both anime instances |
 | `/export/usenet` | `/data/usenet` | sabnzbd, sonarr, radarr, both anime instances |
-| `/export/media` | `/data/media` | sonarr, radarr, both anime instances, bazarr |
+| `/export/media` | `/data/media` | sonarr, radarr, both anime instances, bazarr, bazarr-anime |
 
 ```
 data
@@ -503,8 +506,11 @@ SABnzbd (Config > Servers).
     own downloads.
   - Add anime only to these instances. The main Sonarr/Radarr no longer
     have the anime root folders.
-  - Bazarr connects to one Sonarr and one Radarr only (the main pair), so
-    it does not fetch subtitles for the anime instances. Seerr can add the
+  - Bazarr connects to one Sonarr and one Radarr only, so the anime
+    instances have their own: `bazarr-anime`
+    (`bazarr-anime.lab.pcenicni.dev`), connected to
+    `sonarr-anime.media.svc.cluster.local:8989` and
+    `radarr-anime.media.svc.cluster.local:7878`. Seerr can add the
     anime instances as extra servers, but sends a request to the default
     server unless the requester picks another.
 - **Maintainerr** - configured 2026-12-05 (stored in its own database on
@@ -553,7 +559,7 @@ way.
 ### SSO: authentik forward-auth (domain level)
 
 `sonarr`, `radarr`, `sonarr-anime`, `radarr-anime`, `prowlarr`, `bazarr`,
-`qbittorrent`, `sabnzbd`, and `profilarr` sit behind authentik SSO - `seerr` deliberately doesn't, since it's the
+`bazarr-anime`, `qbittorrent`, `sabnzbd`, and `profilarr` sit behind authentik SSO - `seerr` deliberately doesn't, since it's the
 app household members use directly. None of these apps support OIDC/SAML
 natively, so this uses authentik's **forward-auth (domain level)** proxy
 mode instead of the OAuth2 pattern [SSO / authentik](#sso--authentik)
