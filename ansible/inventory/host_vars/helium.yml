@@ -1,2 +1,7 @@
 ---
 pve_corosync_ip: 10.10.100.10
+
+# The 3rd NIC: a USB 2.5GbE adapter (Realtek 8156) cabled to the second
+# USW-Flex-2.5G-8 (chassis a8:9c:6c:80:b8:da). Pinned so it is always nic2.
+pve_nic_mac_overrides:
+  nic2: "00:e0:4c:68:01:59"
