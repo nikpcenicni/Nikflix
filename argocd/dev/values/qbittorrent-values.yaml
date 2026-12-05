@@ -53,6 +53,11 @@ controllers:
           # connection - Sonarr/Radarr, Traefik and Homepage all timed out
           # on qbittorrent:8080 (found 2026-12-04).
           FIREWALL_INPUT_PORTS: "8080"
+          # gluetun routes everything except its own link through tun0, so
+          # replies to pods on OTHER nodes left via the VPN and were lost:
+          # only same-node clients could reach the WebUI/API. Route the
+          # cluster's pod and service ranges via eth0 instead.
+          FIREWALL_OUTBOUND_SUBNETS: "10.244.0.0/16,10.96.0.0/12"
         securityContext:
           capabilities:
             add: ["NET_ADMIN"]
