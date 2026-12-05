@@ -10,8 +10,9 @@ into the cluster's authentik on 2026-12-05, and how to do it again.</p>
 | Runs on | Docker Compose on `auth1` (`192.168.50.190`, VLAN 50) | Kubernetes, `authentik` namespace |
 | Containers / pods | `authentik-server-1`, `authentik-worker-1`, `authentik-postgresql-1`, LDAP outposts | `deploy/authentik-server`, `deploy/authentik-worker` |
 
-The legacy authentik still runs. Jellyfin signs in through its LDAPS
-outpost (see [Networking: Known issues](../reference/networking.md#known-issues-unifi-scan-2026-12-05)).
+The legacy authentik still runs, but nothing should use it: since
+2026-12-05 Jellyfin signs in through this authentik's LDAP outpost. Its
+LDAPS port forward is still open (see [Networking: Known issues](../reference/networking.md#known-issues-unifi-scan-2026-12-05)).
 
 ## Result
 
@@ -158,7 +159,8 @@ lockouts. The SSH log on `auth1` (`journalctl -u ssh`) shows each attempt.
   copied groups are under a `Legacy` parent group (empty, duplicate and
   typo groups deleted); every application now has access bindings. See
   [Who may sign in to what](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#who-may-sign-in-to-what-application-access).
-- Move Jellyfin to the LDAP outpost on this authentik (ready since
-  2026-12-05, see [Jellyfin LDAP](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#jellyfin-ldap-outpost-for-jellyfins-ldap-plugin)).
-  Then the legacy authentik, and its LDAPS port forward, can go.
+- Done 2026-12-05: Jellyfin signs in through the
+  [Jellyfin LDAP outpost](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#jellyfin-ldap-outpost-for-jellyfins-ldap-plugin)
+  on this authentik. After one to two weeks without problems, retire the
+  legacy authentik and remove its LDAPS port forward.
 - Tell users that passkeys must be registered again.

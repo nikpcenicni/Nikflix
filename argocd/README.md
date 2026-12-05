@@ -968,10 +968,10 @@ database, not in git.
 - In authentik 2026.11 a password is a `PasswordDevice`
   (`authentik.stages.password.models`), not a field on the user. To copy
   a hash, use `PasswordDevice._store(user, hash)`.
-- The legacy authentik still runs until Jellyfin moves to the
+- Since 2026-12-05 Jellyfin signs in through the
   [Jellyfin LDAP outpost](#jellyfin-ldap-outpost-for-jellyfins-ldap-plugin)
-  here. Accounts created or changed there after 2026-12-05 are not
-  copied.
+  here. The legacy authentik still runs, unused, until it is retired;
+  accounts created or changed there after 2026-12-05 are not copied.
 - The full procedure, the scripts (`scripts/authentik/`) and the problems
   met on the way are in
   [authentik user migration](../docs/operations/authentik-user-migration.md).
@@ -980,7 +980,7 @@ database, not in git.
 
 Jellyfin (Mac mini, `192.168.50.155`, published at `nikflix.ca`) signs
 users in with its LDAP plugin. This authentik serves that through the
-**Jellyfin LDAP outpost** (added 2026-12-05):
+**Jellyfin LDAP outpost** (added and switched over 2026-12-05):
 
 ```
 Jellyfin LDAP plugin --ldaps://ldap.lab.pcenicni.dev:636--> Traefik (192.168.10.240,
@@ -1028,7 +1028,7 @@ Jellyfin plugin settings (Dashboard -> Plugins -> LDAP-Auth):
 | LDAP Server | `ldap.lab.pcenicni.dev` |
 | LDAP Port | `636` |
 | Secure LDAP | on; StartTLS off; Skip SSL/TLS verification off |
-| LDAP Bind User | `cn=jellyfin-ldap,ou=users,dc=ldap,dc=nikflix,dc=ca` |
+| LDAP Bind User | `cn=jellyfin-ldap,ou=users,dc=ldap,dc=nikflix,dc=ca` (no spaces after the commas: the outpost matches the DN exactly, and a space gives "insufficient access") |
 | LDAP Bind User Password | `JELLYFIN_LDAP_BIND_PASSWORD` from the secret above |
 | LDAP Base DN for searches | `dc=ldap,dc=nikflix,dc=ca` |
 | LDAP Search Filter | `(&(objectClass=user)(memberOf=cn=Jellyfin Users,ou=groups,dc=ldap,dc=nikflix,dc=ca))` |
