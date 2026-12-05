@@ -261,6 +261,22 @@ additionalObjects:
               name: "Kubernetes Admins"
               users:
                 - !Find [authentik_core.user, [username, akadmin]]
+          # Lab Admins: who may sign in to the admin apps (the arr apps,
+          # download clients, Homepage, WireGuard UI, ArgoCD, Grafana, Harbor,
+          # Headlamp, Kubernetes, Vikunja) - see the access bindings at the
+          # end of this blueprint. No `users:` here on purpose: a blueprint
+          # sets a group's member list exactly on every apply (about hourly),
+          # so members are added by hand in the authentik UI and kept.
+          # The per-app *Admins/*Editors/*Viewers groups above still decide
+          # the role inside each app.
+          - model: authentik_core.group
+            id: group-lab-admins
+            identifiers:
+              name: "Lab Admins"
+            attrs:
+              name: "Lab Admins"
+              attributes:
+                notes: "May sign in to the admin apps. Members are managed by hand (not in this blueprint)."
           # --- Grafana OAuth2/OIDC provider + application -----------------
           - model: authentik_providers_oauth2.oauth2provider
             id: provider-grafana
@@ -950,3 +966,487 @@ additionalObjects:
                 - !Find [authentik_providers_proxy.proxyprovider, [name, "Homepage"]]
                 - !Find [authentik_providers_proxy.proxyprovider, [name, "WireGuard"]]
                 - !Find [authentik_providers_proxy.proxyprovider, [name, "Maintainerr"]]
+          # --- Application access (who may sign in) -----------------------
+          # Restrictive by default: every application is bound to the
+          # groups below, so a user in none of them is denied before the app
+          # sees them. policy_engine_mode "any": one matching group is enough.
+          # 'authentik Admins' (the superuser group) is on every app so
+          # akadmin can never be locked out. Helpdesk is the only app left
+          # unbound on purpose: every user may open it (as a customer).
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, bazarr]]
+              group: !Find [authentik_core.group, [name, "authentik Admins"]]
+            attrs:
+              order: 0
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, bazarr]]
+              group: !Find [authentik_core.group, [name, "Lab Admins"]]
+            attrs:
+              order: 10
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, bazarr-anime]]
+              group: !Find [authentik_core.group, [name, "authentik Admins"]]
+            attrs:
+              order: 0
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, bazarr-anime]]
+              group: !Find [authentik_core.group, [name, "Lab Admins"]]
+            attrs:
+              order: 10
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, homepage]]
+              group: !Find [authentik_core.group, [name, "authentik Admins"]]
+            attrs:
+              order: 0
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, homepage]]
+              group: !Find [authentik_core.group, [name, "Lab Admins"]]
+            attrs:
+              order: 10
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, maintainerr]]
+              group: !Find [authentik_core.group, [name, "authentik Admins"]]
+            attrs:
+              order: 0
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, maintainerr]]
+              group: !Find [authentik_core.group, [name, "Lab Admins"]]
+            attrs:
+              order: 10
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, media-stack]]
+              group: !Find [authentik_core.group, [name, "authentik Admins"]]
+            attrs:
+              order: 0
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, media-stack]]
+              group: !Find [authentik_core.group, [name, "Lab Admins"]]
+            attrs:
+              order: 10
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, profilarr]]
+              group: !Find [authentik_core.group, [name, "authentik Admins"]]
+            attrs:
+              order: 0
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, profilarr]]
+              group: !Find [authentik_core.group, [name, "Lab Admins"]]
+            attrs:
+              order: 10
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, prowlarr]]
+              group: !Find [authentik_core.group, [name, "authentik Admins"]]
+            attrs:
+              order: 0
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, prowlarr]]
+              group: !Find [authentik_core.group, [name, "Lab Admins"]]
+            attrs:
+              order: 10
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, qbittorrent]]
+              group: !Find [authentik_core.group, [name, "authentik Admins"]]
+            attrs:
+              order: 0
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, qbittorrent]]
+              group: !Find [authentik_core.group, [name, "Lab Admins"]]
+            attrs:
+              order: 10
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, radarr]]
+              group: !Find [authentik_core.group, [name, "authentik Admins"]]
+            attrs:
+              order: 0
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, radarr]]
+              group: !Find [authentik_core.group, [name, "Lab Admins"]]
+            attrs:
+              order: 10
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, radarr-anime]]
+              group: !Find [authentik_core.group, [name, "authentik Admins"]]
+            attrs:
+              order: 0
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, radarr-anime]]
+              group: !Find [authentik_core.group, [name, "Lab Admins"]]
+            attrs:
+              order: 10
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, sabnzbd]]
+              group: !Find [authentik_core.group, [name, "authentik Admins"]]
+            attrs:
+              order: 0
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, sabnzbd]]
+              group: !Find [authentik_core.group, [name, "Lab Admins"]]
+            attrs:
+              order: 10
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, seerr]]
+              group: !Find [authentik_core.group, [name, "authentik Admins"]]
+            attrs:
+              order: 0
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, seerr]]
+              group: !Find [authentik_core.group, [name, "Lab Admins"]]
+            attrs:
+              order: 10
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, sonarr]]
+              group: !Find [authentik_core.group, [name, "authentik Admins"]]
+            attrs:
+              order: 0
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, sonarr]]
+              group: !Find [authentik_core.group, [name, "Lab Admins"]]
+            attrs:
+              order: 10
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, sonarr-anime]]
+              group: !Find [authentik_core.group, [name, "authentik Admins"]]
+            attrs:
+              order: 0
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, sonarr-anime]]
+              group: !Find [authentik_core.group, [name, "Lab Admins"]]
+            attrs:
+              order: 10
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, wireguard]]
+              group: !Find [authentik_core.group, [name, "authentik Admins"]]
+            attrs:
+              order: 0
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, wireguard]]
+              group: !Find [authentik_core.group, [name, "Lab Admins"]]
+            attrs:
+              order: 10
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, vikunja]]
+              group: !Find [authentik_core.group, [name, "authentik Admins"]]
+            attrs:
+              order: 0
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, vikunja]]
+              group: !Find [authentik_core.group, [name, "Lab Admins"]]
+            attrs:
+              order: 10
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, argocd]]
+              group: !Find [authentik_core.group, [name, "authentik Admins"]]
+            attrs:
+              order: 0
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, argocd]]
+              group: !Find [authentik_core.group, [name, "Lab Admins"]]
+            attrs:
+              order: 10
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, argocd]]
+              group: !Find [authentik_core.group, [name, "ArgoCD Admins"]]
+            attrs:
+              order: 20
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, argocd]]
+              group: !Find [authentik_core.group, [name, "ArgoCD Viewers"]]
+            attrs:
+              order: 30
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, grafana]]
+              group: !Find [authentik_core.group, [name, "authentik Admins"]]
+            attrs:
+              order: 0
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, grafana]]
+              group: !Find [authentik_core.group, [name, "Lab Admins"]]
+            attrs:
+              order: 10
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, grafana]]
+              group: !Find [authentik_core.group, [name, "Grafana Admins"]]
+            attrs:
+              order: 20
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, grafana]]
+              group: !Find [authentik_core.group, [name, "Grafana Editors"]]
+            attrs:
+              order: 30
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, grafana]]
+              group: !Find [authentik_core.group, [name, "Grafana Viewers"]]
+            attrs:
+              order: 40
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, harbor]]
+              group: !Find [authentik_core.group, [name, "authentik Admins"]]
+            attrs:
+              order: 0
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, harbor]]
+              group: !Find [authentik_core.group, [name, "Lab Admins"]]
+            attrs:
+              order: 10
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, harbor]]
+              group: !Find [authentik_core.group, [name, "Harbor Admins"]]
+            attrs:
+              order: 20
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, harbor]]
+              group: !Find [authentik_core.group, [name, "Harbor Developers"]]
+            attrs:
+              order: 30
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, headlamp]]
+              group: !Find [authentik_core.group, [name, "authentik Admins"]]
+            attrs:
+              order: 0
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, headlamp]]
+              group: !Find [authentik_core.group, [name, "Lab Admins"]]
+            attrs:
+              order: 10
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, headlamp]]
+              group: !Find [authentik_core.group, [name, "Headlamp Admins"]]
+            attrs:
+              order: 20
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, headlamp]]
+              group: !Find [authentik_core.group, [name, "Kubernetes Admins"]]
+            attrs:
+              order: 30
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, k8s-human-access]]
+              group: !Find [authentik_core.group, [name, "authentik Admins"]]
+            attrs:
+              order: 0
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, k8s-human-access]]
+              group: !Find [authentik_core.group, [name, "Lab Admins"]]
+            attrs:
+              order: 10
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, k8s-human-access]]
+              group: !Find [authentik_core.group, [name, "Kubernetes Admins"]]
+            attrs:
+              order: 20
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, k8s-human-access]]
+              group: !Find [authentik_core.group, [name, "Headlamp Admins"]]
+            attrs:
+              order: 30
+              enabled: true
+              negate: false
+              timeout: 30
