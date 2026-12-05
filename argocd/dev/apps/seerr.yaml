@@ -2,7 +2,7 @@
 # Sonarr/Radarr. Values in ../values/seerr-values.yaml. See
 # docs/architecture/media-stack.md#components. First-time setup (connecting
 # Sonarr/Radarr, Jellyfin on the Mac Mini) is manual, through Seerr's own
-# web UI - see ../../README.md's "Media stack" section.
+# web UI - see docs/services/media-stack-deployment.md.
 #
 # Replaces the former jellyseerr Application (seerr-team/seerr is the same
 # project, renamed) - deployed as a fresh instance/PVC, not migrated, see

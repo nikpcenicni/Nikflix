@@ -94,6 +94,9 @@ markdown_extensions:
           class: mermaid
           format: !!python/name:pymdownx.superfences.fence_code_format
 
+hooks:
+  - scripts/mkdocs_hooks.py
+
 plugins:
   - search
   - redirects:
@@ -120,10 +123,13 @@ nav:
       - Apps: current/apps.md
   - Services:
       - services/index.md
+      - Identity (authentik): services/identity.md
       - Help Desk: services/help-desk.md
       - Help Desk requests: services/help-desk-requests.md
       - Notifications (Gotify): services/notifications.md
+      - Media stack deployment: services/media-stack-deployment.md
       - Media stack settings: services/media-stack.md
+      - Homepage: services/homepage.md
   - Tutorials:
       - tutorials/index.md
       - Build the lab:

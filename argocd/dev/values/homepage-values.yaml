@@ -75,7 +75,7 @@ ingress:
       cert-manager.io/cluster-issuer: letsencrypt-prod
       # Cross-namespace reference to the media namespace's forward-auth
       # Middleware - deliberately domain-level, see
-      # ../../README.md's "SSO: authentik forward-auth (domain level)"
+      # docs/services/media-stack-deployment.md ("Sign-in: authentik forward-auth")
       # section and ../apps/homepage.yaml's comment for why an admin
       # overview dashboard must sit behind this too. Chained with
       # homepage-no-cache (rawResources below) - Traefik applies

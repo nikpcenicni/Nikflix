@@ -521,7 +521,7 @@ additionalObjects:
           # `headlamp` jwt[] AuthenticationConfiguration entry
           # (development/talos/patches/cp-*.yaml, applied by hand per
           # development/talos/README.md) both reference this provider's
-          # client_id/issuer - see ../../README.md's "SSO / authentik"
+          # client_id/issuer - see docs/services/identity.md
           # section.
           - model: authentik_providers_oauth2.oauth2provider
             id: provider-headlamp

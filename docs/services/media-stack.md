@@ -10,7 +10,7 @@ should look like.
 
 For the design, see the [media stack architecture](../reference/architecture/media-stack.md).
 For the deployment details (charts, values, NFS mounts, SSO), see the
-[argocd README's media stack section](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#media-stack).
+[Media stack deployment](media-stack-deployment.md).
 
 ## Instances
 
@@ -575,7 +575,7 @@ database. gotify-bridge forwards them to every admin.
 | Requests | Seerr |
 
 Events and how to set them again are in the
-[argocd README's Notifications (Gotify) section](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#notifications-gotify).
+[Notifications: where each sender is set](notifications.md#where-each-sender-is-set).
 When you rebuild an app, add its Gotify connection again with the token
 from the `gotify-lab-tokens` Secret (`kubectl -n gotify get secret
 gotify-lab-tokens`, keys `MEDIA`, `SUBTITLES`, `REQUESTS`).

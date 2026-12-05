@@ -2,14 +2,14 @@
 # running in this cluster, grouped into logical sections with live status
 # widgets. Values in ../values/homepage-values.yaml. Same two-source
 # bjw-s/app-template shape as profilarr/sonarr/radarr/etc - see
-# ../../README.md's "Homepage" section.
+# docs/services/homepage.md.
 #
 # Sits behind the shared media-authentik-forward-auth Middleware (see
 # ../manifests/media-forward-auth/) even though this Application isn't
 # part of the media namespace - that Middleware is deliberately
 # domain-level/cross-namespace (one authentik login covers every
-# *.lab.pcenicni.dev host), see ../../README.md's "SSO: authentik
-# forward-auth (domain level)" section. This dashboard surfaces
+# *.lab.pcenicni.dev host), see docs/services/media-stack-deployment.md
+# ("Sign-in: authentik forward-auth"). This dashboard surfaces
 # status/tokens for every other admin tool in the cluster, so it must not
 # be open.
 apiVersion: argoproj.io/v1alpha1

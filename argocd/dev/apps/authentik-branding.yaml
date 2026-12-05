@@ -1,7 +1,7 @@
 # authentik branding assets (logo, favicon, background, fonts) in a
 # ConfigMap - ../manifests/authentik-branding/. The authentik server
 # mounts it; the brand settings that use it are in the authentik
-# blueprint. See ../../README.md's "Login page" section.
+# blueprint. See docs/services/identity.md ("Login page").
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

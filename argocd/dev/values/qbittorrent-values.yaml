@@ -6,7 +6,7 @@
 # docs/architecture/media-stack.md#components.
 #
 # NAS is 192.168.50.105 (OpenMediaVault, VLAN 50 - an interim stand-in for
-# the target-state VLAN 10 NAS (MS-03), see ../../README.md's "Media stack"
+# the target-state VLAN 10 NAS (MS-03), see docs/services/media-stack-deployment.md
 # section). Export path assumes OMV exports the shared folder's real
 # filesystem path directly (/srv/mergerfs/Pool/Data/torrents) - confirm
 # against `cat /etc/exports` on the NAS if this ever looks wrong.
@@ -15,11 +15,11 @@
 # the shared `users` group other data on this NAS already uses). UMASK=002
 # keeps newly-created files/dirs group-writable, matching the setgid bit
 # set on this export (chmod g+s, alongside the g+w fix this share needed -
-# see ../../README.md's "Media stack" section).
+# see docs/services/media-stack-deployment.md).
 #
 # The qbittorrent-vpn SopsSecret (../manifests/secrets/qbittorrent-vpn.yaml)
 # needs real PIA credentials filled in via `sops` before this pod can
-# actually reach the internet - see ../../README.md's "Media stack" section.
+# actually reach the internet - see docs/services/media-stack-deployment.md.
 # NOT enrolled in Ballast (no ballast.tightlinesoftware.com/mode label).
 # Ballast learned a profile from pods that never fully started and applied
 # a ~7.8MB ephemeral-storage limit plus 1m CPU / ~22MB memory. gluetun's

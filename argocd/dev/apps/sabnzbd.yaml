@@ -1,7 +1,7 @@
 # SABnzbd - Usenet download client. Values in ../values/sabnzbd-values.yaml.
 # See docs/architecture/media-stack.md#components. First-time setup (Usenet
 # provider details, category-to-folder mapping) is manual, through SABnzbd's
-# own web UI - see ../../README.md's "Media stack" section.
+# own web UI - see docs/services/media-stack-deployment.md.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

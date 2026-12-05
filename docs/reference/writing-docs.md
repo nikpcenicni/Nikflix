@@ -36,8 +36,12 @@ steps.
 - When you finish or find work, update the [Roadmap](../roadmap.md).
 - When you move a page, add the old path to `redirects` in `mkdocs.yml`,
   so old links still work.
-- Build the site before you push: `mkdocs build --strict`. The pull
-  request check fails on a broken link.
+- Do not type counts that change (Applications, VMs, VLANs). Write a
+  `{{ stack.<key> }}` placeholder, with the key `apps`, `talos_vms`,
+  `proxmox_nodes` or `vlans`. `scripts/mkdocs_hooks.py` fills it from the
+  repository at build time.
+- Build the site before you push: `python scripts/gen_stack.py`, then
+  `mkdocs build --strict`. The pull request check fails on a broken link.
 
 ## Rules for folder READMEs
 

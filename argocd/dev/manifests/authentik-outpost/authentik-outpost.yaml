@@ -43,7 +43,7 @@ spec:
             # Reached over the public ingress hostname (not an internal
             # Service DNS name) so the outpost validates a real cert and
             # matches the same pattern other apps' server-to-server OIDC
-            # calls already use - see argocd/README.md's "SSO / authentik"
+            # calls already use - see docs/services/identity.md
             # section on why coredns makes this resolve in-cluster.
             - name: AUTHENTIK_HOST
               value: "https://auth.lab.pcenicni.dev"
