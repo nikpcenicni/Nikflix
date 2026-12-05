@@ -18,6 +18,16 @@ authentik:
 # first startup only, against an empty database.
 global:
   env:
+    # Required from 2026.11: authentik does not start without a base URL.
+    - name: AUTHENTIK_WEB__BASE_URL
+      value: https://auth.lab.pcenicni.dev
+    # 2026.11 removed multi-tenancy and stops before migrating if it finds
+    # extra tenant schemas. This database only ever had the default
+    # "public" tenant (checked before upgrading), so acknowledging the
+    # removal deletes nothing - it only stops the built-in "template"
+    # schema from blocking startup.
+    - name: AUTHENTIK_TENANTS__ACKNOWLEDGE_REMOVAL
+      value: "true"
     - name: AUTHENTIK_BOOTSTRAP_EMAIL
       value: akadmin@lab.pcenicni.dev
     - name: AUTHENTIK_BOOTSTRAP_PASSWORD
@@ -506,10 +516,12 @@ additionalObjects:
             attrs:
               name: "Harbor: groups claim"
               scope_name: harbor_groups
-              description: "Exposes ak_groups as groups list for Harbor OIDC admin-group detection."
+              description: "Exposes the user's groups as a list for Harbor OIDC admin-group detection."
+              # user.groups replaces the deprecated user.ak_groups (same
+              # authentik Group relation; deprecation logged on 2026.8).
               expression: |
                 return {
-                    "groups": [g.name for g in request.user.ak_groups.all()],
+                    "groups": [g.name for g in request.user.groups.all()],
                 }
           - model: authentik_providers_oauth2.oauth2provider
             id: provider-harbor
