@@ -5,6 +5,10 @@ apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   name: ntfy-provisioner
+  # Deleting this Application also deletes its resources (ntfy is
+  # being removed in favour of Gotify).
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
   namespace: argocd
 spec:
   project: default
