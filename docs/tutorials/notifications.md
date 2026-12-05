@@ -4,7 +4,7 @@
 in a browser, and how an admin gives someone access.</p>
 
 The lab sends its notifications to **ntfy**, a small push-notification
-server at **`https://ntfy.lab.pcenicni.dev`**. Each kind of notification
+server at **`https://ntfy.nikflix.ca`**. Each kind of notification
 goes to its own **topic**, for example `lab-approvals`. You subscribe to
 the topics you want, and the ntfy app shows their messages.
 
@@ -12,10 +12,10 @@ the topics you want, and the ntfy app shows their messages.
     - **You need an ntfy account.** The server does not allow anonymous
       access. An admin makes your account and tells you which topics you
       can read (see [Give someone access](#give-someone-access)).
-    - **You must be at home or on the VPN.** `ntfy.lab.pcenicni.dev`
-      works only on the home network. Away from home, turn on the
-      WireGuard VPN first. If the VPN is off, you get the missed
-      messages when you turn it on again (ntfy keeps them for 72 hours).
+    - **It works anywhere.** `ntfy.nikflix.ca` is reachable from the
+      internet, at home and away. If your phone is offline for a while,
+      you get the missed messages when it is online again (ntfy keeps
+      them for 72 hours).
 
 ## For everyone: subscribe
 
@@ -25,7 +25,7 @@ the topics you want, and the ntfy app shows their messages.
 |---|---|
 | Android | *ntfy* in Google Play or F-Droid |
 | iPhone and iPad | *ntfy* in the App Store |
-| Computer | No app: open `https://ntfy.lab.pcenicni.dev` in a browser |
+| Computer | No app: open `https://ntfy.nikflix.ca` in a browser |
 
 ### 2. Sign in
 
@@ -38,18 +38,18 @@ app asks for a server.
 
     | Field | Value |
     |---|---|
-    | Service URL / server | `https://ntfy.lab.pcenicni.dev` |
+    | Service URL / server | `https://ntfy.nikflix.ca` |
     | Username | from your admin |
     | Password | from your admin |
 
-- **Browser:** open `https://ntfy.lab.pcenicni.dev` and click **Sign in**.
+- **Browser:** open `https://ntfy.nikflix.ca` and click **Sign in**.
 
 ### 3. Subscribe to a topic
 
 1. Tap **+** (*Subscribe to topic* in the browser).
 2. Type the topic name exactly, for example `lab-approvals`.
 3. On a phone, turn on **Use another server** and type
-   `https://ntfy.lab.pcenicni.dev`. (The browser uses its own server
+   `https://ntfy.nikflix.ca`. (The browser uses its own server
    already.)
 4. Tap **Subscribe**.
 
@@ -69,9 +69,9 @@ message, or wait for the next real one.
 
 | Check | Why |
 |---|---|
-| Are you at home or on the VPN? | Away from home, the app cannot reach the server without the VPN. |
+| Does `https://ntfy.nikflix.ca` open in your phone's browser? | If not, the phone has no internet connection, or the server is down: tell an admin. |
 | Is the topic name exact? | `lab-approvals`, not `lab-approval` or `Lab-Approvals`. |
-| Did you add the server as `https://ntfy.lab.pcenicni.dev`? | With the default `ntfy.sh`, you subscribe to a different, public topic of the same name. |
+| Did you add the server as `https://ntfy.nikflix.ca`? | With the default `ntfy.sh`, you subscribe to a different, public topic of the same name. If you subscribed with the old address `ntfy.lab.pcenicni.dev`, subscribe again with the new one: on iPhone, only the new address gets instant notifications. |
 | Does the app show "unauthorized" or a lock? | Your account cannot read that topic. Ask an admin. |
 | Android: are notifications allowed for ntfy, and battery optimization off for it? | Android can stop the app in the background. |
 
@@ -147,14 +147,26 @@ deleted at the next start.
 
 5. **Tell the person** the server address, their username and password
    (in a password manager share, not in a chat message), their topics,
-   and send them this page. If they need notifications away from home,
-   give them a WireGuard VPN profile too.
+   and send them this page.
 
 ### Take access away
 
 Remove the user's entries from `NTFY_AUTH_USERS` and `NTFY_AUTH_ACCESS`,
 commit, and restart ntfy as above. The account is deleted at the
 restart, and their app can no longer read anything.
+
+### Addresses
+
+| Address | Use |
+|---|---|
+| `https://ntfy.nikflix.ca` | Everyone, from anywhere. Phones, browsers. The server's base URL |
+| `https://ntfy.lab.pcenicni.dev` | Home network and VPN only. Same server; you can still use it in a browser |
+| `http://ntfy.ntfy.svc.cluster.local` | Apps in the cluster, to publish |
+
+The public address accepts only signed-in users: anonymous access is
+denied, nobody can sign up, and ntfy limits the requests from each
+client address, which slows down password guessing. Use long, random
+passwords for every account.
 
 ### Send a test message
 
@@ -164,7 +176,7 @@ To check a topic and a phone, send a message with the admin account:
 source ~/.config/ntfy/credentials
 curl -u "$NTFY_ADMIN_USER:$NTFY_ADMIN_PASSWORD" \
   -H "Title: Test" -d "Test message, you can ignore it." \
-  https://ntfy.lab.pcenicni.dev/lab-approvals
+  https://ntfy.nikflix.ca/lab-approvals
 ```
 
 Apps send with their own tokens instead (`NTFY_AUTH_TOKENS`, one per

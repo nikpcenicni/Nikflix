@@ -8,17 +8,29 @@
 # deletes it from ntfy):
 #   nik        admin: read and write everything (phone, browser)
 #   publisher  user: write-only to lab-* topics; one token per sender
-#              (grafana, argocd, authentik, media, proxmox)
+#              (grafana, argocd, authentik, media, proxmox, n8n)
 #
 # Topics: lab-alerts (Grafana), lab-argocd, lab-auth (authentik),
 # lab-media (Sonarr, Radarr, Prowlarr, SABnzbd, Maintainerr, Profilarr),
-# lab-subtitles (Bazarr), lab-requests (Seerr), lab-proxmox. See
+# lab-subtitles (Bazarr), lab-requests (Seerr), lab-proxmox, lab-approvals
+# (n8n). See
 # ../../README.md "Notifications (ntfy)".
 #
-# Reachable on the LAN and over WireGuard only (*.lab.pcenicni.dev is not
-# public). upstream-base-url lets the iOS app get instant pushes through
-# ntfy.sh: only a poll request with a message ID goes to ntfy.sh, never
-# the message itself.
+# Two names (2026-12-05):
+#   https://ntfy.nikflix.ca      public, for phones anywhere: Internet ->
+#       Nginx Proxy Manager (DMZ, TLS) -> Traefik `web` -> ntfy
+#       (../manifests/ingress-apps/public-nikflix-ca.yaml). This is the base
+#       URL, so the iOS app and the web app use it.
+#   https://ntfy.lab.pcenicni.dev  LAN and WireGuard only; apps in the
+#       cluster publish to http://ntfy.ntfy.svc.cluster.local instead.
+# Public exposure is login-only: anonymous access is denied, sign-up is
+# off (NTFY_ENABLE_SIGNUP defaults to false), and ntfy rate-limits each
+# visitor IP. NTFY_PROXY_TRUSTED_HOSTS makes ntfy take the right-most
+# address that is not NPM's from X-Forwarded-For, so a client cannot
+# pick its own IP to get around the rate limit.
+# upstream-base-url lets the iOS app get instant pushes through ntfy.sh:
+# only a poll request with a message ID goes to ntfy.sh, never the message
+# itself. The iOS app's subscriptions must use the base URL for this.
 defaultPodOptions:
   securityContext:
     runAsUser: 1000
@@ -40,9 +52,11 @@ controllers:
         args: ["serve"]
         env:
           TZ: "Etc/UTC"
-          NTFY_BASE_URL: https://ntfy.lab.pcenicni.dev
+          NTFY_BASE_URL: https://ntfy.nikflix.ca
           NTFY_LISTEN_HTTP: ":8080"
           NTFY_BEHIND_PROXY: "true"
+          # Nginx Proxy Manager (DMZ). See the header.
+          NTFY_PROXY_TRUSTED_HOSTS: "192.168.60.20"
           NTFY_CACHE_FILE: /var/lib/ntfy/cache.db
           NTFY_CACHE_DURATION: 72h
           NTFY_AUTH_FILE: /var/lib/ntfy/user.db

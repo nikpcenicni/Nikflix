@@ -426,7 +426,8 @@ comes back.
 
 ## Notifications (ntfy)
 
-`ntfy` (namespace `ntfy`, `https://ntfy.lab.pcenicni.dev`) is the one
+`ntfy` (namespace `ntfy`, `https://ntfy.nikflix.ca` from anywhere, and
+`https://ntfy.lab.pcenicni.dev` on the LAN) is the one
 place every app sends notifications to. Subscribe with the ntfy phone app
 or the web app, as user `nik` (password in `~/.config/ntfy/credentials`
 on the admin Mac). Step-by-step guide for users and admins, including how
