@@ -28,6 +28,14 @@ global:
     # schema from blocking startup.
     - name: AUTHENTIK_TENANTS__ACKNOWLEDGE_REMOVAL
       value: "true"
+    # Do not cache each user's application list. The list is cached per
+    # user and client IP (not per host or session) for 24 hours by default,
+    # so a sign-in on auth.lab.pcenicni.dev would decide the tiles shown on
+    # auth.nikflix.ca (where the lab apps are hidden by policy) and the
+    # other way round. 0 = evaluate the app policies on every list load;
+    # cheap at this size. Per-session policy results are still cached.
+    - name: AUTHENTIK_CACHE__TIMEOUT_APPLICATION_POLICIES
+      value: "0"
     - name: AUTHENTIK_BOOTSTRAP_EMAIL
       value: akadmin@lab.pcenicni.dev
     - name: AUTHENTIK_BOOTSTRAP_PASSWORD
