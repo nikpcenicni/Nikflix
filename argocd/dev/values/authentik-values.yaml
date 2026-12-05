@@ -192,12 +192,30 @@ server:
       configMap:
         name: authentik-branding-nikflix
         optional: true
+    # Nikflix email templates (../manifests/authentik-branding/email/), at
+    # authentik's custom template dir /templates. /templates is searched
+    # before the built-in templates, so email/base.html and
+    # email/password_reset.html here replace the built-in ones.
+    - name: email-templates
+      configMap:
+        name: authentik-email-templates
+        optional: true
+        items:
+          - key: base.html
+            path: email/base.html
+          - key: password_reset.html
+            path: email/password_reset.html
+          - key: password_reset.txt
+            path: email/password_reset.txt
   volumeMounts:
     - name: branding
       mountPath: /web/dist/assets/pcenicni
       readOnly: true
     - name: branding-nikflix
       mountPath: /web/dist/assets/nikflix
+      readOnly: true
+    - name: email-templates
+      mountPath: /templates
       readOnly: true
   # Ingress for authentik itself lives in ../manifests/ingress-apps/, same as
   # every other app's Ingress in this cluster - not the chart's own Ingress.
@@ -226,9 +244,42 @@ worker:
       secret:
         secretName: ldap-lab-pcenicni-dev-tls
         optional: true
+    # Nikflix email templates (../manifests/authentik-branding/email/), at
+    # authentik's custom template dir /templates. /templates is searched
+    # before the built-in templates, so email/base.html and
+    # email/password_reset.html here replace the built-in ones.
+    - name: email-templates
+      configMap:
+        name: authentik-email-templates
+        optional: true
+        items:
+          - key: base.html
+            path: email/base.html
+          - key: password_reset.html
+            path: email/password_reset.html
+          - key: password_reset.txt
+            path: email/password_reset.txt
+    # The NIKFLIX wordmark as the email logo. authentik attaches
+    # web/dist/assets/icons/icon_left_brand.png to every email as cid:logo;
+    # this replaces that file in the worker only (the worker sends the
+    # mail and serves no UI), so emails embed the Nikflix logo.
+    - name: email-logo
+      configMap:
+        name: authentik-email-templates
+        optional: true
+        items:
+          - key: logo.png
+            path: logo.png
   volumeMounts:
     - name: ldap-cert
       mountPath: /certs/ldap.lab.pcenicni.dev
+      readOnly: true
+    - name: email-templates
+      mountPath: /templates
+      readOnly: true
+    - name: email-logo
+      mountPath: /web/dist/assets/icons/icon_left_brand.png
+      subPath: logo.png
       readOnly: true
   resources:
     requests:
@@ -2065,7 +2116,7 @@ additionalObjects:
             attrs:
               use_global_settings: true
               token_expiry: minutes=30
-              subject: Reset your password
+              subject: Reset your Nikflix password
               template: email/password_reset.html
               activate_user_on_success: true
               recovery_max_attempts: 5

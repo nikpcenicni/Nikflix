@@ -1,0 +1,76 @@
+{% load authentik_stages_email %}{% comment %}
+Nikflix email layout. Overrides authentik's built-in email/base.html, so every
+authentik email (password reset, test email, notifications, invitations) uses
+it. Keeps the built-in blocks (logo_url, content, sub_content) and the CSS
+classes the built-in content templates use (btn-primary, properties-table,
+td-right, ...). cid:logo is the NIKFLIX wordmark: the worker mounts it over
+authentik's email logo file. See ../kustomization.yaml.
+{% endcomment %}<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light only">
+    <meta name="supported-color-schemes" content="light">
+    <title>Nikflix</title>
+    <style type="text/css">
+      body { margin: 0; padding: 0; background-color: #eef1f5; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 15px; line-height: 1.55; color: #212124; }
+      h1 { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 26px; line-height: 1.25; font-weight: 700; color: #111111; margin: 0 0 16px; }
+      h2 { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 22px; line-height: 1.25; font-weight: 700; margin: 0; padding: 0 0 8px; display: block; }
+      p { margin: 0 0 14px; }
+      a { color: #1f6fff; }
+      .flexibleImage { height: auto; }
+      img.logo { width: 220px; max-width: 100%; height: auto; }
+      .content-wrap, .content-block, .alert { padding: 0; }
+      .alert-brand { font-size: 18px; font-weight: 700; padding-bottom: 12px; }
+      .properties-table { width: 100%; text-align: left; font-size: 14px; border-collapse: collapse; }
+      .properties-table tr:first-child { border-top: 1px solid #e3e6eb; }
+      .properties-table tr:last-child { border-bottom: 1px solid #e3e6eb; }
+      .properties-table td { line-height: 22px; vertical-align: top; padding: 6px 4px; }
+      .td-right { text-align: right; white-space: nowrap; }
+      .btn-primary { background-color: #1f6fff; border-radius: 4px; text-align: center; padding: 0; }
+      .btn-primary a { display: inline-block; padding: 14px 28px; color: #ffffff !important; font-weight: 700; font-size: 16px; text-decoration: none; }
+      .muted { color: #6b7280; font-size: 13px; }
+      @media only screen and (max-width: 560px) {
+        .card { padding: 24px 20px !important; }
+      }
+    </style>
+  </head>
+  <body style="margin:0;padding:0;background-color:#eef1f5;">
+    <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" bgcolor="#eef1f5" style="background-color:#eef1f5;">
+      <tr>
+        <td align="center" style="padding: 32px 12px;">
+          <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 520px;">
+            <tr>
+              <td align="center" bgcolor="#000000" style="background-color:#000000; padding: 28px 24px; border-radius: 8px 8px 0 0;">
+                <img src="{% block logo_url %}cid:logo{% endblock %}" width="220" border="0" alt="NIKFLIX" class="flexibleImage logo" style="display:block; width:220px; max-width:100%; height:auto; color:#1f6fff; font-family: Arial Black, Arial, sans-serif; font-size: 32px; font-weight: 900; letter-spacing: 1px;">
+              </td>
+            </tr>
+            <tr>
+              <td class="card" bgcolor="#ffffff" style="background-color:#ffffff; padding: 32px 36px; border-left: 1px solid #e3e6eb; border-right: 1px solid #e3e6eb;">
+                <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+                  {% block content %}
+                  {% endblock %}
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td bgcolor="#f7f8fa" style="background-color:#f7f8fa; padding: 4px 36px 8px; border: 1px solid #e3e6eb; border-top: 0; border-radius: 0 0 8px 8px;">
+                <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" class="muted">
+                  {% block sub_content %}
+                  {% endblock %}
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td align="center" class="muted" style="padding: 20px 12px; color:#6b7280; font-size: 12px; line-height: 1.6;">
+                Nikflix &middot; <a href="https://help.nikflix.ca" style="color:#6b7280;">Help Desk</a> &middot; <a href="https://auth.nikflix.ca/if/user/" style="color:#6b7280;">Your account</a><br>
+                This is an automatic message. Replies to this address are not read.
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>
