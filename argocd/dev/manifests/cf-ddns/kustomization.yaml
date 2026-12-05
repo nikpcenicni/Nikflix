@@ -1,0 +1,60 @@
+# cf-ddns (https://pcenicni.dev/cf-ddns/) - keeps the Cloudflare A records
+# that point at this site's WAN IP up to date. Upstream base and monitoring
+# component, pinned to one commit (the repo has no release tags yet) and to
+# the image built from it. To update: change both pins together.
+#
+# Records (DOMAINS below), all DNS only (grey cloud), IPv4:
+#   nikflix.ca          apex - Jellyfin, and the target of the auth, help,
+#                       request and www CNAMEs, which follow it on their own.
+#   vpn.pcenicni.dev    WireGuard (WG_HOST in ../../values/wireguard-values.yaml).
+#                       Must be DNS only: Cloudflare's proxy does not carry UDP.
+# Not managed, on purpose: the pcenicni.dev apex and www (GitHub Pages), and
+# the CNAMEs above (cf-ddns writes A records; a CNAME name cannot have one).
+#
+# The Cloudflare API token (Zone:Read + DNS:Edit on both zones) is the
+# cf-ddns-secret SopsSecret (../secrets/cf-ddns.yaml).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: cf-ddns
+resources:
+  - https://github.com/nikpcenicni/cf-ddns//deploy/kubernetes/base?ref=505f02583883703bf6ae4bfbade0f70cb1211ea1
+components:
+  # ServiceMonitor, PrometheusRule (sync stale/failing, IP lookup failing)
+  # and a Grafana dashboard (the sidecar searches all namespaces).
+  - https://github.com/nikpcenicni/cf-ddns//deploy/kubernetes/components/monitoring?ref=505f02583883703bf6ae4bfbade0f70cb1211ea1
+images:
+  - name: ghcr.io/nikpcenicni/cf-ddns
+    newTag: sha-505f025
+patches:
+  - target:
+      kind: ConfigMap
+      name: cf-ddns-config
+    patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: cf-ddns-config
+      data:
+        DOMAINS: |
+          nikflix.ca=@:dns-only
+          pcenicni.dev=vpn:dns-only
+        IP_VERSIONS: "4"
+        PROXIED: "false"
+        TTL: "1"
+        INTERVAL: "300"
+        # Log what would change, without touching DNS. Set to "false" once
+        # the first run's plan has been checked.
+        DRY_RUN: "true"
+        # No web UI, so no UI-added records to keep: nothing to store, and
+        # the pod never needs to call the Kubernetes API.
+        WEBUI_ENABLED: "false"
+        STORAGE_BACKEND: "memory"
+  # A ConfigMap change does not restart the pod on its own; bump this with
+  # every change to the settings above.
+  - target:
+      kind: Deployment
+      name: cf-ddns
+    patch: |-
+      - op: add
+        path: /spec/template/metadata/annotations/nikflix.ca~1config-revision
+        value: "1"

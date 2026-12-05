@@ -1,0 +1,20 @@
+# cf-ddns - Cloudflare dynamic DNS for the records that point at this site's
+# WAN IP (nikflix.ca, vpn.pcenicni.dev). See ../manifests/cf-ddns/.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cf-ddns
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/nikpcenicni/Nikflix.git
+    targetRevision: main
+    path: argocd/dev/manifests/cf-ddns
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cf-ddns
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
