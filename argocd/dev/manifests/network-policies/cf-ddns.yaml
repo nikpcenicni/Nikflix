@@ -1,8 +1,10 @@
 # cf-ddns namespace - Cloudflare dynamic DNS updater. Deny by default; it
 # needs DNS, HTTPS out to the internet (api.cloudflare.com and the public-IP
 # lookups: ipify, icanhazip, 1.1.1.1/cdn-cgi/trace), and Prometheus scraping
-# its metrics on 8080. It does not call the Kubernetes API
-# (STORAGE_BACKEND=memory).
+# its metrics on 8080. The web UI adds: Traefik in (ddns.lab.pcenicni.dev),
+# authentik out through Traefik (OIDC discovery and token exchange on
+# auth.lab.pcenicni.dev), and the Kubernetes API (the cf-ddns-state
+# ConfigMap, STORAGE_BACKEND=kubernetes).
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -68,3 +70,54 @@ spec:
       ports:
         - port: 8080
           protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-traefik-ingress
+  namespace: cf-ddns
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+      ports:
+        - port: 8080
+          protocol: TCP
+---
+# auth.lab.pcenicni.dev: CoreDNS points it at Traefik's LoadBalancer IP and
+# Cilium rewrites that to the Traefik pod (port 8443) before policy is
+# checked, so allow the traefik namespace (same as authentik.yaml).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-traefik-egress
+  namespace: cf-ddns
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-kube-apiserver-egress
+  namespace: cf-ddns
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 192.168.10.0/24
+      ports:
+        - port: 6443
+          protocol: TCP
+
