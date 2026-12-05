@@ -236,6 +236,9 @@ Rack 3, then delete this section.
       IoT from 40 to 30, Guest on 40, delete Storage (80), household
       devices off VLAN 1, then the firewall rules.
 - [ ] Record the U7 Lite switch port (native VLAN 1, tagged 20, 30, 40).
+- [ ] **Delete the Pangolin `*.pcenicni.dev` wildcard CNAME** in
+      Cloudflare. Pangolin is removed, and a dangling wildcard allows a
+      subdomain takeover.
 - [ ] **Publish Jellyfin at `nikflix.ca`** (see
       [Inbound from the internet](networking.md#inbound-from-the-internet)):
       pick the proxy Pi and set its Flex PoE port to native VLAN 60;
@@ -254,3 +257,4 @@ Rack 3, then delete this section.
 | 2026-12-05 | Added planned client VLANs 20 (Wi-Fi), 30 (IoT), and 40 (Guest). Planned nodes krypton, xenon, radon, oganesson mapped to Rack 1 U12–U15 |
 | 2026-12-05 | VLAN plan matched to the real UniFi networks (Default 1, Management 10, Primary 20, IOT 40, Internal 50, DMZ 60, Storage 80, corosync 100). Logical layout: IoT moves to 30, Guest added on 40, Storage deleted |
 | 2026-12-05 | Public ingress: DMZ reverse proxy `192.168.60.10` (planned), Jellyfin published as `nikflix.ca` |
+| 2026-12-05 | Pangolin removed. The DMZ reverse proxy replaces it. Delete its wildcard record |
