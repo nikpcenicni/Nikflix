@@ -1,0 +1,40 @@
+# The approval forms (/form-waiting/<execution>), without authentik
+# forward-auth. n8n serves form pages with a CSP sandbox (no
+# allow-same-origin), so a form's submit is a request from an opaque origin:
+# the browser sends no cookies, the forward-auth middleware sees no
+# authentik session and redirects the submit to the sign-in page, and the
+# form shows "Problem submitting response". Do not turn the sandbox off
+# (N8N_INSECURE_DISABLE_FORM_HTML_SANDBOX) instead: the forms show
+# requester-written ticket text, and the sandbox keeps it away from the
+# editor session.
+#
+# What protects the forms: each link carries a signature (HMAC with n8n's
+# key) for one waiting execution; without it n8n refuses the form. A form
+# works once, and only until the request expires (7 days).
+#
+# Only /form-waiting: Kubernetes Prefix paths match whole path segments,
+# so this does not open /form/... (Form Trigger pages) or anything else.
+# Everything else on the host stays on the "n8n" Ingress (ingress.yaml),
+# behind authentik.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: n8n-forms
+  labels:
+    app.kubernetes.io/name: n8n
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: n8n.lab.pcenicni.dev
+      http:
+        paths:
+          - path: /form-waiting
+            pathType: Prefix
+            backend:
+              service:
+                name: n8n
+                port:
+                  name: http
+  tls:
+    - hosts: [n8n.lab.pcenicni.dev]
+      secretName: n8n-tls
