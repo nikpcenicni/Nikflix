@@ -28,6 +28,22 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: kube-system
+  # The chart generates the Hubble TLS CA and server certs with random
+  # values on every render. Without this, the app is always OutOfSync and
+  # every sync would replace the live certs. RespectIgnoreDifferences
+  # keeps the live data on sync.
+  ignoreDifferences:
+    - kind: Secret
+      name: cilium-ca
+      namespace: kube-system
+      jsonPointers:
+        - /data
+    - kind: Secret
+      name: hubble-server-certs
+      namespace: kube-system
+      jsonPointers:
+        - /data
   syncPolicy:
     syncOptions:
       - CreateNamespace=false
+      - RespectIgnoreDifferences=true
