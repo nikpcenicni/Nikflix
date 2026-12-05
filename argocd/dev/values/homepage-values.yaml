@@ -404,6 +404,33 @@ configMaps:
                 # wg-easy runs on the host network, so this Service points
                 # at a node IP - allowed by homepage's NetworkPolicy.
                 siteMonitor: http://wireguard-main.wireguard.svc.cluster.local:51821
+            - Cloudflare DDNS:
+                icon: cloudflare.png
+                href: https://ddns.lab.pcenicni.dev
+                description: Keeps nikflix.ca and vpn.pcenicni.dev on the WAN IP
+                # From Prometheus (cf-ddns's ServiceMonitor), like the Cluster
+                # tile: no credentials, and no extra NetworkPolicy for
+                # homepage -> cf-ddns.
+                widget:
+                  type: prometheusmetric
+                  url: http://kube-prometheus-stack-prometheus.monitoring.svc.cluster.local:9090
+                  refreshInterval: 60000
+                  metrics:
+                    - label: Records OK
+                      query: sum(cfddns_record_ok) or vector(0)
+                    - label: Last sync
+                      query: (time() - max(cfddns_last_success_timestamp_seconds)) / 60
+                      format:
+                        type: number
+                        suffix: " min ago"
+                        options:
+                          maximumFractionDigits: 0
+                    - label: Failures (1h)
+                      query: sum(increase(cfddns_sync_failures_total[1h])) or vector(0)
+                      format:
+                        type: number
+                        options:
+                          maximumFractionDigits: 0
       widgets.yaml: |
         - greeting:
             text_size: xl
