@@ -43,6 +43,14 @@
 # No incoming mail: customers reply on the ticket in the portal, not by
 # email. After a rebuild, create the Email Account again (Helpdesk desk >
 # Email Account > New) with a new app password.
+#
+# Branding (2026-12-05), also site data: Email Account "Nikflix Help Desk"
+# has brand_logo = https://auth.nikflix.ca/static/dist/assets/nikflix/email-logo.png
+# and a footer pointing at help.nikflix.ca and support@nikflix.ca; the
+# standard "Sent via Frappe" footer is off (default
+# disable_standard_email_footer = 1); Website Settings app_name/app_logo/
+# favicon and HD Settings brand_name/brand_logo/favicon are "Nikflix Help
+# Desk" with the Nikflix logo and favicon (served by authentik).
 # Make someone an agent in Helpdesk > Admin > Agents.
 # The authentik admin (akadmin@lab.pcenicni.dev) is a Helpdesk admin: an
 # HD Agent with the Agent, Agent Manager and System Manager roles (what
