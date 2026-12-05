@@ -16,6 +16,13 @@ Follow the `.10 / .20 / .30` pattern. In UniFi, reserve outside DHCP:
 
 ## 2. Cable it
 
+!!! warning "Moving to two NICs per node"
+    Each node now has two NICs, not three: `nic0` (1GbE) for corosync on
+    VLAN 100, and `nic1` (2.5GbE) for everything else on VLAN 10. The
+    storage network (VLAN 80, `nic2`) is retired. The Ansible and
+    Terraform code still configures three NICs, so these steps still
+    use three. See the [port map](../reference/port-map.md#proxmox-node-nics).
+
 | NIC | Goes to | Native VLAN |
 |---|---|---|
 | `nic0` 1GbE | Cloud Gateway Fiber LAN port | 100 |

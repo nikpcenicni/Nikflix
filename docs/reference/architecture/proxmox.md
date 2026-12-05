@@ -62,6 +62,13 @@ node count to 6. The current playbooks do not set up a QDevice.
 
 ## Per-node network layout
 
+!!! warning "Moving to two NICs per node"
+    Each node now has two NICs, not three: `nic0` (1GbE) for corosync on
+    VLAN 100, and `nic1` (2.5GbE) for everything else on VLAN 10. The
+    storage network (VLAN 80, `nic2`) is retired. The Ansible and
+    Terraform code still configures three NICs, so this page still
+    describes three. See the [port map](../port-map.md#proxmox-node-nics).
+
 Each node has 3 physical Network Interface Cards (NICs). Each NIC connects
 to one isolated network. Today, no Virtual Machine (VM) or container
 traffic runs on any of these NICs. `vmbr0` on `nic1` is where VM bridges

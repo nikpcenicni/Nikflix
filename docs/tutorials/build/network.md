@@ -3,6 +3,14 @@
 This step creates the three networks and sets the switch ports. Ansible
 assumes this step is complete. It does not configure switches.
 
+!!! warning "Moving to two NICs per node"
+    Each node now has two NICs, not three: `nic0` (1GbE) to Flex A on
+    VLAN 100 for corosync, and `nic1` (2.5GbE) to Flex B on VLAN 10 for
+    everything else. The storage network (VLAN 80, `nic2`) is retired. The
+    Ansible and Terraform code still configures three NICs, so these steps
+    still use three. See the
+    [port map](../../reference/port-map.md#proxmox-node-nics).
+
 ## Procedure
 
 1. In UniFi, create these networks. Use the subnets in
