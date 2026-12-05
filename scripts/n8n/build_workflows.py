@@ -337,30 +337,46 @@ for (const n of wanted) if (!accounts[n]) problems.push(`Account not found: ${n}
 const members = picked.map((n) => accounts[n]).filter(Boolean);
 const contact = t.nf_family_contact ? accounts[t.nf_family_contact] || null : null;
 
+// The group's name. A group that does not exist yet is created on approval
+// for every change except Remove; the admin can change the name in the
+// approval form ("Family group name").
+const familyName = (raw) => {
+  const n = String(raw || '').trim().replace(/^family\s*-\s*/i, '').trim();
+  return n ? `Family - ${n}` : '';
+};
+// "Jane Smith (2)" -> "Smith"
+const surname = (a) => (a ? String(a.name).replace(/\s*\(\d+\)$/, '').trim().split(/\s+/).pop() : '');
 let groupName = '';
+let suggested = false;
 if (change === CREATE) {
-  const raw = String(t.nf_new_family_group || t.nf_family_group || '').trim().replace(/^family\s*-\s*/i, '');
-  if (raw) groupName = `Family - ${raw}`; else problems.push('No name for the new family group.');
+  groupName = familyName(t.nf_new_family_group || t.nf_family_group);
+  if (!groupName) problems.push('No name for the new family group.');
 } else {
-  groupName = t.nf_family_group || '';
-  if (!groupName) problems.push('No family group picked.');
+  groupName = t.nf_family_group || familyName(t.nf_new_family_group);
+  if (!groupName && change !== REMOVE) {
+    groupName = familyName(surname(contact || members[0]));
+    suggested = !!groupName;
+  }
+  if (!groupName) problems.push('No family group picked, and no name to suggest.');
 }
 const group = await akGroup(groupName);
+const createGroup = !!groupName && !group && change !== REMOVE;
 if (change === CREATE && group) problems.push(`${groupName} already exists: the people are added to it.`);
-if (change !== CREATE && groupName && !group) problems.push(`${groupName} not found in authentik.`);
+if (change === REMOVE && groupName && !group) problems.push(`${groupName} not found in authentik.`);
+if (suggested) problems.push(`No family group picked: the name ${groupName} is a suggestion. Change it in the form if needed.`);
 if (change !== CREATE && change !== CONTACT && !members.length) problems.push('No people picked.');
 if (change === CONTACT && !contact) problems.push('No family contact picked.');
 
 const others = String(t.nf_members || '').trim();
 const plan = [];
-if (change === CREATE && !group) plan.push(`Create ${groupName}`);
+if (createGroup) plan.push(`Create ${groupName}${change === CREATE ? '' : ' (it does not exist yet)'}`);
 for (const m of members) plan.push(`${change === REMOVE ? 'Remove' : 'Add'} ${m.name} (${m.username})`);
 if (contact) plan.push(`Family contact: ${contact.name} (${contact.username})`);
 if (others) plan.push(`By hand, not in the list: ${others.replace(/\n+/g, '; ')}`);
 
 return [{ json: {
   ticket: t.name, subject: t.subject, requester: t.raised_by, description: plain(t.description),
-  change, groupName, groupPk: group ? group.pk : null, members, contact, others, plan, problems,
+  change, groupName, groupPk: group ? group.pk : null, createGroup, members, contact, others, plan, problems,
 } }];
 """
 
@@ -393,16 +409,20 @@ const note = String(f['Message to requester'] || '').trim();
 const REMOVE = r.change === 'Remove people from a family group';
 const done = [];
 const issues = [];
-let pk = r.groupPk;
+// The admin may rename the group in the form: "Smith" or "Family - Smith".
+const typed = String(f['Family group name'] || '').trim().replace(/^family\s*-\s*/i, '').trim();
+const groupName = typed ? `Family - ${typed}` : r.groupName;
+let pk = groupName === r.groupName ? r.groupPk : ((await akGroup(groupName)) || {}).pk || null;
 let created = false;
 try {
   if (!pk) {
-    if (r.change !== 'Create a new family group' || !r.groupName) throw new Error(`${r.groupName || 'The family group'} not found`);
+    // Missing group: create it, except to remove people from it.
+    if (REMOVE || !groupName) throw new Error(`${groupName || 'The family group'} not found`);
     const g = await ak('POST', 'core/groups/',
-      { name: r.groupName, attributes: r.contact ? { contact: r.contact.username } : {} });
+      { name: groupName, attributes: r.contact ? { contact: r.contact.username } : {} });
     pk = g.pk;
     created = true;
-    done.push(`Created ${r.groupName}`);
+    done.push(`Created ${groupName}`);
     if (r.contact) done.push(`Family contact: ${r.contact.name}`);
   }
   for (const m of r.members) {
@@ -427,7 +447,7 @@ await reply(r.ticket, `<p>Your family group change was approved${issues.length ?
   + (done.length ? `<ul>${done.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>` : '')
   + (note ? `<p>${esc(note)}</p>` : ''));
 await setTicket(r.ticket, { status: issues.length ? 'Open' : 'Resolved' });
-await notifyAdmins({ title: issues.length ? `Partly done: ${r.groupName}` : `Done: ${r.groupName}`,
+await notifyAdmins({ title: issues.length ? `Partly done: ${groupName}` : `Done: ${groupName}`,
   message: [...done, ...issues.map((i) => `⚠ ${i}`)].join('\n') || 'Nothing to do',
   priority: issues.length ? 4 : 3, tags: [issues.length ? 'warning' : 'white_check_mark'], click: ticketUrl(r.ticket) });
 return [{ json: { ticket: r.ticket, result: 'approved', done, issues } }];
@@ -535,12 +555,14 @@ def main():
                   "7c1d3a52-0e8b-4d4f-9a61-5b2f0c9e1a02", [username_field]),
         code("Carry out", INVITE_DO, 880),
     ])
+    group_field = {"fieldLabel": "Family group name",
+                   "placeholder": "Leave empty to use the name above. For example: Smith"}
     family = workflow("nfFamilyGroup001", "Helpdesk: Family group change", [
         webhook("helpdesk-family-group", "7c1d3a52-0e8b-4d4f-9a61-5b2f0c9e1a03"),
         code("Check the request", FAMILY_CHECK, 220),
         code("Ask an admin", FAMILY_ASK, 440),
         wait_form("={{ $json.change }}: {{ $json.groupName }}?", FAMILY_DESCRIPTION,
-                  "7c1d3a52-0e8b-4d4f-9a61-5b2f0c9e1a04"),
+                  "7c1d3a52-0e8b-4d4f-9a61-5b2f0c9e1a04", [group_field]),
         code("Carry out", FAMILY_DO, 880),
     ])
     alert = workflow(ERROR_WORKFLOW, "Alert: workflow failed", [
