@@ -40,9 +40,9 @@ Front view. U1 is at the top.
  U3   | UniFi USW-Flex-2.5G-8-PoE (r1-services)              |
  U4   | + 8x Raspberry Pi (2U PETG mount)                    |
  U5   | +                                                    |
- U6   | UniFi USW-Flex-2.5G-8      (r1-mgmt or r1-storage)  |
+ U6   | UniFi USW-Flex-2.5G-8 (r1-mgmt)     -> nic1, VLAN 10 |
  U7   | Patch panel B, 16 keystones (switch | node side)     |
- U8   | UniFi USW-Flex-2.5G-8      (r1-mgmt or r1-storage)  |
+ U8   | UniFi USW-Flex-2.5G-8 (r1-storage)  -> nic2, VLAN 110|
  U9   | HP EliteDesk 800 Mini   8 GB    256 GB               |
  U10  | HP EliteDesk 800 Mini  16 GB    256 GB               |
  U11  | HP EliteDesk 800 Mini  16 GB    256 GB               |
@@ -57,8 +57,8 @@ Front view. U1 is at the top.
 
 The diagram shows each end-to-end link that UniFi and LLDP show
 (2026-12-05). The patch panels are passive, so the diagram does not show
-them. Gray boxes are devices outside Rack 1. Which Flex switch sits at
-U6 and which at U8 is not verified.
+them. Gray boxes are devices outside Rack 1. `r1-mgmt` sits at U6 and
+`r1-storage` at U8.
 
 ```mermaid
 flowchart LR
@@ -70,8 +70,8 @@ flowchart LR
 
     xg["U1 · r1-core<br/>USW-Pro-XG-8-PoE"]
     f3["U3 · r1-services<br/>USW-Flex-2.5G-8-PoE"]
-    fm["r1-mgmt<br/>USW-Flex-2.5G-8"]
-    fn["r1-storage<br/>USW-Flex-2.5G-8"]
+    fm["U6 · r1-mgmt<br/>USW-Flex-2.5G-8"]
+    fn["U8 · r1-storage<br/>USW-Flex-2.5G-8"]
 
     n9["U9 · helium"]
     n10["U10 · neon"]
@@ -114,9 +114,9 @@ U12 to U15 (the planned nodes) have no network connections in UniFi.
 | U2 | Patch panel A: 10-inch 1U 12-port keystone panel | Native 10-inch |
 | U3 | UniFi USW-Flex-2.5G-8-PoE | 3D-printed mount |
 | U4–U5 | 8 × Raspberry Pi | 3D-printed PETG 2U mount |
-| U6 | UniFi USW-Flex-2.5G-8 (`r1-mgmt` or `r1-storage`, not verified) | 3D-printed mount |
+| U6 | UniFi USW-Flex-2.5G-8 (`r1-mgmt`) | 3D-printed mount |
 | U7 | Patch panel B: 16-port panel | Direct 10-inch mount |
-| U8 | UniFi USW-Flex-2.5G-8 (`r1-mgmt` or `r1-storage`, not verified) | 3D-printed mount |
+| U8 | UniFi USW-Flex-2.5G-8 (`r1-storage`) | 3D-printed mount |
 | U9–U15 | 7 × HP EliteDesk 800 Mini (G2–G6) | 3D-printed 1U mount each |
 
 > **Note:** The builder plan labels the U7 item only as "16". The cable
@@ -310,8 +310,8 @@ Close each item, then remove it from this list.
    household switch**, not eight Raspberry Pis.
 4. **The third NIC (`nic2`, USB) of each node goes to the second Flex
    switch.** The plan has no third NIC.
-5. **Which of `r1-mgmt` and `r1-storage` is at U6 and which at U8 is not
-   verified.** Use UniFi's *Locate* to blink one, then record it.
+5. **`r1-mgmt` is at U6 and `r1-storage` at U8** (confirmed 2026-12-05).
+   The builder plan's Flex A (U6) and Flex B (U8) roles do not apply.
 
 ### Missing connections
 
