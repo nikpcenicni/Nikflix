@@ -7,6 +7,7 @@
 # NTFY_AUTH_TOKENS (provisioned on every start; removing an entry there
 # deletes it from ntfy):
 #   nik        admin: read and write everything (phone, browser)
+#   gsdavidp   user: read-only on lab-* topics
 #   publisher  user: write-only to lab-* topics; one token per sender
 #              (grafana, argocd, authentik, media, proxmox, n8n)
 #

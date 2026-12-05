@@ -436,7 +436,8 @@ to give someone a read-only account:
 
 - **Access:** anonymous access is denied. Users, the ACL and tokens are
   provisioned from the `ntfy-auth` SopsSecret
-  (`dev/manifests/secrets/ntfy.yaml`): `nik` is admin; `publisher` may
+  (`dev/manifests/secrets/ntfy.yaml`): `nik` is admin; `gsdavidp` may
+  only *read* `lab-*` topics; `publisher` may
   only *write* to `lab-*` topics, with one token per sender (`grafana`,
   `argocd`, `authentik`, `media`, `proxmox`, `n8n`) so one can be revoked alone.
 - **Topics:**
