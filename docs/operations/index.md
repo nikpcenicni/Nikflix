@@ -19,6 +19,13 @@ breaks.</p>
     Patching Proxmox, dependency updates, health checks, and the
     recovery drill.
 
+-   :material-movie-cog:{ .lg .middle } **[Media stack settings](media-stack.md)**
+
+    ---
+
+    The media apps' settings that are not in git: instances, languages,
+    Seerr routing, request history, and how to rebuild them.
+
 -   :material-swap-horizontal:{ .lg .middle } **[Cilium migration](cilium-migration.md)**
 
     ---

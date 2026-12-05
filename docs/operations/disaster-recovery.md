@@ -31,7 +31,9 @@ uses.
     If you lose a VM disk, you lose that data. Longhorn and its S3
     backups are planned but not built. Until then, back up the
     important apps' own exports (for example Sonarr/Radarr
-    *System → Backup*) to the NAS.
+    *System → Backup*) to the NAS. The media apps' settings are recorded
+    in [Media stack settings](media-stack.md), with the order to set them
+    up again.
 
 ## Pick your scenario
 
