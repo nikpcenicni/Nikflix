@@ -27,7 +27,6 @@ argocd/
 │   │   ├── alloy.yaml
 │   │   ├── authentik.yaml
 │   │   ├── ballast.yaml
-│   │   ├── bambuddy.yaml
 │   │   ├── bazarr.yaml
 │   │   ├── cert-manager.yaml
 │   │   ├── headlamp.yaml
@@ -63,7 +62,6 @@ argocd/
 │   │   ├── alloy-values.yaml
 │   │   ├── authentik-values.yaml
 │   │   ├── ballast-values.yaml
-│   │   ├── bambuddy-values.yaml
 │   │   ├── bazarr-values.yaml
 │   │   ├── cert-manager-values.yaml
 │   │   ├── headlamp-values.yaml
@@ -137,8 +135,7 @@ groups:
 |---|---|---|---|
 | `alloy` | Helm chart `alloy` from the Grafana chart repository, values in `dev/values/alloy-values.yaml` | `monitoring` | Per-node log shipper. Alloy runs as a DaemonSet on every node and sends pod logs to Loki. |
 | `authentik` | Helm chart `authentik` from the authentik chart repository, values in `dev/values/authentik-values.yaml` | `authentik` | Identity provider (SSO). Serves `auth.lab.pcenicni.dev`. Its values file embeds a declarative [blueprint](https://docs.goauthentik.io/customize/blueprints/) (`authentik-blueprints` ConfigMap) that creates the OAuth2/OIDC provider, application, and RBAC groups for Grafana, ArgoCD, and Headlamp - see [SSO / authentik](#sso--authentik). The server and worker pods each expose their own `:9300` metrics endpoint; `server.metrics`/`worker.metrics` (chart-native `enabled`/`serviceMonitor.enabled`, not raw manifests) turn on the Service + ServiceMonitor pair for each, feeding a Grafana authentik dashboard. Depends on `sops-secrets-operator` and `secrets` having synced first. |
-| `ballast` | Helm chart `ballast` from `ghcr.io/tight-line/charts` (OCI), values in `dev/values/ballast-values.yaml` | `ballast` | [Ballast](https://github.com/Tight-Line/ballast) - auto-rightsizing operator. Measures real CPU/memory/ephemeral-storage usage per workload (via `metrics-server` and the kubelet Summary API) and applies rightsized requests/limits, either at admission or on already-running pods through the in-place pod resize API. This Application installs the operator, its CRDs (`WorkloadProfile`, `ClusterResourcePolicy`/`ResourcePolicy`, `MetricsSource`, `BallastConfig`), and its cert-manager-backed admission webhook - it is opt-in per workload via a `ballast.tightlinesoftware.com/mode` label on the workload's pod template (set through `defaultPodOptions.labels` in that app-template Application's own values file, not here). The full media stack (`bazarr`, `profilarr`, `seerr`, `prowlarr`, `qbittorrent`, `radarr`, `sabnzbd`, `sonarr`) is enrolled at `mode: resize`, the full measure+apply+resize lifecycle - convenience apps, not cluster-critical infra - as are `bambuddy` and `spoolman`. Nothing else is enrolled. Bundles its own Valkey instance (PVC-backed, `local-path`) for usage history. Depends on `cert-manager` having synced first (the chart's own self-signed Issuer/Certificate for its webhook's serving certificate) and `metrics-server` having synced first (its default `MetricsSource` needs the Metrics API to actually read from). |
-| `bambuddy` | Helm chart `app-template` from the bjw-s chart repository, values in `dev/values/bambuddy-values.yaml` | `bambuddy` | Print archive, monitoring, and queue manager for Bambu Lab printers ([maziggy/bambuddy](https://github.com/maziggy/bambuddy)). Built-in SQLite database and print archive on a `local-path` PVC. Plain pod networking: it connects out to each printer (MQTT/FTPS), so printers are added by IP (no SSDP discovery). One virtual printer (server modes only, not proxy mode) is exposed on its own MetalLB LoadBalancer Service pinned to `192.168.10.245` - add it in the slicer manually by that IP after importing Bambuddy's CA certificate. No widget type in Homepage, so its tile uses `siteMonitor`. Sits behind the shared forward-auth middleware. Enrolled in Ballast at `mode: resize`. |
+| `ballast` | Helm chart `ballast` from `ghcr.io/tight-line/charts` (OCI), values in `dev/values/ballast-values.yaml` | `ballast` | [Ballast](https://github.com/Tight-Line/ballast) - auto-rightsizing operator. Measures real CPU/memory/ephemeral-storage usage per workload (via `metrics-server` and the kubelet Summary API) and applies rightsized requests/limits, either at admission or on already-running pods through the in-place pod resize API. This Application installs the operator, its CRDs (`WorkloadProfile`, `ClusterResourcePolicy`/`ResourcePolicy`, `MetricsSource`, `BallastConfig`), and its cert-manager-backed admission webhook - it is opt-in per workload via a `ballast.tightlinesoftware.com/mode` label on the workload's pod template (set through `defaultPodOptions.labels` in that app-template Application's own values file, not here). The full media stack (`bazarr`, `profilarr`, `seerr`, `prowlarr`, `qbittorrent`, `radarr`, `sabnzbd`, `sonarr`) is enrolled at `mode: resize`, the full measure+apply+resize lifecycle - convenience apps, not cluster-critical infra - as is `spoolman`. Nothing else is enrolled. Bundles its own Valkey instance (PVC-backed, `local-path`) for usage history. Depends on `cert-manager` having synced first (the chart's own self-signed Issuer/Certificate for its webhook's serving certificate) and `metrics-server` having synced first (its default `MetricsSource` needs the Metrics API to actually read from). |
 | `bazarr` | Helm chart `app-template` from the bjw-s chart repository, values in `dev/values/bazarr-values.yaml` | `media` | Subtitle automation - watches the Sonarr/Radarr libraries and fetches matching subtitles. See [Media stack](#media-stack). |
 | `cert-manager` | Helm chart `cert-manager` from the jetstack chart repository, values in `dev/values/cert-manager-values.yaml` | `cert-manager` | Issues and renews TLS certificates. Brought under GitOps at the chart version already running (`cert-manager-v1.21.0`) - see [Applications brought under GitOps](#applications-brought-under-gitops). `cluster-issuers` depends on this. Syncs with `ServerSideApply=true`, same annotation-size reasoning as `kube-prometheus-stack`. |
 | `headlamp` | Helm chart `headlamp` from the Headlamp chart repository, values in `dev/values/headlamp-values.yaml` | `headlamp` | Web-based Kubernetes dashboard. Brought under GitOps at the chart version already running (`headlamp-0.43.0`). SSO-wired against authentik - see [SSO / authentik](#sso--authentik) and [Cluster-wide OIDC / RBAC](#cluster-wide-oidc--rbac). Depends on the `headlamp-oidc` SopsSecret and `sops-secrets-operator` having synced first. |
@@ -594,7 +591,7 @@ credential:
   then add `HOMEPAGE_VAR_QBITTORRENT_USERNAME`/
   `HOMEPAGE_VAR_QBITTORRENT_PASSWORD`.
 
-Profilarr, Bambuddy, and Headlamp also use the `siteMonitor` fallback,
+Profilarr and Headlamp also use the `siteMonitor` fallback,
 for a different reason: none of them have a Homepage widget type at all
 (https://gethomepage.dev/widgets/) rather than a missing credential.
 
