@@ -145,9 +145,17 @@ server:
       configMap:
         name: authentik-branding
         optional: true
+    # The nikflix.ca brand's files (../manifests/authentik-branding/nikflix/).
+    - name: branding-nikflix
+      configMap:
+        name: authentik-branding-nikflix
+        optional: true
   volumeMounts:
     - name: branding
       mountPath: /web/dist/assets/pcenicni
+      readOnly: true
+    - name: branding-nikflix
+      mountPath: /web/dist/assets/nikflix
       readOnly: true
   # Ingress for authentik itself lives in ../manifests/ingress-apps/, same as
   # every other app's Ingress in this cluster - not the chart's own Ingress.
@@ -1693,6 +1701,146 @@ additionalObjects:
                 .pf-c-button, .pf-c-form-control { border-radius: 8px; }
                 .pf-c-button.pf-m-primary { font-weight: 600; }
                 .pf-c-login__footer, .pf-c-list.pf-m-inline a { color: var(--nf-muted); font-family: var(--nf-mono); font-size: 0.85rem; }
+          # ---- nikflix.ca brand ----------------------------------------
+          # auth.nikflix.ca is the same authentik (same users, apps and
+          # OIDC), with its own look: a dark, poster-wall login page with a
+          # blue accent. Brands match by domain suffix, so `nikflix.ca`
+          # covers auth.nikflix.ca. Everything else keeps authentik-default.
+          # Files: the authentik-branding-nikflix ConfigMap
+          # (../manifests/authentik-branding/nikflix/), mounted at
+          # /web/dist/assets/nikflix.
+          #
+          # Own login flow, so the title says Nikflix. Same steps as
+          # nikflix-authentication-flow (one-page username + password, MFA,
+          # login).
+          - model: authentik_flows.flow
+            id: flow-nikflix-ca-authentication
+            identifiers:
+              slug: nikflix-ca-authentication-flow
+            attrs:
+              name: Sign in to Nikflix
+              title: Sign in
+              designation: authentication
+              authentication: none
+              layout: stacked
+              denied_action: message_continue
+              policy_engine_mode: any
+              background: /static/dist/assets/nikflix/background.svg
+          - model: authentik_flows.flowstagebinding
+            identifiers:
+              target: !KeyOf flow-nikflix-ca-authentication
+              stage: !KeyOf stage-nikflix-identification
+              order: 10
+            attrs:
+              evaluate_on_plan: false
+              re_evaluate_policies: true
+          - model: authentik_flows.flowstagebinding
+            identifiers:
+              target: !KeyOf flow-nikflix-ca-authentication
+              stage: !Find [authentik_stages_authenticator_validate.authenticatorvalidatestage, [name, default-authentication-mfa-validation]]
+              order: 30
+            attrs:
+              evaluate_on_plan: false
+              re_evaluate_policies: true
+          - model: authentik_flows.flowstagebinding
+            identifiers:
+              target: !KeyOf flow-nikflix-ca-authentication
+              stage: !Find [authentik_stages_user_login.userloginstage, [name, default-authentication-login]]
+              order: 100
+            attrs:
+              evaluate_on_plan: false
+              re_evaluate_policies: true
+          - model: authentik_brands.brand
+            identifiers:
+              domain: nikflix.ca
+            attrs:
+              default: false
+              flow_authentication: !KeyOf flow-nikflix-ca-authentication
+              flow_invalidation: !Find [authentik_flows.flow, [slug, default-invalidation-flow]]
+              flow_user_settings: !Find [authentik_flows.flow, [slug, default-user-settings-flow]]
+              branding_title: Nikflix
+              branding_logo: /static/dist/assets/nikflix/logo.svg
+              branding_favicon: /static/dist/assets/nikflix/favicon.svg
+              branding_default_flow_background: /static/dist/assets/nikflix/background.svg
+              # Always dark, like the rest of the Nikflix look.
+              attributes:
+                settings:
+                  theme:
+                    base: dark
+              branding_custom_css: |
+                /* Nikflix: dark streaming-service login, blue accent.
+                   authentik applies this to every component's shadow DOM. */
+                @font-face { font-family: "Inter"; font-style: normal; font-weight: 400 700; font-display: swap;
+                  src: url("/static/dist/assets/pcenicni/inter-latin.woff2") format("woff2"); }
+                :root, :host {
+                  /* The shared flows (consent, logout, MFA setup) set the
+                     pcenicni background per flow; this wins on this brand. */
+                  --ak-global--background-image: url("/static/dist/assets/nikflix/background.svg") !important;
+                  color-scheme: dark;
+                  --nx-bg: #000000; --nx-card: rgb(0 0 0 / 0.78); --nx-input: #2b2b2b; --nx-input-focus: #3a3a3a;
+                  --nx-text: #ffffff; --nx-muted: #b3b3b3; --nx-line: #4d4d4d;
+                  --nx-blue: #1f6fff; --nx-blue-hover: #4589ff; --nx-blue-ink: #ffffff;
+                  --nx-sans: Inter, "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
+                  --ak-accent: var(--nx-blue);
+                  --ak-font-family-sans-serif: var(--nx-sans);
+                  --pf-global--FontFamily--sans-serif: var(--nx-sans);
+                  --pf-global--FontFamily--heading--sans-serif: var(--nx-sans);
+                  --pf-global--primary-color--100: var(--nx-blue);
+                  --pf-global--primary-color--200: var(--nx-blue-hover);
+                  --pf-global--primary-color--dark-100: var(--nx-blue);
+                  --pf-global--link--Color: var(--nx-text);
+                  --pf-global--link--Color--hover: var(--nx-text);
+                  --pf-global--link--Color--dark: var(--nx-text);
+                  --pf-global--link--Color--dark--hover: var(--nx-text);
+                  --pf-global--link--Color--light: var(--nx-text);
+                  --pf-global--link--Color--light--hover: var(--nx-text);
+                  --pf-c-button--m-primary--BackgroundColor: var(--nx-blue);
+                  --pf-c-button--m-primary--hover--BackgroundColor: var(--nx-blue-hover);
+                  --pf-c-button--m-primary--focus--BackgroundColor: var(--nx-blue-hover);
+                  --pf-c-button--m-primary--active--BackgroundColor: var(--nx-blue-hover);
+                  --pf-c-button--m-primary--Color: var(--nx-blue-ink);
+                  --pf-c-button--m-primary--hover--Color: var(--nx-blue-ink);
+                  --pf-c-button--m-primary--focus--Color: var(--nx-blue-ink);
+                  --pf-c-button--m-primary--active--Color: var(--nx-blue-ink);
+                  --ak-dark-background: var(--nx-bg);
+                  --ak-dark-background-light: #141414;
+                  --ak-dark-background-lighter: #1f1f1f;
+                  --ak-dark-foreground: var(--nx-text);
+                  --ak-dark-foreground-darker: var(--nx-muted);
+                }
+                ::selection { background: var(--nx-blue); color: var(--nx-blue-ink); }
+                /* Login card: black, translucent, square-ish, no border. */
+                .pf-c-login__main {
+                  background-color: var(--nx-card) !important;
+                  border: 0 !important;
+                  border-radius: 6px;
+                  box-shadow: none;
+                  padding: 1.5rem 1rem 1rem;
+                }
+                .pf-c-login__main-header .pf-c-title {
+                  font-family: var(--nx-sans); font-weight: 700; font-size: 2rem; color: var(--nx-text);
+                  text-align: left; letter-spacing: -0.01em;
+                }
+                .pf-c-form__label, .pf-c-form__label-text { color: var(--nx-muted); }
+                .pf-c-form-control {
+                  background-color: var(--nx-input) !important; color: var(--nx-text) !important;
+                  border: 1px solid transparent !important; border-radius: 4px !important;
+                  min-height: 3rem; padding-inline: 1rem;
+                  --pf-c-form-control--BorderBottomColor: transparent;
+                  --pf-c-form-control--hover--BorderBottomColor: transparent;
+                  --pf-c-form-control--focus--BorderBottomColor: transparent;
+                }
+                .pf-c-form-control:focus, .pf-c-form-control:focus-within {
+                  background-color: var(--nx-input-focus) !important;
+                  border-color: var(--nx-blue) !important; outline: none;
+                }
+                .pf-c-button { border-radius: 4px; }
+                .pf-c-button.pf-m-primary { font-weight: 700; font-size: 1rem; min-height: 3rem; }
+                .pf-c-button.pf-m-block { width: 100%; }
+                a, .pf-c-button.pf-m-link { color: var(--nx-text); }
+                a:hover, .pf-c-button.pf-m-link:hover { text-decoration: underline; }
+                .pf-c-login__main-footer-band, .pf-c-login__footer, .pf-c-list.pf-m-inline a { color: var(--nx-muted); }
+                .pf-c-login__main-footer-band { border-top: 0; background: transparent; }
       # Notifications to ntfy (topic lab-auth): configuration errors,
       # exceptions, system exceptions and update notices, for the
       # authentik Admins group. A webhook transport with two mappings
