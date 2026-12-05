@@ -20,10 +20,10 @@ back after a failure.
 </div>
 
 <div class="nf-stats" markdown>
-<div class="nf-stat"><b>3</b><span>Proxmox nodes</span></div>
-<div class="nf-stat"><b>6</b><span>Talos VMs</span></div>
-<div class="nf-stat"><b>52</b><span>ArgoCD Applications</span></div>
-<div class="nf-stat"><b>7</b><span>VLANs</span></div>
+<div class="nf-stat"><b>{{ stack.proxmox_nodes }}</b><span>Proxmox nodes</span></div>
+<div class="nf-stat"><b>{{ stack.talos_vms }}</b><span>Talos VMs</span></div>
+<div class="nf-stat"><b>{{ stack.apps }}</b><span>ArgoCD Applications</span></div>
+<div class="nf-stat"><b>{{ stack.vlans }}</b><span>VLANs</span></div>
 <div class="nf-stat"><b>0</b><span>Plaintext secrets in git</span></div>
 </div>
 
@@ -118,7 +118,7 @@ flowchart LR
         T["3 control plane<br/>3 worker"]
     end
     subgraph git["GitOps"]
-        A["ArgoCD<br/>52 Applications"]
+        A["ArgoCD<br/>{{ stack.apps }} Applications"]
     end
     net -->|Ansible| pve -->|Terraform + talosctl| k8s
     git -->|syncs| k8s

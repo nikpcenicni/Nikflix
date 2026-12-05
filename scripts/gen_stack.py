@@ -6,6 +6,10 @@ except the short descriptions and categories below is read from the repo:
 the Ansible inventory, the dev Terraform VM map, the Talos patches, and
 every ArgoCD Application plus its values file or manifest directory.
 
+It also writes a "summary" block of counts (running Proxmox nodes, Talos
+VMs, Applications, VLANs). scripts/mkdocs_hooks.py puts those counts into
+pages that use {{ stack.<key> }}, so the home page never shows stale numbers.
+
 Run from the repo root:  python3 scripts/gen_stack.py
 The Pages workflow runs it before every docs build.
 """
@@ -274,6 +278,20 @@ def load_apps():
     return apps
 
 
+def count_vlans() -> int:
+    """VLANs configured in UniFi today: the rows of the first VLAN table in
+    docs/reference/networking.md (the one with the "UniFi name" column)."""
+    text = read(ROOT / "docs" / "reference" / "networking.md")
+    start = text.index("| VLAN | UniFi name |")
+    rows = 0
+    for line in text[start:].splitlines()[2:]:
+        if not line.startswith("|"):
+            break
+        if re.match(r"\|\s*\d+\s*\|", line):
+            rows += 1
+    return rows
+
+
 def main():
     proxmox = load_proxmox()
     vms, talos = load_vms()
@@ -300,9 +318,15 @@ def main():
         "categories": CATEGORIES,
         "apps": apps,
     }
+    data["summary"] = {
+        "proxmox_nodes": sum(1 for n in proxmox["nodes"] if n.get("status") == "running"),
+        "talos_vms": len(vms),
+        "apps": len(apps),
+        "vlans": count_vlans(),
+    }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
-    print(f"wrote {OUT.relative_to(ROOT)}: {len(proxmox['nodes'])} nodes, {len(vms)} VMs, {len(apps)} apps")
+    print(f"wrote {OUT.relative_to(ROOT)}: {len(proxmox['nodes'])} nodes, {len(vms)} VMs, {len(apps)} apps; summary {data['summary']}")
 
 
 if __name__ == "__main__":

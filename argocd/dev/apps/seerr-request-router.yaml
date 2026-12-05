@@ -2,7 +2,7 @@
 # Raw manifests in ../manifests/seerr-request-router/. Needs the
 # seerr-request-router Secret (../manifests/secrets/seerr-request-router.yaml)
 # and the "Sonarr (anime)" / "Radarr (anime)" servers in Seerr's settings.
-# See ../../README.md's "Media stack" section.
+# See docs/services/media-stack-deployment.md.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

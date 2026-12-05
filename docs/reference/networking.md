@@ -499,6 +499,52 @@ TLS certificates for `*.lab.pcenicni.dev` come from Let's Encrypt
 through a Cloudflare DNS-01 challenge on the `pcenicni.dev` zone, so no
 inbound port forward is needed for those certificates.
 
+### The Pi-hole wildcard and external-dns
+
+The `coredns` Application makes hostnames resolve correctly *from inside* the
+cluster. LAN clients (a browser, `curl`, another machine) get the other
+direction - a working record for `*.lab.pcenicni.dev` - from a wildcard
+DNS entry on pi-hole (`192.168.1.127`), not from this repo:
+`misc.dnsmasq_lines` on that pi-hole carries
+`address=/.lab.pcenicni.dev/192.168.10.240` (Traefik's in-cluster
+LoadBalancer IP), added directly through pi-hole's own v6 REST API. This
+matches at any subdomain depth (dnsmasq's `address=/domain/ip` is a
+suffix match, not the single-label match a standard DNS `*.domain`
+wildcard would give), so hostnames at any depth under
+`lab.pcenicni.dev` resolve with no extra automation.
+
+Every other `lab.pcenicni.dev` name already in pi-hole's plain "Local DNS
+Records" list (the rest of the home lab - NAS, other VMs, the separate
+`noble` cluster, non-Kubernetes services) still resolves to its own
+explicit IP, unaffected: dnsmasq always prefers an exact record over a
+wildcard match, confirmed live before relying on it. The real tradeoff,
+accepted deliberately: a typo'd or not-yet-registered
+`*.lab.pcenicni.dev` host now silently resolves to this dev cluster's
+Traefik instead of failing with a clean NXDOMAIN.
+
+**`external-dns` (the Helm-chart Application that used to automate the
+per-Ingress-host side of this) has been removed, temporarily.** It
+watched every Ingress cluster-wide and wrote a matching individual
+record to pi-hole's `hosts` list for each one - fully superseded now by
+the wildcard above for anything reachable only on the LAN. The plan
+going forward is a split between internal-only apps (covered by the
+wildcard, same as today) and a small set of externally-exposed apps
+(starting with authentik, meant to be reachable from outside the LAN
+under `auth.pcenicni.dev` and, with dual tenancy, `auth.nikflix.ca`) -
+`external-dns` (or an equivalent) is expected to come back scoped to
+just that second, smaller set once that work is actually planned out.
+Until then, nothing in this repo manages individual pi-hole records -
+the wildcard is the whole story. The removed Application's old
+`policy: upsert-only`/`registry: noop` reasoning (this pi-hole has many
+hand-managed entries with no per-record ownership tracking to safely
+diff against) still applies whenever it comes back.
+
+Its pi-hole API credentials (`argocd/dev/manifests/secrets/pihole.yaml`, a
+SopsSecret for the `external-dns` namespace) were removed too: with no
+`external-dns` namespace, that SopsSecret failed every `secrets` sync.
+Restore it from git history (commit `4a10390`) when external-dns
+comes back.
+
 ## Inbound from the internet
 
 ### Today
@@ -519,7 +565,7 @@ proxy can reach every internal network today. That is the gap
 |---|---|---|---|
 | `*.pcenicni.ca` (legacy stack) | Legacy web services | Nginx Proxy Manager `192.168.60.20` | Today's setup |
 | `auth.nikflix.ca` | authentik (sign-in, password reset, account settings) | Traefik `192.168.10.240:80` → `authentik-server` | Through Nginx Proxy Manager. Users and the Helpdesk login use this name |
-| `help.nikflix.ca` | Frappe Helpdesk | Traefik `192.168.10.240:80` → `helpdesk:8080` | Through Nginx Proxy Manager. Login with authentik only: Frappe's password form is off |
+| `help.nikflix.ca` | Frappe Helpdesk | Traefik `192.168.10.240:80` → `helpdesk:8080` | Through Nginx Proxy Manager. Login with Nikflix (authentik) only: Frappe's password form is off |
 | `request.nikflix.ca` | Seerr | Traefik `192.168.10.240:80` → `seerr:5055` | Through Nginx Proxy Manager. Seerr's own login (Jellyfin accounts), no forward-auth |
 | `notify.nikflix.ca` | Gotify (push notifications); `/setup` is gotify-bridge's setup page | Traefik `192.168.10.240:80` → `gotify:80`, `/setup` → `gotify-bridge:80` | Through Nginx Proxy Manager, WebSockets on. Sign-in with authentik (OIDC) |
 | `inotify.nikflix.ca` | iGotify Notification Assistant (iPhones) | Traefik `192.168.10.240:80` → `igotify:80` | Through Nginx Proxy Manager, WebSockets on |

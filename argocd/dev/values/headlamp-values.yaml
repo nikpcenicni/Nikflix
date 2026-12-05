@@ -1,6 +1,6 @@
 # headlamp - values for the headlamp Helm chart. See ../apps/headlamp.yaml.
 # Wires up OIDC login against authentik, completing what
-# ../../README.md's "SSO / authentik" section documented as the two missing
+# docs/services/identity.md documented as the two missing
 # pieces: this file (Headlamp's own OIDC client config) and the `headlamp`
 # jwt[] entry added to development/talos/patches/cp-*.yaml's
 # AuthenticationConfiguration.

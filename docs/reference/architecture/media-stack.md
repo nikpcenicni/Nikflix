@@ -7,7 +7,7 @@ Radarr, Prowlarr, qBittorrent, SABnzbd, Bazarr, and Profilarr) already run
 on the development cluster, with interim storage. See
 [Media stack settings](../../services/media-stack.md) for how those apps
 are set up today, and the
-[argocd README's media stack section](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#media-stack)
+[Media stack deployment](../../services/media-stack-deployment.md)
 for what runs today and how it differs from this design.
 
 One component runs outside the Talos cluster's scope. Jellyfin runs on a
@@ -38,7 +38,7 @@ manages these workloads through GitOps.
 | Profilarr | Configuration management for Sonarr/Radarr custom formats and quality profiles | Talos | No |
 | Jellyfin | Media server — transcodes and streams the finished library to clients | **Mac Mini** | No |
 
-[Homepage](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#homepage) gives every app in this table
+[Homepage](../../services/homepage.md) gives every app in this table
 its own status tile, alongside the rest of the cluster's admin tools - it
 is a cluster-wide dashboard, not a media-stack component, so it isn't
 covered further here.

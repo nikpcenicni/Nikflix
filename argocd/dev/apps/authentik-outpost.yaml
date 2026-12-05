@@ -4,7 +4,7 @@
 # synced first, since the outpost's Provider/Application/Outpost DB objects
 # it references are created there, and on the
 # authentik-outpost-media-token SopsSecret (../manifests/secrets/) having
-# real credentials - see ../../README.md's "Media stack" section.
+# real credentials - see docs/services/media-stack-deployment.md.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

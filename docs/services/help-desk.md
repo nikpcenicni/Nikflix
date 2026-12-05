@@ -12,7 +12,7 @@ settings are not in git, and the knowledge base.</p>
 | Frappe site name | `helpdesk.lab.pcenicni.dev` (use it in every `bench --site` command) |
 | User portal | `/help` (tickets and knowledge base) |
 | Agent desk | `/helpdesk` (agents only) |
-| Sign-in | authentik only (**Login with authentik**). Username and password login is off |
+| Sign-in | authentik only (the **Login with Nikflix** button). Username and password login is off |
 | Outgoing email | `noreply@nikflix.ca` through Fastmail. No incoming email: users reply in the portal |
 | Data | MariaDB and the `sites` volume, both on `local-path` |
 
@@ -25,6 +25,9 @@ settings are not in git, and the knowledge base.</p>
   See [Help Desk requests](help-desk-requests.md).
 
 Ticket types: *Question*, *Incident*, *Bug* (and Frappe's *Unspecified*).
+There are no teams: Frappe's sample teams *Product Experts* and *Billing*
+were deleted on 2026-12-05, with their assignment rules. Only the
+*Support Rotation* rule is left.
 The Help Desk article *Getting help: opening a ticket* tells users which
 one to choose.
 
@@ -36,7 +39,7 @@ at the top of `argocd/dev/values/helpdesk-values.yaml`.
 
 | Setting | Where | How to restore |
 |---|---|---|
-| authentik login (Social Login Key `authentik`) | Frappe database | By hand, values in the values file |
+| authentik login (Social Login Key `authentik`, shown as *Nikflix*) | Frappe database | By hand, values in the values file (create it as `authentik`, then rename the provider) |
 | `host_name` = `https://help.nikflix.ca` | Site config | `bench set-config` |
 | Username and password login off | System Settings | By hand |
 | Email Account *Nikflix Help Desk* | Frappe database | By hand, with a new Fastmail app password |
@@ -86,6 +89,10 @@ The knowledge base holds every guide for users. Rules:
 | Getting help | Family groups | What a family group is, the *Family group change* request |
 
 Keep this table current when you add, rename or remove an article.
+
+The default category *General* holds only Frappe's sample draft
+*Introduction*. Users cannot see drafts. Frappe does not let you delete
+the *General* category or its last article, so leave the draft there.
 
 ### Export the articles
 

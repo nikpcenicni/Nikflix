@@ -9,7 +9,7 @@
 # Site: helpdesk.lab.pcenicni.dev (nginx picks the site from the Host
 # header, so the site name must match the ingress host).
 #
-# Login: Frappe's own login page, with a "Login with authentik" button (not
+# Login: Frappe's own login page, with a "Login with Nikflix" button (not
 # the forward-auth middleware - that would also sit in front of the
 # customer portal). authentik is a Frappe "Social Login Key" named
 # `authentik` (Custom provider), stored in Frappe's database, not in git.
@@ -25,6 +25,11 @@
 #   API Endpoint     /application/o/userinfo/
 #   Auth URL Data    {"response_type": "code", "scope": "openid profile email"}
 #   User ID Property sub, Sign ups: Allow
+# The key must be created with the name "authentik" (Frappe names it from
+# the provider name, and the redirect URL uses it). The button shows
+# "Login with <provider name>"; provider name is set-once in the form, so
+# change it to "Nikflix" afterwards from bench console (2026-12-05):
+#   frappe.db.set_value("Social Login Key", "authentik", "provider_name", "Nikflix"); frappe.db.commit()
 # Users are matched by email; new ones become customers (Website Users).
 #
 # Public site (2026-12-05): help.nikflix.ca, through Nginx Proxy Manager

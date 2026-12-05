@@ -18,12 +18,12 @@ site, and the user article in Help Desk.</p>
 
 | Service | Public address | LAN address | Users sign in with | Admin page | Help Desk articles |
 |---|---|---|---|---|---|
-| **Nikflix** (Jellyfin) | `nikflix.ca` | - | Nikflix account, through Jellyfin's LDAP plugin (group **Jellyfin Users**) | [Jellyfin LDAP](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#jellyfin-ldap-outpost-for-jellyfins-ldap-plugin) | *Watching on Nikflix (Jellyfin)*, *Recommended Jellyfin apps* |
+| **Nikflix** (Jellyfin) | `nikflix.ca` | - | Nikflix account, through Jellyfin's LDAP plugin (group **Jellyfin Users**) | [Identity: Jellyfin LDAP](identity.md#jellyfin-ldap) | *Watching on Nikflix (Jellyfin)*, *Recommended Jellyfin apps* |
 | **Requests** (Seerr) | `request.nikflix.ca` | `seerr.lab.pcenicni.dev` | Jellyfin account | [Media stack settings: Seerr](media-stack.md#seerr) | *Requesting a show or movie* |
 | **Rewind** (Rewindarr) | `rewind.nikflix.ca` | `rewind.lab.pcenicni.dev` | Jellyfin account, or Jellyfin Quick Connect | [Media stack settings: Rewindarr](media-stack.md#rewindarr) | *Your watch stats and Rewind* |
 | **Help Desk** (Frappe Helpdesk) | `help.nikflix.ca` | `helpdesk.lab.pcenicni.dev` | authentik only (OIDC) | [Help Desk](help-desk.md), [Help Desk requests](help-desk-requests.md) | *Getting help: opening a ticket*, *Inviting someone to Nikflix*, *Family groups* |
 | **Notifications** (Gotify) | `notify.nikflix.ca`, `inotify.nikflix.ca` | `gotify.lab.pcenicni.dev` | authentik (OIDC) | [Notifications](notifications.md) | *Getting notifications on your phone* |
-| **Nikflix account** (authentik) | `auth.nikflix.ca` | `auth.lab.pcenicni.dev` | - | [SSO / authentik](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#sso--authentik), [authentik user migration](../operations/authentik-user-migration.md) | *Welcome: what you can use*, *Signing in to your account*, *Changing or resetting your password* |
+| **Nikflix account** (authentik) | `auth.nikflix.ca` | `auth.lab.pcenicni.dev` | - | [Identity (authentik)](identity.md) | *Welcome: what you can use*, *Signing in to your account*, *Changing or resetting your password* |
 
 One Nikflix account (authentik) works for every service in the table.
 Jellyfin checks the password through authentik's LDAP outpost. Seerr and
@@ -53,7 +53,8 @@ list and the firewall rules, see
 All other web apps are on `*.lab.pcenicni.dev`. They are LAN only (or
 through WireGuard), and most need the **Lab Admins** group. The full
 list, with the sign-in method of each, is in
-[Apps](../current/apps.md).
+[Apps](../current/apps.md). The admin dashboard has its own page:
+[Homepage](homepage.md).
 
 ## Add a user service
 

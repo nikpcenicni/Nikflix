@@ -15,7 +15,7 @@
 # an admin config tool like sonarr/radarr/prowlarr/bazarr/qbittorrent/
 # sabnzbd, not a user-facing app like seerr, so the same one-login
 # cookie_domain forward-auth those apps use already covers it - see
-# argocd/README.md's "SSO: authentik forward-auth (domain level)" section.
+# docs/services/media-stack-deployment.md ("Sign-in: authentik forward-auth").
 #
 # NOT enrolled in Ballast (removed 2026-12-05). Ballast sized the media
 # apps from their idle usage - Sonarr ended up with a 269Mi memory limit and

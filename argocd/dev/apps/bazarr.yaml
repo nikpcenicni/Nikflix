@@ -2,7 +2,7 @@
 # in ../values/bazarr-values.yaml. See
 # docs/architecture/media-stack.md#components. First-time setup (connecting
 # Sonarr/Radarr, subtitle providers) is manual, through Bazarr's own web UI -
-# see ../../README.md's "Media stack" section.
+# see docs/services/media-stack-deployment.md.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
