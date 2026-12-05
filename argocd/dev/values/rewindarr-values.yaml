@@ -1,0 +1,89 @@
+# Rewindarr - values for the bjw-s/app-template Helm chart. See
+# ../apps/rewindarr.yaml.
+#
+# For users: public at https://rewind.nikflix.ca (Nginx Proxy Manager ->
+# Traefik web entrypoint, see
+# ../manifests/ingress-apps/public-nikflix-ca.yaml), and on the LAN at
+# rewind.lab.pcenicni.dev. Rewindarr has its own sign-in, so neither name
+# uses the authentik forward-auth (users get Rewindarr, not Tracearr).
+#
+# All state is in /app/config (settings, the Tracearr connection, the
+# sign-in secret auth-secret), copied from the legacy container. The image
+# declares no VOLUMEs and runs as root, dropping to PUID/PGID in its
+# entrypoint.
+
+controllers:
+  main:
+    # 0 until the legacy /app/config is copied into the PVC.
+    replicas: 0
+    strategy: Recreate
+    containers:
+      main:
+        image:
+          repository: ghcr.io/raunot/rewindarr
+          # Pinned to the legacy copy's image by digest once read; replaced
+          # in the next change.
+          tag: latest@sha256:d61b7391faed85e64d530c17a4dd553a1b28b014a5d0007b7bdb0fd2194a9da2
+        env:
+          TZ: "Canada/Eastern"
+          PUID: "1000"
+          PGID: "100"
+          # Sign-in redirects go to this address.
+          NEXT_PUBLIC_SITE_URL: "https://rewind.nikflix.ca"
+        probes:
+          liveness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /api/health
+                port: 8383
+              periodSeconds: 30
+          readiness:
+            enabled: true
+            custom: true
+            spec:
+              httpGet:
+                path: /api/health
+                port: 8383
+              periodSeconds: 15
+        resources:
+          requests:
+            cpu: 50m
+            memory: 256Mi
+          limits:
+            memory: 1Gi
+
+service:
+  main:
+    controller: main
+    ports:
+      http:
+        port: 8383
+
+ingress:
+  main:
+    className: traefik
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-prod
+    hosts:
+      - host: rewind.lab.pcenicni.dev
+        paths:
+          - path: /
+            pathType: Prefix
+            service:
+              identifier: main
+              port: http
+    tls:
+      - hosts: ["rewind.lab.pcenicni.dev"]
+        secretName: rewindarr-tls
+
+persistence:
+  config:
+    enabled: true
+    type: persistentVolumeClaim
+    accessMode: ReadWriteOnce
+    size: 1Gi
+    storageClass: local-path
+    globalMounts:
+      - path: /app/config

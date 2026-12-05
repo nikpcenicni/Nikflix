@@ -7,10 +7,10 @@
 # `web`. Traefik trusts NPM's X-Forwarded-* headers (traefik-values.yaml).
 #
 # Outside this repo (by hand):
-#   - Cloudflare: A records auth/help/request.nikflix.ca -> WAN IP, DNS only.
+#   - Cloudflare: A records auth/help/request/rewind.nikflix.ca -> WAN IP, DNS only.
 #   - NPM: one proxy host per name -> http://192.168.10.240:80, WebSockets
 #     on, Force SSL, HSTS, Let's Encrypt certificate.
-#   - Pi-hole: local records for the three names -> 192.168.60.20, so LAN
+#   - Pi-hole: local records for these names -> 192.168.60.20, so LAN
 #     clients take the same path and get the same certificate.
 #
 # The *.lab.pcenicni.dev Ingresses stay as they are for LAN/admin use.
@@ -82,3 +82,26 @@ spec:
                 name: seerr
                 port:
                   number: 5055
+---
+# Rewindarr has its own sign-in and no forward-auth, the same as on
+# rewind.lab.pcenicni.dev (../../values/rewindarr-values.yaml).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: rewindarr-public
+  namespace: media
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: rewind.nikflix.ca
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: rewindarr
+                port:
+                  number: 8383
