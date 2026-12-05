@@ -7,12 +7,28 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  # Needed to dispatch pages.yml: a merge made with GITHUB_TOKEN does not
+  # fire the push event that would normally deploy the docs site.
+  actions: write
 
 jobs:
   merge:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PR: ${{ github.event.pull_request.number }}
+      REPO: ${{ github.repository }}
     steps:
       - name: Squash and merge
-        run: gh pr merge "${{ github.event.pull_request.number }}" --squash --repo "${{ github.repository }}"
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh pr merge "$PR" --squash --repo "$REPO"
+
+      - name: Publish docs site if the PR touched it
+        # Keep this path list in sync with the push paths in pages.yml.
+        run: |
+          if gh pr diff "$PR" --repo "$REPO" --name-only \
+            | grep -qE '^(docs/|mkdocs\.yml$|scripts/gen_stack\.py$|argocd/|ansible/inventory/|development/|\.github/workflows/pages\.yml$)'; then
+            gh workflow run pages.yml --repo "$REPO" --ref main
+            echo "Dispatched pages.yml on main."
+          else
+            echo "No docs-site paths changed; skipping deploy."
+          fi
