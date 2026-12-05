@@ -49,7 +49,7 @@ sequenceDiagram
 
     | Component | Job |
     |---|---|
-    | **authentik** | SSO. OIDC for ArgoCD, Grafana, Headlamp, Harbor, Vikunja. Forward-auth for apps without login |
+    | **authentik** | SSO. OIDC for ArgoCD, Grafana, Headlamp, Harbor, Vikunja, Helpdesk. Forward-auth for apps without login |
     | **Kubernetes OIDC** | kube-apiserver trusts authentik for `kubectl` and Headlamp |
     | **cert-manager** | Let's Encrypt certificates through a Cloudflare DNS-01 challenge |
     | **sops-secrets-operator** | Decrypts `SopsSecret` resources from git into Secrets |

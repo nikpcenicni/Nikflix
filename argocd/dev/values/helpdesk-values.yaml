@@ -9,10 +9,24 @@
 # Site: helpdesk.lab.pcenicni.dev (nginx picks the site from the Host
 # header, so the site name must match the ingress host).
 #
-# Login: Frappe's own (Administrator + users created in Helpdesk), not the
-# authentik forward-auth middleware - that would also sit in front of the
-# customer portal. authentik can be added as a Frappe "Social Login Key"
-# (OIDC) later.
+# Login: Frappe's own login page, with a "Login with authentik" button (not
+# the forward-auth middleware - that would also sit in front of the
+# customer portal). authentik is a Frappe "Social Login Key" named
+# `authentik` (Custom provider), stored in Frappe's database, not in git.
+# Its client ID/secret come from the helpdesk/helpdesk-oidc Secret
+# (../manifests/secrets/helpdesk-oidc.yaml); the matching authentik
+# provider is in authentik-values.yaml's blueprint. To recreate the key
+# (e.g. after rebuilding the site), in Helpdesk desk: Social Login Key >
+# New, provider Custom, name "authentik":
+#   Base URL         https://auth.lab.pcenicni.dev
+#   Authorize URL    /application/o/authorize/
+#   Access Token URL /application/o/token/
+#   Redirect URL     /api/method/frappe.integrations.oauth2_logins.custom/authentik
+#   API Endpoint     /application/o/userinfo/
+#   Auth URL Data    {"response_type": "code", "scope": "openid profile email"}
+#   User ID Property sub, Sign ups: Allow
+# Users are matched by email; new ones become customers (Website Users).
+# Make someone an agent in Helpdesk > Admin > Agents.
 #
 # Secrets: the helpdesk SopsSecret (../manifests/secrets/helpdesk.yaml)
 # creates the helpdesk/helpdesk Secret with mariadb-root-password and
