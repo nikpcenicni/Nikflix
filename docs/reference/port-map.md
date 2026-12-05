@@ -216,15 +216,21 @@ Rack 3, then delete this section.
 
 - [x] **Migrate the code to two NICs.** Ansible, Terraform, and the docs
       now describe two NICs per node.
-- [ ] **Roll out on the nodes.** Run
-      `ansible-playbook playbooks/network.yml` to remove the old `nic2`
-      config. If `nic0` or `nic1` has the wrong name after the NIC change,
-      set `pve_nic_mac_overrides` in host_vars, run the playbook again,
-      and reboot the node.
+- [x] **Roll out on the nodes.** Done 2026-12-05 on helium, neon and
+      argon: the old `nic2` storage config and naming rule are removed,
+      `nic2` is down with no address, and both corosync links are
+      connected on every node. `nic0` and `nic1` already had the right
+      names.
 - [ ] Delete VLAN 80 in UniFi once nothing else uses it.
 - [ ] Set the native VLANs on Flex A (100) and Flex B (10) in UniFi, then
       set **Verified** in the tables.
-- [ ] Record the MACs of `nic0` and `nic1` on each node.
+- [x] Record the MACs of `nic0` and `nic1` on each node (2026-12-05):
+
+      | Node | `nic0` (1GbE, RTL8111) | `nic1` (2.5GbE, RTL8125) |
+      |---|---|---|
+      | helium | `e8:d8:d1:4c:16:32` | `00:e0:4c:68:14:73` |
+      | neon | `e8:d8:d1:40:3f:0e` | `00:e0:4c:68:19:f7` |
+      | argon | `04:0e:3c:9b:ab:a8` | `00:e0:4c:68:14:87` |
 - [ ] **helium RAM does not match.** The live node reports 15.5 GiB. Rack
       1 lists U9 with one 8 GB module. Correct the rack page.
 - [ ] Record the native VLAN of the uplink ports and the other switches.
@@ -258,3 +264,4 @@ Rack 3, then delete this section.
 | 2026-12-05 | VLAN plan matched to the real UniFi networks (Default 1, Management 10, Primary 20, IOT 40, Internal 50, DMZ 60, Storage 80, corosync 100). Logical layout: IoT moves to 30, Guest added on 40, Storage deleted |
 | 2026-12-05 | Public ingress: DMZ reverse proxy `192.168.60.10` (planned), Jellyfin published as `nikflix.ca` |
 | 2026-12-05 | Pangolin removed. The DMZ reverse proxy replaces it. Delete its wildcard record |
+| 2026-12-05 | `nic2` retired on all three nodes (config removed, link down). Only VLAN 80's UniFi deletion is left |

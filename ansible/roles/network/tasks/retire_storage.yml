@@ -18,3 +18,10 @@
 - name: Apply network config
   ansible.builtin.command: ifreload -a
   when: storage_iface_removed.changed
+
+# nic2 stays declared as `inet manual` in /etc/network/interfaces (PVE
+# manages that file), and ifreload leaves an existing address on a manual
+# interface - so remove the old storage IP and take the link down.
+- name: Clear the retired storage address from nic2
+  ansible.builtin.shell: ip addr flush dev nic2 && ip link set nic2 down
+  when: storage_iface_removed.changed
