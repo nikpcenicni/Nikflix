@@ -1,0 +1,26 @@
+# Gotify - push notifications for admins and users (replaces ntfy).
+#   gotify          the server. Sign-in with authentik (OIDC); accounts are
+#                   created on first sign-in; authentik Admins and Lab Admins
+#                   are Gotify admins.
+#   igotify         iGotify Notification Assistant: pushes to the iGotify iOS
+#                   app through Apple (via the SecNtfy service; end-to-end
+#                   encrypted). Gotify has no official iOS app.
+#   gotify-bridge   setup page notify.nikflix.ca, lab-alert and announcement
+#                   fan-out, and the personal-notification API for n8n. See
+#                   bridge.py.
+# ../../apps/gotify.yaml deploys this. Secrets: ../secrets/gotify.yaml.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: gotify
+resources:
+  - gotify.yaml
+  - igotify.yaml
+  - bridge.yaml
+  - ingress.yaml
+configMapGenerator:
+  - name: gotify-bridge
+    files:
+      - bridge.py
+generatorOptions:
+  labels:
+    app.kubernetes.io/part-of: gotify

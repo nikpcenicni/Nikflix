@@ -19,3 +19,6 @@ spec:
     automated:
       prune: true
       selfHeal: true
+      # Its manifests are empty (replaced by gotify-bridge): let ArgoCD
+      # prune everything. Removed together with ntfy.
+      allowEmpty: true

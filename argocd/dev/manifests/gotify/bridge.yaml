@@ -1,0 +1,117 @@
+# gotify-bridge - see bridge.py. Web port 8080 (setup page, on the Ingress)
+# and API port 8081 (n8n only, not on the Ingress).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: gotify-bridge-data
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 256Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gotify-bridge
+  labels:
+    app.kubernetes.io/name: gotify-bridge
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: gotify-bridge
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: gotify-bridge
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: bridge
+          image: docker.io/library/python:3.13.1-alpine3.21
+          command: ["python3", "-I", "/app/bridge.py"]
+          env:
+            - name: GOTIFY_URL
+              value: http://gotify.gotify.svc.cluster.local
+            - name: GOTIFY_PUBLIC_URL
+              value: https://gotify.nikflix.ca
+            - name: IGOTIFY_PUBLIC_URL
+              value: https://igotify.nikflix.ca
+            - name: PUBLIC_URL
+              value: https://notify.nikflix.ca
+            # Lab sender applications (owned by `lab`); forwarded to admins.
+            - name: LAB_APPS
+              value: Grafana,ArgoCD,authentik,Media,Subtitles,Requests,Proxmox,Approvals
+            - name: ANNOUNCE_APP
+              value: Announcements
+            - name: DB_PATH
+              value: /data/bridge.db
+          envFrom:
+            - secretRef:
+                name: gotify-bridge
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: api
+              containerPort: 8081
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            initialDelaySeconds: 60
+            periodSeconds: 60
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: app
+              mountPath: /app
+              readOnly: true
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: app
+          configMap:
+            name: gotify-bridge
+        - name: data
+          persistentVolumeClaim:
+            claimName: gotify-bridge-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gotify-bridge
+  labels:
+    app.kubernetes.io/name: gotify-bridge
+spec:
+  selector:
+    app.kubernetes.io/name: gotify-bridge
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+    - name: api
+      port: 8081
+      targetPort: api
