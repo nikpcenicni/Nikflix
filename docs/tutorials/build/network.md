@@ -17,7 +17,7 @@ Each node has two NICs, and each NIC has its own switch:
 
     | Name | VLAN ID | Subnet | DHCP |
     |---|---|---|---|
-    | Management | 10 | `192.168.10.0/24` | On, but keep `.10`-`.60`, `.101`-`.126`, `.160`, and `.240`-`.245` outside the range |
+    | Management | 10 | `192.168.10.0/24` | On, but keep `.10`-`.70`, `.101`-`.126`, `.160`, and `.240`-`.245` outside the range |
     | Corosync | 100 | `10.10.100.0/24` | Off |
 
 2. Set the native VLAN of each node-facing port, as in the

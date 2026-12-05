@@ -30,18 +30,24 @@ rack page first, then this page.
 
 Two VLANs carry the Proxmox cluster: 100 for corosync and 10 for
 everything else. VLAN 80 (storage) is retired, because each node now has
-two NICs, not three. The other VLANs hold devices the cluster depends on.
+two NICs, not three. The other VLANs hold infrastructure, household
+clients, and servers. These are the names and IDs in UniFi today, with
+the planned changes.
 
-| VLAN | Name | Subnet | Gateway | DHCP | On node ports | Carries |
-|---|---|---|---|---|---|---|
-| 10 | Management | `192.168.10.0/24` | `192.168.10.1` | On; reserve `.10`-`.60`, `.101`-`.126`, `.160`, `.240`-`.245` | Native on `nic1` (2.5GbE, Flex B) | Proxmox GUI/API/SSH, Talos VMs, K8s API and pod traffic, MetalLB, storage traffic, corosync fallback (`link1`) |
-| 80 | Storage (retired) | `192.168.80.0/24` | `.1` (nodes do not use it) | Off | None (was `nic2`) | Nothing. Delete the network in UniFi. See [Open items](#open-items) |
-| 100 | Corosync | `10.10.100.0/24` | `.1` (nodes do not use it) | Off | Native on `nic0` (1GbE, Flex A) | Proxmox cluster heartbeat (`link0`) only |
-| 50 | Legacy NAS | `192.168.50.0/24` | TBD | TBD | - | Interim OMV NAS `192.168.50.105` |
-| 1 | Default LAN | `192.168.1.0/24` | `.1` | On, pool `.100`-`.254` | - | Wired household devices, Pi-hole `192.168.1.127`, U7 Lite (native) |
-| 20 | Wi-Fi (planned) | `192.168.20.0/24` | `.1` | On, pool `.100`-`.254` | - | Trusted household Wi-Fi. Tagged on the U7 Lite port |
-| 30 | IoT (planned) | `192.168.30.0/24` | `.1` | On, pool `.100`-`.254` | - | Smart-home devices. Tagged on the U7 Lite port |
-| 40 | Guest (planned) | `192.168.40.0/24` | `.1` | On, pool `.100`-`.254` | - | Visitor Wi-Fi, internet only. Tagged on the U7 Lite port |
+| VLAN | UniFi name | Subnet | Gateway | DHCP | On node ports | Carries | Status |
+|---|---|---|---|---|---|---|---|
+| 1 | Default | `192.168.1.0/24` | `.1` | On, pool `.100`-`.254` | - | UniFi devices, Pi-hole `192.168.1.127`, U7 Lite (native) | Exists |
+| 10 | Management | `192.168.10.0/24` | `192.168.10.1` | On; reserve `.10`-`.70`, `.101`-`.126`, `.160`, `.240`-`.245` | Native on `nic1` (2.5GbE, Flex B) | Proxmox GUI/API/SSH, Talos VMs, K8s API and pod traffic, MetalLB, storage traffic, corosync fallback (`link1`) | Exists |
+| 20 | Primary | `192.168.20.0/24` | `.1` | On, pool `.100`-`.254` | - | Household devices. Tagged on the U7 Lite port | Exists |
+| 30 | IoT | `192.168.30.0/24` | `.1` | On, pool `.100`-`.254` | - | Smart-home devices. Tagged on the U7 Lite port | Planned (move from 40) |
+| 40 | Guest | `192.168.40.0/24` | `.1` | On, pool `.100`-`.254` | - | Visitor Wi-Fi, internet only. Tagged on the U7 Lite port | Planned (IoT today) |
+| 50 | Internal | `192.168.50.0/24` | TBD | TBD | - | Interim OMV NAS `192.168.50.105` | Exists |
+| 60 | DMZ | `192.168.60.0/24` | TBD | TBD | - | Internet-facing services | Exists |
+| 80 | Storage | `192.168.80.0/24` | `.1` (nodes do not use it) | Off | None (was `nic2`) | Nothing | Delete |
+| 100 | corosync | `10.10.100.0/24` | `.1` (nodes do not use it) | Off | Native on `nic0` (1GbE, Flex A) | Proxmox cluster heartbeat (`link0`) only | Exists |
+
+The order and the migration are in
+[Networking: VLAN layout](networking.md#vlan-layout).
 
 ## Device inventory
 
@@ -224,10 +230,10 @@ Rack 3, then delete this section.
 - [ ] Identify NAS 1 and NAS 2, and the interim OMV NAS location.
 - [ ] Record the Raspberry Pi roles. Confirm whether the Pi-holes and Home
       Assistant run on them.
-- [ ] Fill in the VLAN 50 gateway and DHCP.
-- [ ] Create VLANs 20, 30, and 40 and their SSIDs in UniFi, or record the
-      real values if they already exist. Set the firewall rules from
-      [Client networks](networking.md#access-between-networks).
+- [ ] Fill in the VLAN 50 and VLAN 60 gateways and DHCP.
+- [ ] Follow the [VLAN migration](networking.md#migration-from-todays-unifi-setup):
+      IoT from 40 to 30, Guest on 40, delete Storage (80), household
+      devices off VLAN 1, then the firewall rules.
 - [ ] Record the U7 Lite switch port (native VLAN 1, tagged 20, 30, 40).
 
 ## Change log
@@ -239,3 +245,4 @@ Rack 3, then delete this section.
 | 2026-12-05 | Two NICs per node: `nic0` 1GbE on Flex A for corosync (VLAN 100), `nic1` 2.5GbE on Flex B for everything else (VLAN 10). VLAN 80 retired |
 | 2026-12-05 | Ansible, Terraform, and the network docs moved to two NICs. VLAN 80 retired in code |
 | 2026-12-05 | Added planned client VLANs 20 (Wi-Fi), 30 (IoT), and 40 (Guest). Planned nodes krypton, xenon, radon, oganesson mapped to Rack 1 U12–U15 |
+| 2026-12-05 | VLAN plan matched to the real UniFi networks (Default 1, Management 10, Primary 20, IOT 40, Internal 50, DMZ 60, Storage 80, corosync 100). Logical layout: IoT moves to 30, Guest added on 40, Storage deleted |
