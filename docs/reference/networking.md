@@ -165,14 +165,26 @@ routed, so it is not in the table.
 
 Each VM has one NIC, on `vmbr0` (VLAN 10).
 
-| VM | VM ID | Host | Role | Management IP |
-|---|---|---|---|---|
-| talos-dev-cp-helium | 201 | helium | control plane | `192.168.10.121` |
-| talos-dev-worker-helium | 202 | helium | worker | `192.168.10.122` |
-| talos-dev-cp-neon | 203 | neon | control plane | `192.168.10.123` |
-| talos-dev-worker-neon | 204 | neon | worker | `192.168.10.124` |
-| talos-dev-cp-argon | 205 | argon | control plane | `192.168.10.125` |
-| talos-dev-worker-argon | 206 | argon | worker | `192.168.10.126` |
+The VMs get their addresses from UniFi DHCP. Each has a **fixed-IP
+reservation** in UniFi (set 2026-12-05), so the address cannot change.
+`192.168.10.160` is also the Kubernetes API endpoint in the Talos config.
+
+| VM | VM ID | Host | Role | MAC | Management IP (reserved) |
+|---|---|---|---|---|---|
+| talos-dev-cp-helium | 201 | helium | control plane | `bc:24:11:91:7f:6f` | `192.168.10.160` |
+| talos-dev-worker-helium | 202 | helium | worker | `bc:24:11:d2:cf:f8` | `192.168.10.236` |
+| talos-dev-cp-neon | 203 | neon | control plane | `bc:24:11:1b:a4:48` | `192.168.10.12` |
+| talos-dev-worker-neon | 204 | neon | worker | `bc:24:11:a2:9e:31` | `192.168.10.207` |
+| talos-dev-cp-argon | 205 | argon | control plane | `bc:24:11:59:75:9b` | `192.168.10.41` |
+| talos-dev-worker-argon | 206 | argon | worker | `bc:24:11:7e:80:90` | `192.168.10.65` |
+
+These are not the `.121`-`.126` addresses that Terraform's outputs show.
+If you rebuild a VM with a new MAC address, update its reservation.
+
+**DHCP pool on VLAN 10:** `192.168.10.130`-`.159` (set 2026-12-05;
+*Auto-Scale Network* is off on the Management network, or UniFi locks the
+range). Everything else in the subnet is reserved: nodes `.10`-`.70`,
+planned VMs `.101`-`.126`, the Talos VMs above, and MetalLB `.240`-`.245`.
 
 The production design reserves `192.168.10.101`-`.107`. See
 [Talos and Kubernetes](architecture/talos.md#cluster-topology).
@@ -195,6 +207,35 @@ The production design reserves `192.168.10.101`-`.107`. See
 | Mac Mini M4 ([Rack 2](../hardware/rack-2-nas.md)) | VLAN 10, fixed reservation TBD | Runs Jellyfin outside the cluster. 10GbE to core switch port 1. Published as `nikflix.ca` through the DMZ reverse proxy |
 | DMZ reverse proxy (Raspberry Pi, Rack 1) | `192.168.60.10` (planned) | Public entry point for web services. See [Inbound from the internet](#inbound-from-the-internet) |
 | Minisforum MS-03 ([Rack 2](../hardware/rack-2-nas.md)) | TBD (VLAN 10 planned) | Target NAS: 24-bay SAS shelves through an LSI 9400-16e HBA |
+
+## Known issues (UniFi scan, 2026-12-05)
+
+A read-only scan of the UniFi configuration (local *View Only* account
+`claude-readonly`) found these gaps between this page and UniFi.
+
+**Fixed on 2026-12-05:**
+
+- The Talos VMs had no DHCP reservations, and the VLAN 10 pool
+  (`.6`-`.254`) overlapped every reserved address, MetalLB included. Now
+  reserved, and the pool is `.130`-`.159`.
+- The `AMP` port forward (WAN 35000-65535) is removed.
+- The DMZ handed out a DNS server that no longer exists
+  (`192.168.50.30`). It now hands out Pi-hole.
+
+**To fix later:**
+
+| Issue | Why it matters | Fix |
+|---|---|---|
+| **LDAPS is forwarded from the internet:** WAN TCP 636 → `192.168.50.190` | Jellyfin needs LDAPS for its logins, so the forward stays for now. But any host on the internet can reach the LDAP server | Jellyfin (Mac mini `192.168.50.155`) and the LDAP server are on the same VLAN. Add a Pi-hole record `ldaps.pcenicni.ca` → `192.168.50.190`, make the Mac mini use only Pi-hole for DNS (the Internal network also hands out `1.1.1.1`), test a Jellyfin login, then turn off the forward. Until then, limit the forward's source IPs if you can |
+| The `ldap` forward (WAN 386) | Nothing listens on 386 (plain LDAP is on 389). It does nothing | Delete it |
+| All VLANs are in one firewall zone ("Internal") | Nothing in [Access between networks](#access-between-networks) is enforced: IoT and the DMZ can reach Management and the NAS | Create zones per the access table, then the rules |
+| Corosync (VLAN 100) is routed (gateway `.1`, internet on) | The design says not routed | Turn off internet access for the network, or block it in the firewall |
+| DNS: only the Internal network hands out Pi-hole | Default and Primary list Pi-hole with the override off; Management and IoT use the gateway | Turn on the DNS override for the networks that need Pi-hole |
+| Wi-Fi is WPA2 only; no guest SSID; `mojo-print` is on the server VLAN 50 | Weaker Wi-Fi security; printer on the server network | WPA3 (transition mode), guest SSID, move the printer to IoT |
+| mDNS is on for Default, Primary, IoT and DMZ | The design says 20 and 30 only | Turn it off for Default and DMZ |
+| About 15 stale DHCP reservations | Old Talos VMs and old node addresses on VLANs 1 and 50 (for example "Krypton" `192.168.1.70` is helium's `nic0` MAC) | Delete them |
+| Both Flex switches are named `USW-Flex-2.5G-8` | Easy to change the wrong switch (this happened on 2026-12-05) | Rename them, for example *Flex Mgmt* (`…:84:20`) and *Flex nic2* (`…:b8:da`) |
+| The `nic2` ports send VLAN 10 untagged and every other VLAN tagged | `nic2` has no job yet | Allow only the VLAN `nic2` will need |
 
 ## Physical port map
 
