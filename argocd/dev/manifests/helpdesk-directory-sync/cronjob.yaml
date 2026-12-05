@@ -1,0 +1,78 @@
+# Runs sync.py every 15 minutes: copies authentik accounts and
+# "Family - <name>" groups into Helpdesk's NF Account and NF Family Group
+# lists, which feed the pickers on the request forms. Uses the Helpdesk
+# image and the site's `sites` volume, so it runs Frappe's own Python
+# against the site like the Helpdesk pods do. The `sites` volume is
+# local-path (ReadWriteOnce), so the Job lands on the same node as the
+# Helpdesk pods. authentik is reached through Traefik
+# (auth.lab.pcenicni.dev), which the helpdesk NetworkPolicies already allow.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: helpdesk-directory-sync
+  labels:
+    app.kubernetes.io/name: helpdesk-directory-sync
+spec:
+  schedule: "*/15 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 300
+      ttlSecondsAfterFinished: 3600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: helpdesk-directory-sync
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            supplementalGroups: [1000]
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: sync
+              # Same image and tag as Helpdesk (../../values/helpdesk-values.yaml).
+              image: ghcr.io/frappe/helpdesk:v16.3.0
+              command: ["/home/frappe/frappe-bench/env/bin/python", "-I", "/etc/helpdesk-directory/sync.py"]
+              env:
+                - name: AUTHENTIK_URL
+                  value: https://auth.lab.pcenicni.dev
+                - name: FRAPPE_SITE
+                  value: helpdesk.lab.pcenicni.dev
+                - name: AUTHENTIK_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: helpdesk-directory
+                      key: token
+              volumeMounts:
+                - name: script
+                  mountPath: /etc/helpdesk-directory
+                  readOnly: true
+                - name: sites
+                  mountPath: /home/frappe/frappe-bench/sites
+                - name: logs
+                  mountPath: /home/frappe/frappe-bench/logs
+              resources:
+                requests:
+                  cpu: 20m
+                  memory: 128Mi
+                limits:
+                  memory: 384Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+          volumes:
+            - name: script
+              configMap:
+                name: helpdesk-directory-sync
+            - name: sites
+              persistentVolumeClaim:
+                claimName: helpdesk
+            - name: logs
+              emptyDir: {}

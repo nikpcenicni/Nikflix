@@ -1,6 +1,13 @@
 # Request templates for Nikflix Help Desk (Frappe Helpdesk).
 #
 # Creates or updates, every time it runs:
+#   - two lookup lists for the pickers, filled from authentik every 15
+#     minutes by the helpdesk-directory-sync CronJob
+#     (argocd/dev/manifests/helpdesk-directory-sync/):
+#       NF Account       people, by display name
+#       NF Family Group  authentik groups named "Family - <name>"
+#     Requesters can read only the names. Username, email, family groups,
+#     contact and members are permission level 1: agents only.
 #   - the custom HD Ticket fields the templates use (all named nf_*),
 #   - the "Invite a new user" and "Family group change" ticket templates,
 #   - the "about" text of the Default template, which links to both.
@@ -14,8 +21,8 @@
 #     < scripts/helpdesk/request_templates.py
 #
 # The script ends by printing one HDTEMPLATES:<json> summary line.
-# Family and group names are not in this file on purpose: the requester
-# types them, so the repository does not list people.
+# Family and group names are not in this file on purpose: they come from
+# authentik, so the repository does not list people.
 
 import json
 
@@ -26,6 +33,53 @@ NEW_TICKET = "/helpdesk/tickets/new/"
 INVITE = "Invite a new user"
 FAMILY = "Family group change"
 
+AGENTS_ONLY = 1  # permlevel that only agents (and System Managers) can read
+
+
+def nf_perms():
+    return [
+        dict(role="HD Customer", permlevel=0, read=1),
+        dict(role="Agent", permlevel=0, read=1),
+        dict(role="Agent", permlevel=AGENTS_ONLY, read=1),
+        dict(role="System Manager", permlevel=0, read=1, write=1, create=1, delete=1),
+        dict(role="System Manager", permlevel=AGENTS_ONLY, read=1, write=1),
+    ]
+
+
+DOCTYPES = {
+    "NF Account": dict(
+        autoname="field:full_name",
+        title_field="full_name",
+        sort_field="full_name",
+        fields=[
+            dict(fieldname="full_name", fieldtype="Data", label="Name",
+                 reqd=1, in_list_view=1),
+            dict(fieldname="ak_uid", fieldtype="Data", label="authentik uid",
+                 permlevel=AGENTS_ONLY, unique=1),
+            dict(fieldname="username", fieldtype="Data", label="Username",
+                 permlevel=AGENTS_ONLY, in_list_view=1),
+            dict(fieldname="email", fieldtype="Data", options="Email", label="Email",
+                 permlevel=AGENTS_ONLY, in_list_view=1),
+            dict(fieldname="family_groups", fieldtype="Small Text", label="Family groups",
+                 permlevel=AGENTS_ONLY),
+        ],
+    ),
+    "NF Family Group": dict(
+        autoname="field:group_name",
+        title_field="group_name",
+        sort_field="group_name",
+        fields=[
+            dict(fieldname="group_name", fieldtype="Data", label="Family group",
+                 reqd=1, in_list_view=1),
+            dict(fieldname="contact", fieldtype="Link", options="NF Account",
+                 label="Family contact", permlevel=AGENTS_ONLY, in_list_view=1,
+                 description="From the authentik group attribute `contact` (a username)."),
+            dict(fieldname="members", fieldtype="Small Text", label="Members",
+                 permlevel=AGENTS_ONLY),
+        ],
+    ),
+}
+
 CUSTOM_FIELDS = [
     dict(fieldname="nf_request_section", fieldtype="Section Break",
          label="Request details", insert_after="template", collapsible=1),
@@ -34,17 +88,28 @@ CUSTOM_FIELDS = [
     dict(fieldname="nf_person_email", fieldtype="Data", options="Email",
          label="Their email address", insert_after="nf_person_name",
          description="The invitation is sent here. It becomes their sign-in."),
-    dict(fieldname="nf_family_group", fieldtype="Data", label="Family group",
-         insert_after="nf_person_email",
-         description="The family or household the people belong to, for example Smith family."),
     dict(fieldname="nf_group_change", fieldtype="Select", label="Change",
-         options="\nAdd people to an existing family group"
+         options="\nAdd people to a family group"
+                 "\nRemove people from a family group"
                  "\nCreate a new family group"
-                 "\nRemove people from a family group",
-         insert_after="nf_family_group"),
-    dict(fieldname="nf_members", fieldtype="Small Text", label="People",
-         insert_after="nf_group_change",
-         description="One per line: name and the email address they sign in with."),
+                 "\nChange the family contact",
+         insert_after="nf_person_email"),
+    dict(fieldname="nf_family_group", fieldtype="Link", options="NF Family Group",
+         label="Family group", insert_after="nf_group_change"),
+    dict(fieldname="nf_new_family_group", fieldtype="Data", label="New family group name",
+         insert_after="nf_family_group",
+         description="Only for a new group. For example: Smith."),
+    dict(fieldname="nf_family_contact", fieldtype="Link", options="NF Account",
+         label="Family contact", insert_after="nf_new_family_group",
+         description="Who we contact about this family's accounts."),
+] + [
+    dict(fieldname=f"nf_member_{i}", fieldtype="Link", options="NF Account",
+         label=f"Person {i}", insert_after=f"nf_member_{i - 1}" if i > 1 else "nf_family_contact")
+    for i in range(1, 6)
+] + [
+    dict(fieldname="nf_members", fieldtype="Small Text", label="Anyone else",
+         insert_after="nf_member_5",
+         description="People not in the list: one per line, name and email."),
     dict(fieldname="nf_authentik_username", fieldtype="Data",
          label="authentik username", insert_after="nf_members",
          description="Filled in by the agent who creates or changes the account."),
@@ -59,7 +124,9 @@ TEMPLATES = {
             "Tell us who they are. When we approve the request, they get an email "
             "to set up their account. With it they can watch on Jellyfin, make "
             "requests and open tickets here.</p>"
-            "<p>Invite only people you know. Each person needs their own email address.</p>"
+            "<p>Invite only people you know. Each person needs their own email "
+            "address. If they belong to a family that already has a group, pick "
+            "it, so we know who to contact about their account.</p>"
         ),
         description_template=(
             "<p><strong>How do you know them?</strong></p><p></p>"
@@ -69,8 +136,7 @@ TEMPLATES = {
         fields=[
             dict(fieldname="nf_person_name", required=1, placeholder="Jane Smith"),
             dict(fieldname="nf_person_email", required=1, placeholder="jane@example.com"),
-            dict(fieldname="nf_family_group", required=0,
-                 placeholder="Leave empty if they are not part of a family group"),
+            dict(fieldname="nf_family_group"),
             dict(fieldname="nf_authentik_username", visible_to="Agents",
                  editable_after_creation=1),
         ],
@@ -78,20 +144,25 @@ TEMPLATES = {
     FAMILY: dict(
         about=(
             f'<p style="{ABOUT_STYLE}"><strong>Change a family group.</strong> '
-            "A family group links the accounts of one household, so they share "
-            "the same access. Use this form to add people to a group, start a "
-            "new group or remove people.</p>"
-            "<p>Everyone you list must already have an account. To add someone "
-            f'new, first <a href="{NEW_TICKET}{INVITE}">invite them</a>.</p>'
+            "A family group lists the accounts of one family, and who we "
+            "contact about them if something goes wrong. It does not change "
+            "what anyone can watch.</p>"
+            "<p>Pick the group and the people from the lists. Somebody who is "
+            f'not in the list needs an account first: <a href="{NEW_TICKET}{INVITE}">'
+            "invite them</a>, or write them under <em>Anyone else</em>.</p>"
         ),
         description_template=(
-            "<p><strong>Why is this change needed?</strong></p><p></p>"
+            "<p><strong>Anything else we should know?</strong></p><p></p>"
         ),
         fields=[
             dict(fieldname="nf_group_change", required=1),
-            dict(fieldname="nf_family_group", required=1, placeholder="Smith family"),
-            dict(fieldname="nf_members", required=1,
-                 placeholder="Jane Smith, jane@example.com\nJohn Smith, john@example.com"),
+            dict(fieldname="nf_family_group",
+                 placeholder="Pick the group (empty for a new group)"),
+            dict(fieldname="nf_new_family_group", placeholder="Smith"),
+            dict(fieldname="nf_family_contact"),
+        ] + [dict(fieldname=f"nf_member_{i}") for i in range(1, 6)] + [
+            dict(fieldname="nf_members",
+                 placeholder="Jane Smith, jane@example.com"),
             dict(fieldname="nf_authentik_username", visible_to="Agents",
                  editable_after_creation=1),
         ],
@@ -103,7 +174,7 @@ DEFAULT_ABOUT = (
     "Use one of these forms instead:</p><ul>"
     f'<li><a href="{NEW_TICKET}{INVITE}">Invite a new user</a></li>'
     f'<li><a href="{NEW_TICKET}{FAMILY}">Family group change</a>: '
-    "add people to a family group, start a new one, or remove people</li></ul>"
+    "add or remove people, start a family group, or change who we contact</li></ul>"
 )
 
 
@@ -128,12 +199,37 @@ def nf_upsert_template(name, spec):
     return [r.fieldname for r in doc.fields]
 
 
+def nf_upsert_doctype(name, spec):
+    exists = frappe.db.exists("DocType", name)
+    doc = frappe.get_doc("DocType", name) if exists else frappe.new_doc("DocType")
+    doc.update(dict(
+        name=name, module="Custom", custom=1, track_changes=0, sort_order="ASC",
+        autoname=spec["autoname"], title_field=spec["title_field"],
+        sort_field=spec["sort_field"], search_fields="",
+    ))
+    doc.set("fields", spec["fields"])
+    doc.set("permissions", nf_perms())
+    if exists:
+        doc.save(ignore_permissions=True)
+    else:
+        doc.insert(ignore_permissions=True)
+
+
 def nf_main():
+    for name, spec in DOCTYPES.items():
+        nf_upsert_doctype(name, spec)
+    # One-time migration: the first version had nf_family_group as free
+    # text. Frappe cannot change a field's type, so drop the old field; it
+    # comes back as a picker below.
+    old = "HD Ticket-nf_family_group"
+    if frappe.db.get_value("Custom Field", old, "fieldtype") == "Data":
+        frappe.delete_doc("Custom Field", old, ignore_permissions=True)
     create_custom_fields({"HD Ticket": CUSTOM_FIELDS}, update=True)
     summary = {n: nf_upsert_template(n, s) for n, s in TEMPLATES.items()}
     frappe.db.set_value("HD Ticket Template", "Default", "about", DEFAULT_ABOUT)
     frappe.db.commit()
     summary["Default"] = "about updated"
+    summary["doctypes"] = {n: frappe.db.count(n) for n in DOCTYPES}
     summary["custom_fields"] = frappe.get_all(
         "Custom Field", filters={"dt": "HD Ticket", "fieldname": ["like", "nf_%"]},
         pluck="fieldname")

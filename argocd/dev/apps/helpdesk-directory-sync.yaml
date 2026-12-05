@@ -1,0 +1,23 @@
+# Helpdesk directory sync - a CronJob that copies authentik accounts and
+# family groups into Helpdesk's request-form pickers
+# (../manifests/helpdesk-directory-sync/). Needs the helpdesk-directory
+# SopsSecret (../manifests/secrets/helpdesk-directory.yaml) and the NF
+# doctypes from scripts/helpdesk/request_templates.py.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: helpdesk-directory-sync
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/nikpcenicni/Nikflix.git
+    targetRevision: main
+    path: argocd/dev/manifests/helpdesk-directory-sync
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: helpdesk
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
