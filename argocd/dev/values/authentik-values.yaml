@@ -38,6 +38,24 @@ global:
       value: "0"
     - name: AUTHENTIK_BOOTSTRAP_EMAIL
       value: akadmin@lab.pcenicni.dev
+    # Outgoing email through Fastmail (password reset). STARTTLS on 587,
+    # which the authentik namespace's allow-external-egress policy allows.
+    # The SMTP login and app password are in the authentik-email Secret
+    # (../manifests/secrets/authentik-email.yaml), loaded by envFrom below.
+    # The From address must be an address the Fastmail account may send as
+    # (nikflix.ca is a Fastmail domain, with SPF and DKIM in Cloudflare).
+    - name: AUTHENTIK_EMAIL__HOST
+      value: smtp.fastmail.com
+    - name: AUTHENTIK_EMAIL__PORT
+      value: "587"
+    - name: AUTHENTIK_EMAIL__USE_TLS
+      value: "true"
+    - name: AUTHENTIK_EMAIL__USE_SSL
+      value: "false"
+    - name: AUTHENTIK_EMAIL__TIMEOUT
+      value: "15"
+    - name: AUTHENTIK_EMAIL__FROM
+      value: "Nikflix <noreply@nikflix.ca>"
     - name: AUTHENTIK_BOOTSTRAP_PASSWORD
       valueFrom:
         secretKeyRef:
@@ -142,6 +160,13 @@ global:
 
 # The remote-cluster service account (Kubernetes source-of-truth outposts)
 # is not used here - authentik only issues OIDC tokens for the apps below.
+  # AUTHENTIK_EMAIL__USERNAME / AUTHENTIK_EMAIL__PASSWORD (Fastmail app
+  # password). optional: authentik still starts if the Secret is missing,
+  # it just cannot send email.
+  envFrom:
+    - secretRef:
+        name: authentik-email
+        optional: true
 serviceAccount:
   create: false
 
@@ -1942,6 +1967,188 @@ additionalObjects:
                   .pf-c-login__main { background-color: transparent !important; padding: 0.5rem 0 0; }
                   .pf-c-login__main-header .pf-c-title { font-size: 1.75rem; }
                 }
+      # Password reset ("Forgot username or password?"), based on authentik's
+      # example flows-recovery-email-mfa-verification.yaml:
+      #   1. username or email  2. email with a one-time link (30 min)
+      #   3. the user's MFA, if they have any (skipped if they have none)
+      #   4. new password twice (default-password-change-password-policy)
+      #   5. save it and sign in.
+      # The link uses the host the user started on, so a reset begun on
+      # auth.nikflix.ca sends an auth.nikflix.ca link. Both brands use this
+      # flow (brand flow_recovery), and the shared login identification
+      # stage shows the link (recovery_flow) - see login-flow.yaml.
+      recovery-flow.yaml: |
+        version: 1
+        metadata:
+          name: Nikflix - password reset
+        entries:
+          - model: authentik_flows.flow
+            id: flow-recovery
+            identifiers:
+              slug: nikflix-recovery-flow
+            attrs:
+              name: Reset your password
+              title: Reset your password
+              designation: recovery
+              authentication: require_unauthenticated
+              layout: stacked
+              denied_action: message_continue
+              policy_engine_mode: any
+              background: /static/dist/assets/pcenicni/background.svg
+          - model: authentik_stages_prompt.prompt
+            id: prompt-password
+            identifiers:
+              name: nikflix-recovery-field-password
+            attrs:
+              field_key: password
+              label: New password
+              type: password
+              required: true
+              placeholder: New password
+              order: 0
+              placeholder_expression: false
+          - model: authentik_stages_prompt.prompt
+            id: prompt-password-repeat
+            identifiers:
+              name: nikflix-recovery-field-password-repeat
+            attrs:
+              field_key: password_repeat
+              label: New password (again)
+              type: password
+              required: true
+              placeholder: New password (again)
+              order: 1
+              placeholder_expression: false
+          - model: authentik_policies_expression.expressionpolicy
+            id: policy-skip-if-restored
+            identifiers:
+              name: nikflix-recovery-skip-if-restored
+            attrs:
+              expression: |
+                return bool(request.context.get('is_restored', True))
+          - model: authentik_stages_identification.identificationstage
+            id: stage-identification
+            identifiers:
+              name: nikflix-recovery-identification
+            attrs:
+              user_fields: [email, username]
+              case_insensitive_matching: true
+              # Same answer whether or not the account exists, so the form
+              # cannot be used to find out who has an account.
+              pretend_user_exists: true
+              show_matched_user: false
+          - model: authentik_stages_email.emailstage
+            id: stage-email
+            identifiers:
+              name: nikflix-recovery-email
+            attrs:
+              use_global_settings: true
+              token_expiry: minutes=30
+              subject: Reset your password
+              template: email/password_reset.html
+              activate_user_on_success: true
+              recovery_max_attempts: 5
+              recovery_cache_timeout: minutes=5
+          - model: authentik_stages_prompt.promptstage
+            id: stage-password
+            identifiers:
+              name: nikflix-recovery-new-password
+            attrs:
+              fields:
+                - !KeyOf prompt-password
+                - !KeyOf prompt-password-repeat
+              validation_policies:
+                - !Find [authentik_policies_password.passwordpolicy, [name, default-password-change-password-policy]]
+          - model: authentik_stages_user_write.userwritestage
+            id: stage-user-write
+            identifiers:
+              name: nikflix-recovery-user-write
+            attrs:
+              user_creation_mode: never_create
+          - model: authentik_flows.flowstagebinding
+            id: binding-identification
+            identifiers:
+              target: !KeyOf flow-recovery
+              stage: !KeyOf stage-identification
+              order: 10
+            attrs:
+              evaluate_on_plan: true
+              re_evaluate_policies: true
+              policy_engine_mode: any
+              invalid_response_action: retry
+          - model: authentik_flows.flowstagebinding
+            id: binding-email
+            identifiers:
+              target: !KeyOf flow-recovery
+              stage: !KeyOf stage-email
+              order: 20
+            attrs:
+              evaluate_on_plan: true
+              re_evaluate_policies: true
+              policy_engine_mode: any
+              invalid_response_action: retry
+          # The user's MFA (TOTP, passkey, ...), so an email alone cannot
+          # take over an account that has MFA. Users with none skip it.
+          - model: authentik_flows.flowstagebinding
+            identifiers:
+              target: !KeyOf flow-recovery
+              stage: !Find [authentik_stages_authenticator_validate.authenticatorvalidatestage, [name, default-authentication-mfa-validation]]
+              order: 30
+            attrs:
+              evaluate_on_plan: true
+              re_evaluate_policies: false
+              policy_engine_mode: any
+              invalid_response_action: retry
+          - model: authentik_flows.flowstagebinding
+            identifiers:
+              target: !KeyOf flow-recovery
+              stage: !KeyOf stage-password
+              order: 40
+            attrs:
+              evaluate_on_plan: true
+              re_evaluate_policies: false
+              policy_engine_mode: any
+              invalid_response_action: retry
+          - model: authentik_flows.flowstagebinding
+            identifiers:
+              target: !KeyOf flow-recovery
+              stage: !KeyOf stage-user-write
+              order: 50
+            attrs:
+              evaluate_on_plan: true
+              re_evaluate_policies: false
+              policy_engine_mode: any
+              invalid_response_action: retry
+          - model: authentik_flows.flowstagebinding
+            identifiers:
+              target: !KeyOf flow-recovery
+              stage: !Find [authentik_stages_user_login.userloginstage, [name, default-authentication-login]]
+              order: 100
+            attrs:
+              evaluate_on_plan: true
+              re_evaluate_policies: false
+              policy_engine_mode: any
+              invalid_response_action: retry
+          # The identification and email steps are skipped when the flow
+          # resumes from the emailed link (is_restored).
+          - model: authentik_policies.policybinding
+            identifiers:
+              policy: !KeyOf policy-skip-if-restored
+              target: !KeyOf binding-identification
+              order: 0
+            attrs:
+              negate: false
+              enabled: true
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              policy: !KeyOf policy-skip-if-restored
+              target: !KeyOf binding-email
+              order: 0
+            attrs:
+              negate: false
+              enabled: true
+              timeout: 30
       # Notifications to ntfy (topic lab-auth): configuration errors,
       # exceptions, system exceptions and update notices, for the
       # authentik Admins group. A webhook transport with two mappings
