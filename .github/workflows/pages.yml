@@ -2,7 +2,8 @@ name: Docs site
 
 # Builds the MkDocs site in docs/ and publishes it to GitHub Pages.
 # Pull requests only build (with --strict) so broken links fail review;
-# only pushes to main deploy.
+# only pushes to main deploy. PRs merged by auto-merge.yml do not fire a
+# push event, so auto-merge.yml dispatches this workflow on main instead.
 
 on:
   push:
