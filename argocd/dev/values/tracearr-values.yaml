@@ -104,8 +104,22 @@ persistence:
     accessMode: ReadWriteOnce
     size: 10Gi
     storageClass: local-path
+    # The image declares /data/postgres, /data/redis, /data/tracearr and
+    # /data/backup as Docker VOLUMEs. containerd gives each an empty
+    # anonymous volume that hides the PVC's folder underneath, unless the
+    # path is mounted explicitly. So each one is mounted from the PVC by
+    # subPath. (A plain /data mount alone made the image start a fresh,
+    # empty database on the hidden folders.)
     globalMounts:
       - path: /data
+      - path: /data/postgres
+        subPath: postgres
+      - path: /data/redis
+        subPath: redis
+      - path: /data/tracearr
+        subPath: tracearr
+      - path: /data/backup
+        subPath: backup
   # PostgreSQL needs more shared memory than the container default (the
   # legacy compose file set shm_size: 256mb).
   shm:
