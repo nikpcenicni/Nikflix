@@ -8,7 +8,7 @@
 # drops to postgres (997), redis (100) and tracearr (1001) per process,
 # so it has no runAsUser here; the media namespace allows this.
 #
-# Pinned to the exact version the legacy copy ran (supervised-v3.2.1),
+# Pinned to the exact image the legacy copy ran (supervised-3.2.1),
 # because the data was copied over as files. Upgrade as its own step:
 # Tracearr migrates its database on start - back up /data first.
 #
@@ -26,7 +26,9 @@ controllers:
       main:
         image:
           repository: ghcr.io/connorgallopo/tracearr
-          tag: supervised-v3.2.1
+          # Registry tags have no "v" (the app reports "supervised-v3.2.1").
+          # Digest = the legacy copy's image, so the copied files match.
+          tag: supervised-3.2.1@sha256:2132375b9e565d2646a8e69527ef3d9111e0715fef84872807a38c78f041a44e
         env:
           NODE_ENV: production
           PORT: "3000"
