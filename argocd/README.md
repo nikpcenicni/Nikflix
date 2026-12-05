@@ -968,12 +968,74 @@ database, not in git.
 - In authentik 2026.11 a password is a `PasswordDevice`
   (`authentik.stages.password.models`), not a field on the user. To copy
   a hash, use `PasswordDevice._store(user, hash)`.
-- The legacy authentik still runs: Jellyfin signs in through its LDAPS
-  outpost. Accounts created or changed there after 2026-12-05 are not
+- The legacy authentik still runs until Jellyfin moves to the
+  [Jellyfin LDAP outpost](#jellyfin-ldap-outpost-for-jellyfins-ldap-plugin)
+  here. Accounts created or changed there after 2026-12-05 are not
   copied.
 - The full procedure, the scripts (`scripts/authentik/`) and the problems
   met on the way are in
   [authentik user migration](../docs/operations/authentik-user-migration.md).
+
+### Jellyfin LDAP (outpost for Jellyfin's LDAP plugin)
+
+Jellyfin (Mac mini, `192.168.50.155`, published at `nikflix.ca`) signs
+users in with its LDAP plugin. This authentik serves that through the
+**Jellyfin LDAP outpost** (added 2026-12-05):
+
+```
+Jellyfin LDAP plugin --ldaps://ldap.lab.pcenicni.dev:636--> Traefik (192.168.10.240,
+  "ldaps" TCP entrypoint, IP allow-list) --TLS passthrough--> authentik-outpost-jellyfin-ldap
+  --> bind flow nikflix-ldap-bind-flow + access check (app "Jellyfin")
+```
+
+| Part | Where |
+|---|---|
+| Provider "Jellyfin LDAP", app "Jellyfin", group "Jellyfin Users", bind flow, `jellyfin-ldap` account | Blueprint (`values/authentik-values.yaml`, "Jellyfin LDAP" entries) |
+| Bind account's app password | `manifests/secrets/authentik-jellyfin-ldap.yaml` (worker env `JELLYFIN_LDAP_BIND_PASSWORD`, set as the token key by the blueprint) |
+| Outpost Deployment, Service, `IngressRouteTCP`, `MiddlewareTCP` allow-list, certificate | `manifests/authentik-outpost/jellyfin-ldap.yaml` |
+| Outpost token | `manifests/secrets/authentik-outpost-jellyfin-ldap-token.yaml` |
+| `ldaps` entrypoint (container 6636, Service 636) | `values/traefik-values.yaml` |
+
+- **Name and certificate.** The `*.lab.pcenicni.dev` wildcard already
+  points to Traefik, so no DNS record is needed. cert-manager issues
+  `ldap.lab.pcenicni.dev`. The secret is mounted into the worker at
+  `/certs/ldap.lab.pcenicni.dev`, and certificate discovery imports it as
+  the keypair the provider serves (renewals update it).
+- **Who may connect:** only `192.168.50.155` (and `127.0.0.1`, which is
+  reachable only through `kubectl port-forward`). Add an address to the
+  `MiddlewareTCP` to allow another host.
+- **Who may sign in:** members of `Jellyfin Users`. Its members live in
+  the database, not in git; at creation it got all 51 migrated users. To
+  remove someone's Jellyfin access, remove them from the group.
+- **Bind flow.** The outpost runs the provider's `authorization_flow`
+  (the UI calls it "Bind flow") for every bind. It is
+  `nikflix-ldap-bind-flow`: identification, password, login, and no MFA
+  step (TV and phone apps cannot answer one). The bind account binds with
+  an app password, and has a user binding on the app (it is not in
+  `Jellyfin Users`, so Jellyfin's search does not list it) and
+  `search_full_directory` on the provider.
+- **Modes:** bind `direct` (each bind runs the flow: password changes and
+  group removals apply at once); search `cached` (new users show up in
+  searches after the outpost's next refresh, a few minutes).
+- **Test** without the Mac mini:
+  `kubectl -n traefik port-forward <traefik pod> 16636:6636`, then bind
+  to `127.0.0.1:16636` with TLS server name `ldap.lab.pcenicni.dev`.
+
+Jellyfin plugin settings (Dashboard -> Plugins -> LDAP-Auth):
+
+| Setting | Value |
+|---|---|
+| LDAP Server | `ldap.lab.pcenicni.dev` |
+| LDAP Port | `636` |
+| Secure LDAP | on; StartTLS off; Skip SSL/TLS verification off |
+| LDAP Bind User | `cn=jellyfin-ldap,ou=users,dc=ldap,dc=nikflix,dc=ca` |
+| LDAP Bind User Password | `JELLYFIN_LDAP_BIND_PASSWORD` from the secret above |
+| LDAP Base DN for searches | `dc=ldap,dc=nikflix,dc=ca` |
+| LDAP Search Filter | `(&(objectClass=user)(memberOf=cn=Jellyfin Users,ou=groups,dc=ldap,dc=nikflix,dc=ca))` |
+| LDAP Search Attributes | `cn, mail, displayName` |
+| LDAP Uid Attribute | `cn` (in authentik, `uid` is a hash, not the username) |
+| LDAP Admin Filter | `(memberOf=cn=Lab Admins,ou=groups,dc=ldap,dc=nikflix,dc=ca)` or empty |
+| Allow password change | off (authentik's LDAP is read-only) |
 
 ## Configuring the authentik admin account
 
