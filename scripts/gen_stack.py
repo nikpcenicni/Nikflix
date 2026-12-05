@@ -66,6 +66,8 @@ APPS = {
     "maintainerr": ("media", "Rule-based library cleanup"),
     "sonarr": ("media", "TV automation"),
     "radarr": ("media", "Movie automation"),
+    "sonarr-anime": ("media", "Anime series automation"),
+    "radarr-anime": ("media", "Anime movie automation"),
     "prowlarr": ("media", "Indexer manager"),
     "qbittorrent": ("media", "Torrent client behind a PIA VPN sidecar"),
     "sabnzbd": ("media", "Usenet client"),
