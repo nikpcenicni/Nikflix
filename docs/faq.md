@@ -29,9 +29,12 @@ that are still open.</p>
     hardware exists. See [Future stack](future/index.md).
 
 ??? question "Why `dash.lab.pcenicni.dev` and not `lab.pcenicni.dev` for Homepage?"
-    A public `*.pcenicni.dev` wildcard (Pangolin) covers the bare
-    `lab.pcenicni.dev` name. Any client that asks public DNS would reach
-    the wrong place. `dash.` fails cleanly instead.
+    A public `*.pcenicni.dev` wildcard for Pangolin used to cover the bare
+    `lab.pcenicni.dev` name, so a client that asked public DNS reached the
+    wrong place. Pangolin is removed. Delete its wildcard record in
+    Cloudflare (see [Inbound from the internet](reference/networking.md#replaces-pangolin)).
+    Homepage stays on `dash.`: moving it gains nothing, and it would break
+    bookmarks and the allowed-host setting.
 
 ??? question "Is my app data backed up?"
     Not by the cluster. App data is on `local-path` volumes on each VM.
