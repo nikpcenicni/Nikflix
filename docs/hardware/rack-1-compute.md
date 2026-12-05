@@ -35,9 +35,9 @@ Front view. U1 is at the top.
  U3   | UniFi USW-Flex-2.5G-8-PoE  -> Raspberry Pis          |
  U4   | + 8x Raspberry Pi (2U PETG mount)                    |
  U5   | +                                                    |
- U6   | UniFi USW-Flex-2.5G-8 (A)  -> U9-U15 primary NIC     |
+ U6   | UniFi USW-Flex-2.5G-8 (A)  -> U9-U15 1GbE, corosync |
  U7   | Patch panel B, 16 keystones (switch | node side)     |
- U8   | UniFi USW-Flex-2.5G-8 (B)  -> U9-U15 secondary NIC   |
+ U8   | UniFi USW-Flex-2.5G-8 (B)  -> U9-U15 2.5GbE, mgmt   |
  U9   | HP EliteDesk 800 Mini   8 GB    256 GB               |
  U10  | HP EliteDesk 800 Mini  16 GB    256 GB               |
  U11  | HP EliteDesk 800 Mini  16 GB    256 GB               |
@@ -52,8 +52,8 @@ Front view. U1 is at the top.
 
 The diagram shows each end-to-end link. The patch panels are passive, so
 the diagram does not show them. Each label gives the switch port and the
-speed of the link. Flex A carries the primary NIC of each compute node.
-Flex B carries the secondary NIC. Port N on each Flex switch goes to
+speed of the link. Flex A carries the 1GbE corosync NIC of each compute
+node. Flex B carries the 2.5GbE management NIC. Port N on each Flex switch goes to
 the node in U(N + 8). Gray boxes are devices outside Rack 1.
 
 ```mermaid
@@ -132,11 +132,15 @@ flowchart LR
 All nodes are HP EliteDesk 800 Mini. The plan does not give the
 generation (G2 to G6). U9 to U11 are the Proxmox nodes helium, neon, and
 argon. U12 to U15 have no host names yet. Each node has
-two NICs (network interface cards) connected:
+two NICs (network interface cards) connected. The
+[port map](../reference/port-map.md#proxmox-node-nics) gives the VLAN and
+the IP address of each NIC.
 
-- **Primary NIC:** the 1GbE onboard NIC. It connects to Flex A (U6).
-- **Secondary NIC:** an M.2 to 2.5GbE adapter. It connects to Flex B
-  (U8) at 2.5G. On all nodes, the adapter uses the M.2 Wi-Fi slot
+- **1GbE NIC (`nic0`):** the onboard NIC. It connects to Flex A (U6). It
+  carries only corosync (VLAN 100), the Proxmox cluster heartbeat.
+- **2.5GbE NIC (`nic1`, `vmbr0`):** an M.2 to 2.5GbE adapter. It connects
+  to Flex B (U8) at 2.5G. It carries management, VM, Kubernetes, and
+  storage traffic (VLAN 10), and the corosync fallback link. On all nodes, the adapter uses the M.2 Wi-Fi slot
   (A+E key). The M.2 NVMe slot holds the boot drive. The adapter's RJ45
   port goes out through the Flex IO opening on the rear of the case. The
   Flex IO cover is removed and a 3D-printed adapter plate holds the
@@ -146,7 +150,7 @@ Each node has one M.2 NVMe drive. U12 to U15 also have one 2.5-inch SATA
 SSD in the drive bay: a 1 TB TEAMGROUP T-Force Vulcan Z, model
 T253TZ001T0C101 ([product page](https://www.amazon.ca/dp/B09WMP5B5N)).
 
-| U | Host name | RAM | Storage | Primary NIC port | Secondary NIC port |
+| U | Host name | RAM | Storage | 1GbE NIC port (corosync) | 2.5GbE NIC port (management) |
 | - | --------- | --- | ---- | ---------------- | ------------------ |
 | U9 | helium | 8 GB (1 × 8 GB Kingston DDR4-3200) | 256 GB Patriot P300 NVMe | Flex A, port 1 | Flex B, port 1 |
 | U10 | neon | 16 GB (2 × 8 GB Kingston DDR4-3200) | 256 GB Patriot P300 NVMe | Flex A, port 2 | Flex B, port 2 |
@@ -183,31 +187,31 @@ These tables give the end-to-end destination of each switch port. The
 | 1–8 | Raspberry Pi 1–8 (same number) | 1G |
 | 10G SFP+ uplink | Core switch, SFP+ 9 | 10G |
 
-### U6: USW-Flex-2.5G-8 (Flex A)
+### U6: USW-Flex-2.5G-8 (Flex A) - corosync, VLAN 100
 
 | Port | Destination | Path | Link speed |
 | ---- | ----------- | ---- | ---------- |
-| 1 | EliteDesk U9 (primary NIC) | Panel B #1 | 1G |
-| 2 | EliteDesk U10 (primary NIC) | Panel B #2 | 1G |
-| 3 | EliteDesk U11 (primary NIC) | Panel B #3 | 1G |
-| 4 | EliteDesk U12 (primary NIC) | Panel B #4 | 1G |
-| 5 | EliteDesk U13 (primary NIC) | Panel B #5 | 1G |
-| 6 | EliteDesk U14 (primary NIC) | Panel B #6 | 1G |
-| 7 | EliteDesk U15 (primary NIC) | Panel B #7 | 1G |
+| 1 | EliteDesk U9 (1GbE, corosync) | Panel B #1 | 1G |
+| 2 | EliteDesk U10 (1GbE, corosync) | Panel B #2 | 1G |
+| 3 | EliteDesk U11 (1GbE, corosync) | Panel B #3 | 1G |
+| 4 | EliteDesk U12 (1GbE, corosync) | Panel B #4 | 1G |
+| 5 | EliteDesk U13 (1GbE, corosync) | Panel B #5 | 1G |
+| 6 | EliteDesk U14 (1GbE, corosync) | Panel B #6 | 1G |
+| 7 | EliteDesk U15 (1GbE, corosync) | Panel B #7 | 1G |
 | 8 | No cable | — | — |
 | 10G combo uplink | Core switch, port 5 | Panel B #8 → Panel A #5 | 10G |
 
-### U8: USW-Flex-2.5G-8 (Flex B)
+### U8: USW-Flex-2.5G-8 (Flex B) - management, VLAN 10
 
 | Port | Destination | Path | Link speed |
 | ---- | ----------- | ---- | ---------- |
-| 1 | EliteDesk U9 (secondary NIC) | Panel B #9 | 2.5G |
-| 2 | EliteDesk U10 (secondary NIC) | Panel B #10 | 2.5G |
-| 3 | EliteDesk U11 (secondary NIC) | Panel B #11 | 2.5G |
-| 4 | EliteDesk U12 (secondary NIC) | Panel B #12 | 2.5G |
-| 5 | EliteDesk U13 (secondary NIC) | Panel B #13 | 2.5G |
-| 6 | EliteDesk U14 (secondary NIC) | Panel B #14 | 2.5G |
-| 7 | EliteDesk U15 (secondary NIC) | Panel B #15 | 2.5G |
+| 1 | EliteDesk U9 (2.5GbE, management) | Panel B #9 | 2.5G |
+| 2 | EliteDesk U10 (2.5GbE, management) | Panel B #10 | 2.5G |
+| 3 | EliteDesk U11 (2.5GbE, management) | Panel B #11 | 2.5G |
+| 4 | EliteDesk U12 (2.5GbE, management) | Panel B #12 | 2.5G |
+| 5 | EliteDesk U13 (2.5GbE, management) | Panel B #13 | 2.5G |
+| 6 | EliteDesk U14 (2.5GbE, management) | Panel B #14 | 2.5G |
+| 7 | EliteDesk U15 (2.5GbE, management) | Panel B #15 | 2.5G |
 | 8 | No cable | — | — |
 | 10G combo uplink | Core switch, port 4 | Panel B #16 → Panel A #4 | 10G |
 
@@ -232,21 +236,21 @@ These tables give the end-to-end destination of each switch port. The
 
 | Keystone | Switch side | Node side |
 | -------- | ----------- | --------- |
-| 1 | Flex A, port 1 | EliteDesk U9 (primary NIC) |
-| 2 | Flex A, port 2 | EliteDesk U10 (primary NIC) |
-| 3 | Flex A, port 3 | EliteDesk U11 (primary NIC) |
-| 4 | Flex A, port 4 | EliteDesk U12 (primary NIC) |
-| 5 | Flex A, port 5 | EliteDesk U13 (primary NIC) |
-| 6 | Flex A, port 6 | EliteDesk U14 (primary NIC) |
-| 7 | Flex A, port 7 | EliteDesk U15 (primary NIC) |
+| 1 | Flex A, port 1 | EliteDesk U9 (1GbE, corosync) |
+| 2 | Flex A, port 2 | EliteDesk U10 (1GbE, corosync) |
+| 3 | Flex A, port 3 | EliteDesk U11 (1GbE, corosync) |
+| 4 | Flex A, port 4 | EliteDesk U12 (1GbE, corosync) |
+| 5 | Flex A, port 5 | EliteDesk U13 (1GbE, corosync) |
+| 6 | Flex A, port 6 | EliteDesk U14 (1GbE, corosync) |
+| 7 | Flex A, port 7 | EliteDesk U15 (1GbE, corosync) |
 | 8 | Flex A, 10G uplink | Panel A #5 (rear) |
-| 9 | Flex B, port 1 | EliteDesk U9 (secondary NIC) |
-| 10 | Flex B, port 2 | EliteDesk U10 (secondary NIC) |
-| 11 | Flex B, port 3 | EliteDesk U11 (secondary NIC) |
-| 12 | Flex B, port 4 | EliteDesk U12 (secondary NIC) |
-| 13 | Flex B, port 5 | EliteDesk U13 (secondary NIC) |
-| 14 | Flex B, port 6 | EliteDesk U14 (secondary NIC) |
-| 15 | Flex B, port 7 | EliteDesk U15 (secondary NIC) |
+| 9 | Flex B, port 1 | EliteDesk U9 (2.5GbE, management) |
+| 10 | Flex B, port 2 | EliteDesk U10 (2.5GbE, management) |
+| 11 | Flex B, port 3 | EliteDesk U11 (2.5GbE, management) |
+| 12 | Flex B, port 4 | EliteDesk U12 (2.5GbE, management) |
+| 13 | Flex B, port 5 | EliteDesk U13 (2.5GbE, management) |
+| 14 | Flex B, port 6 | EliteDesk U14 (2.5GbE, management) |
+| 15 | Flex B, port 7 | EliteDesk U15 (2.5GbE, management) |
 | 16 | Flex B, 10G uplink | Panel A #4 (rear) |
 
 ## Cable schedule
@@ -282,13 +286,13 @@ they do not agree with the plan. Cables 48 to 54 are not in the plan.
 | 30 | Cat6 | Flex B port 6 | Panel B #14 | Purple | 0.25 m | 2.5G |
 | 31 | Cat6 | Flex B port 7 | Panel B #15 | Purple | 0.25 m | 2.5G |
 | 32 | Cat6 | Flex B 10G uplink | Panel B #16 | White | 0.25 m | 10G |
-| 33 | Cat6 | Panel B #1 | EliteDesk U9 primary NIC | Slate | 0.5 m | 1G |
-| 34 | Cat6 | Panel B #2 | EliteDesk U10 primary NIC | Slate | 0.5 m | 1G |
-| 35 | Cat6 | Panel B #3 | EliteDesk U11 primary NIC | Slate | 1 m | 1G |
-| 36 | Cat6 | Panel B #4 | EliteDesk U12 primary NIC | Slate | 1 m | 1G |
-| 37 | Cat6 | Panel B #5 | EliteDesk U13 primary NIC | Slate | 1 m | 1G |
-| 38 | Cat6 | Panel B #6 | EliteDesk U14 primary NIC | Slate | 1 m | 1G |
-| 39 | Cat6 | Panel B #7 | EliteDesk U15 primary NIC | Slate | 1 m | 1G |
+| 33 | Cat6 | Panel B #1 | EliteDesk U9 1GbE NIC | Slate | 0.5 m | 1G |
+| 34 | Cat6 | Panel B #2 | EliteDesk U10 1GbE NIC | Slate | 0.5 m | 1G |
+| 35 | Cat6 | Panel B #3 | EliteDesk U11 1GbE NIC | Slate | 1 m | 1G |
+| 36 | Cat6 | Panel B #4 | EliteDesk U12 1GbE NIC | Slate | 1 m | 1G |
+| 37 | Cat6 | Panel B #5 | EliteDesk U13 1GbE NIC | Slate | 1 m | 1G |
+| 38 | Cat6 | Panel B #6 | EliteDesk U14 1GbE NIC | Slate | 1 m | 1G |
+| 39 | Cat6 | Panel B #7 | EliteDesk U15 1GbE NIC | Slate | 1 m | 1G |
 | 40 | Cat6 | Mac Mini M4 (Rack 2) | Panel A #1 rear | White | — | 10G |
 | 41 | Cat6 | NAS 1 (external) | Panel A #2 rear | White | — | 10G |
 | 42 | Cat6 | NAS 2 (external) | Panel A #3 rear | White | — | 10G |
@@ -297,13 +301,13 @@ they do not agree with the plan. Cables 48 to 54 are not in the plan.
 | 45 | SFP+ DAC | Flex PoE SFP+ uplink | Core SFP+ 9 | White | 0.5 m | 10G |
 | 46 | LC-LC fiber + SFP+ optic | Panel A #12 front (LC) | Core SFP+ 10 | White | 0.5 m | 10G |
 | 47 | Fiber trunk | Panel A #12 rear (LC) | External, far end not documented | White | — | 10G |
-| 48 | Cat6 | Panel B #9 | EliteDesk U9 secondary NIC | Purple | 0.5 m | 2.5G |
-| 49 | Cat6 | Panel B #10 | EliteDesk U10 secondary NIC | Purple | 0.5 m | 2.5G |
-| 50 | Cat6 | Panel B #11 | EliteDesk U11 secondary NIC | Purple | 1 m | 2.5G |
-| 51 | Cat6 | Panel B #12 | EliteDesk U12 secondary NIC | Purple | 1 m | 2.5G |
-| 52 | Cat6 | Panel B #13 | EliteDesk U13 secondary NIC | Purple | 1 m | 2.5G |
-| 53 | Cat6 | Panel B #14 | EliteDesk U14 secondary NIC | Purple | 1 m | 2.5G |
-| 54 | Cat6 | Panel B #15 | EliteDesk U15 secondary NIC | Purple | 1 m | 2.5G |
+| 48 | Cat6 | Panel B #9 | EliteDesk U9 2.5GbE NIC | Purple | 0.5 m | 2.5G |
+| 49 | Cat6 | Panel B #10 | EliteDesk U10 2.5GbE NIC | Purple | 0.5 m | 2.5G |
+| 50 | Cat6 | Panel B #11 | EliteDesk U11 2.5GbE NIC | Purple | 1 m | 2.5G |
+| 51 | Cat6 | Panel B #12 | EliteDesk U12 2.5GbE NIC | Purple | 1 m | 2.5G |
+| 52 | Cat6 | Panel B #13 | EliteDesk U13 2.5GbE NIC | Purple | 1 m | 2.5G |
+| 53 | Cat6 | Panel B #14 | EliteDesk U14 2.5GbE NIC | Purple | 1 m | 2.5G |
+| 54 | Cat6 | Panel B #15 | EliteDesk U15 2.5GbE NIC | Purple | 1 m | 2.5G |
 
 A "—" in the link-speed column means that no device is at the far end of
 the path, so no link comes up.
@@ -323,26 +327,14 @@ Close each item, then remove it from this list.
 
 ### Missing connections
 
-1. **The compute nodes have two network links each, not three.**
-   [proxmox.md](../reference/architecture/proxmox.md#per-node-network-layout) gives
-   each node three NICs: 1GbE for corosync (VLAN 100), 2.5GbE for
-   management (VLAN 10), and 2.5GbE for storage (VLAN 80). Each EliteDesk
-   in Rack 1 has a 1GbE primary NIC on Flex A and a 2.5GbE secondary NIC
-   (M.2 adapter) on Flex B.
-   Add a third NIC, or record a new per-node network design. Panel B has
-   no free keystones. Flex A port 8 and Flex B port 8 are free, but they
-   have no keystone.
-2. **The role and VLAN of each Flex switch are not recorded.** Record
-   which network Flex A and Flex B carry (for example, management and
-   storage), and record the VLAN for each switch port.
-3. **Three core switch ports end at Panel A with no device.** Keystones
+1. **Three core switch ports end at Panel A with no device.** Keystones
    #6, #7, and #8 have no rear cable. Keystones #9 to #11 are empty on
    both sides.
-4. **The far end of the fiber trunk is not documented.** The trunk
+2. **The far end of the fiber trunk is not documented.** The trunk
    leaves Panel A #12. Record the rack, the device, and the port at the
    far end. The far end needs an SFP+ optic. An LC fiber cannot connect
    to an RJ45 port.
-5. **There is no power distribution.** The plan has no PDU (power
+3. **There is no power distribution.** The plan has no PDU (power
    distribution unit) and no power cables. The maximum load is 995.5 W.
 
 ### Unclear items

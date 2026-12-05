@@ -91,7 +91,7 @@ back after a failure.
 ```mermaid
 flowchart LR
     subgraph net["Network · UniFi"]
-        V["VLAN 10 mgmt<br/>VLAN 80 storage<br/>VLAN 100 corosync"]
+        V["VLAN 10 mgmt + storage<br/>VLAN 100 corosync"]
     end
     subgraph pve["Proxmox 'noble'"]
         H["helium · neon · argon"]

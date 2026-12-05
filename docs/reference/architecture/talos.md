@@ -20,22 +20,22 @@ for this design. This cluster runs today, on the same three Proxmox nodes
 [development/README.md](https://github.com/nikpcenicni/Nikflix/blob/main/development/README.md) and
 [development/talos/README.md](https://github.com/nikpcenicni/Nikflix/blob/main/development/talos/README.md) for its
 setup. The target-state design in this document is not built. The
-dedicated per-node SSDs, the `vmbr2` storage bridge, and the six physical
-nodes described below remain unbuilt.
+dedicated per-node SSDs and the six physical nodes described below
+remain unbuilt.
 
 ## Cluster topology
 
-| VM | Role | Proxmox host | vCPU | RAM | Boot disk | Longhorn SSD | Mgmt IP (VLAN 10) | Storage IP (VLAN 80) |
-|----|------|---------------|------|-----|-----------|----------------|---------------------|------------------------|
-| talos-cp-helium | control-plane | helium | 5 | 14 GiB | 64 GiB | 1 TB | 192.168.10.101 | 192.168.80.101 |
-| talos-cp-neon | control-plane | neon | 5 | 14 GiB | 64 GiB | 1 TB | 192.168.10.102 | 192.168.80.102 |
-| talos-cp-argon | control-plane | argon | 5 | 14 GiB | 64 GiB | 1 TB | 192.168.10.103 | 192.168.80.103 |
-| talos-worker-krypton | worker | krypton (planned) | 8 | 16 GiB | 32 GiB | 2 TB | 192.168.10.104 | 192.168.80.104 |
-| talos-worker-xenon | worker | xenon (planned) | 8 | 16 GiB | 32 GiB | 2 TB | 192.168.10.105 | 192.168.80.105 |
-| talos-worker-radon | worker | radon (planned) | 8 | 16 GiB | 32 GiB | 2 TB | 192.168.10.106 | 192.168.80.106 |
+| VM | Role | Proxmox host | vCPU | RAM | Boot disk | Longhorn SSD | Mgmt IP (VLAN 10) |
+|----|------|---------------|------|-----|-----------|----------------|---------------------|
+| talos-cp-helium | control-plane | helium | 5 | 14 GiB | 64 GiB | 1 TB | 192.168.10.101 |
+| talos-cp-neon | control-plane | neon | 5 | 14 GiB | 64 GiB | 1 TB | 192.168.10.102 |
+| talos-cp-argon | control-plane | argon | 5 | 14 GiB | 64 GiB | 1 TB | 192.168.10.103 |
+| talos-worker-krypton | worker | krypton (planned) | 8 | 16 GiB | 32 GiB | 2 TB | 192.168.10.104 |
+| talos-worker-xenon | worker | xenon (planned) | 8 | 16 GiB | 32 GiB | 2 TB | 192.168.10.105 |
+| talos-worker-radon | worker | radon (planned) | 8 | 16 GiB | 32 GiB | 2 TB | 192.168.10.106 |
 
-All six VMs carry a second Network Interface Card (NIC) on VLAN 80 and a
-dedicated Longhorn Solid State Drive (SSD). Control-plane nodes get a
+Each VM has one Network Interface Card (NIC), on `vmbr0` (VLAN 10), and
+a dedicated Longhorn Solid State Drive (SSD). Control-plane nodes get a
 smaller 1 TB disk because the design expects them to carry less volume
 traffic than the workers. Control-plane nodes still contribute to the
 Longhorn storage pool; they do not sit outside it. Each storage IP
@@ -115,65 +115,54 @@ dedicated VLAN at that time. Do not pre-isolate the traffic for a load
 that does not exist yet.
 
 `talosctl` and `kubectl` access, and the Kubernetes API endpoint, all
-live on this same VLAN 10 range. Every VM also carries a second NIC on
-VLAN 80 for Longhorn traffic. See
+live on this same VLAN 10 range. Longhorn traffic uses it too. See
 [Storage](#storage-longhorn-on-dedicated-per-node-ssds).
 
 ## Storage: Longhorn on dedicated per-node SSDs
 
 Kubernetes persistent storage uses Longhorn, replicated across all six
 VMs. This includes the control-plane nodes, not just the three workers.
-Replication runs over the existing VLAN 80 storage network from
-[proxmox.md](proxmox.md), instead of sharing VLAN 10 with management,
-API, and pod traffic. Replication and rebuild traffic can be bursty.
-Keeping this traffic off the Kubernetes API and etcd link avoids storage
-input/output (I/O) contention with cluster control traffic.
+Replication runs over VLAN 10, on each node's 2.5GbE `nic1`. The
+Proxmox nodes have two NICs, and the 1GbE NIC is reserved for corosync
+(see [proxmox.md](proxmox.md#per-node-network-layout)). So Longhorn
+shares the 2.5GbE link with management, API, and pod traffic.
+Replication and rebuild traffic can be bursty. If it competes with the
+Kubernetes API and etcd, limit Longhorn's rebuild concurrency, or add a
+faster NIC. An earlier design used a separate storage network on VLAN 80
+and a third NIC per node. That design is retired.
 
 Every node gets a dedicated SSD, separate from the Proxmox boot /
 local-lvm disk and the 32 GiB Talos boot disk. Longhorn receives this
 whole SSD: 1 TB on helium, neon, and argon (control plane), and 2 TB on
 krypton, xenon, and radon (workers). The sizes differ because the design
 expects workers to carry more volume traffic, but both sizes contribute
-to the same pool. Every VM also gets a second NIC, carrying its VLAN 80
-storage IP address from the [topology table](#cluster-topology) above.
-The Longhorn config uses that interface for replica-to-replica traffic.
-
-This design requires a change to the Proxmox-side network layout, not
-only a Talos-side one.
-[Proxmox.md's per-node network layout](proxmox.md#per-node-network-layout)
-has `nic2` (VLAN 80) as a raw interface with an IP address directly on
-it, with no bridge. Because of this, nothing today lets a VM's tap
-interface reach that network. All six nodes need a new `vmbr2` bridge on
-`nic2`. This bridge must also carry the hypervisor's own storage IP
-address, the same pattern used for `vmbr0` on VLAN 10. This change
-applies to helium, neon, and argon too, not only the planned nodes,
-because control-plane VMs are in the storage pool as well.
+to the same pool.
 
 ```mermaid
 graph TB
     subgraph He["helium"]
         HeSSD[("1TB SSD")] --> HeVM["talos-cp-helium"]
-        HeVM -.->|"NIC 2 · VLAN 80"| HeBr["vmbr2"]
+        HeVM -.->|"NIC · VLAN 10"| HeBr["vmbr0"]
     end
     subgraph Ne["neon"]
         NeSSD[("1TB SSD")] --> NeVM["talos-cp-neon"]
-        NeVM -.->|"NIC 2 · VLAN 80"| NeBr["vmbr2"]
+        NeVM -.->|"NIC · VLAN 10"| NeBr["vmbr0"]
     end
     subgraph Ar["argon"]
         ArSSD[("1TB SSD")] --> ArVM["talos-cp-argon"]
-        ArVM -.->|"NIC 2 · VLAN 80"| ArBr["vmbr2"]
+        ArVM -.->|"NIC · VLAN 10"| ArBr["vmbr0"]
     end
     subgraph Kr["krypton"]
         KrSSD[("2TB SSD")] --> KrVM["talos-worker-krypton"]
-        KrVM -.->|"NIC 2 · VLAN 80"| KrBr["vmbr2"]
+        KrVM -.->|"NIC · VLAN 10"| KrBr["vmbr0"]
     end
     subgraph Xe["xenon"]
         XeSSD[("2TB SSD")] --> XeVM["talos-worker-xenon"]
-        XeVM -.->|"NIC 2 · VLAN 80"| XeBr["vmbr2"]
+        XeVM -.->|"NIC · VLAN 10"| XeBr["vmbr0"]
     end
     subgraph Rn["radon"]
         RnSSD[("2TB SSD")] --> RnVM["talos-worker-radon"]
-        RnVM -.->|"NIC 2 · VLAN 80"| RnBr["vmbr2"]
+        RnVM -.->|"NIC · VLAN 10"| RnBr["vmbr0"]
     end
 
     HeBr <-.->|"Longhorn replication"| NeBr
@@ -193,8 +182,9 @@ graph TB
 ```
 
 Backup traffic to the Network Attached Storage (NAS) runs over the same
-VLAN 80 NIC. The S3 target is storage infrastructure, so it belongs on
-the storage network, not back out over VLAN 10.
+VLAN 10 NIC. The target NAS is planned on VLAN 10 too, so backups do not
+pass through the gateway (see
+[Networking](../networking.md#storage-traffic-and-the-nas)).
 
 With six nodes contributing storage instead of three, Longhorn's default
 3-way replication has real placement flexibility. A replica set does not
@@ -317,9 +307,8 @@ through git, not through a manual `kubectl apply` command.
 ## Phased rollout
 
 1. **Control plane only, on today's 3 nodes.** Install the 1 TB Longhorn
-   SSD and bridge `nic2` into `vmbr2` on helium, neon, and argon. Then
-   bring up `talos-cp-helium`, `talos-cp-neon`, and `talos-cp-argon` with
-   their second NIC on VLAN 80. Deploy Longhorn against just these three
+   SSD on helium, neon, and argon. Then bring up `talos-cp-helium`,
+   `talos-cp-neon`, and `talos-cp-argon`. Deploy Longhorn against just these three
    SSDs, to validate the storage path early. No dedicated worker nodes
    exist yet, so leave the control-plane nodes untainted for now. This
    keeps the cluster usable before phase 2. Re-taint the control-plane
@@ -331,10 +320,9 @@ through git, not through a manual `kubectl apply` command.
 3. **Install the dedicated 2 TB SSD** in each new node before you build
    its worker VM, and decide the passthrough-versus-pool question from
    [Storage](#storage-longhorn-on-dedicated-per-node-ssds). Installing the
-   SSD after the VM exists means migrating Longhorn data. Also bridge
-   `nic2` into `vmbr2` on krypton, xenon, and radon, the same as phase 1.
+   SSD after the VM exists means migrating Longhorn data.
 4. **Join `talos-worker-krypton`, `talos-worker-xenon`, and
-   `talos-worker-radon`** as workers, with their second NIC on VLAN 80.
+   `talos-worker-radon`** as workers.
    Re-taint the control-plane nodes and expand Longhorn across all six
    SSDs.
 5. **Point Longhorn's backup target at the NAS** once Garage or SeaweedFS

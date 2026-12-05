@@ -18,20 +18,19 @@ The configuration creates one `proxmox_download_file` resource per Proxmox
 node that hosts an enabled VM, and one `proxmox_virtual_environment_vm`
 resource per enabled VM.
 
-| VM name | Proxmox node | Role | vCPU | Memory | Boot disk | Longhorn disk | Management IP | Storage IP | Enabled by default |
-|---|---|---|---|---|---|---|---|---|---|
-| talos-cp-helium | helium | control plane | 5 | 14 GiB | 64 GB | 1024 GB | 192.168.10.101 | 192.168.80.101 | yes |
-| talos-cp-neon | neon | control plane | 5 | 14 GiB | 64 GB | 1024 GB | 192.168.10.102 | 192.168.80.102 | yes |
-| talos-cp-argon | argon | control plane | 5 | 14 GiB | 64 GB | 1024 GB | 192.168.10.103 | 192.168.80.103 | yes |
-| talos-worker-krypton | krypton | worker | 8 | 16 GiB | 32 GB | 2048 GB | 192.168.10.104 | 192.168.80.104 | no |
-| talos-worker-xenon | xenon | worker | 8 | 16 GiB | 32 GB | 2048 GB | 192.168.10.105 | 192.168.80.105 | no |
-| talos-worker-radon | radon | worker | 8 | 16 GiB | 32 GB | 2048 GB | 192.168.10.106 | 192.168.80.106 | no |
+| VM name | Proxmox node | Role | vCPU | Memory | Boot disk | Longhorn disk | Management IP | Enabled by default |
+|---|---|---|---|---|---|---|---|---|
+| talos-cp-helium | helium | control plane | 5 | 14 GiB | 64 GB | 1024 GB | 192.168.10.101 | yes |
+| talos-cp-neon | neon | control plane | 5 | 14 GiB | 64 GB | 1024 GB | 192.168.10.102 | yes |
+| talos-cp-argon | argon | control plane | 5 | 14 GiB | 64 GB | 1024 GB | 192.168.10.103 | yes |
+| talos-worker-krypton | krypton | worker | 8 | 16 GiB | 32 GB | 2048 GB | 192.168.10.104 | no |
+| talos-worker-xenon | xenon | worker | 8 | 16 GiB | 32 GB | 2048 GB | 192.168.10.105 | no |
+| talos-worker-radon | radon | worker | 8 | 16 GiB | 32 GB | 2048 GB | 192.168.10.106 | no |
 
 The worker VMs are disabled by default. Set `enable_worker_vms = true` to
 create them (see [Variables](#variables)).
 
-NOTE: The management IP and storage IP in the table are reference values
-only. This configuration does not apply them. Talos ignores cloud-init, so
+NOTE: The management IP in the table is a reference value only. This configuration does not apply them. Talos ignores cloud-init, so
 each VM comes up with a Dynamic Host Configuration Protocol (DHCP) address
 in maintenance mode until you apply a machine configuration with
 `talosctl`.
@@ -39,10 +38,10 @@ in maintenance mode until you apply a machine configuration with
 ## Prerequisites
 
 1. Install Terraform version 1.5.0 or later.
-2. Check that the bridge `vmbr2` exists on `nic2` on every Proxmox node
-   that will host a VM. This bridge must carry virtual local area network
-   (VLAN) 80. This configuration does not create `vmbr2`. No automation in
-   this repository creates it yet.
+2. Check that the bridge `vmbr0` exists on `nic1` on every Proxmox node
+   that will host a VM. Each VM has one network interface, on `vmbr0`
+   (virtual local area network (VLAN) 10). The Proxmox nodes have no
+   separate storage network.
 3. Create a Proxmox API token for a role that is not `root@pam`. The role
    must include the privileges in the table below.
 4. Check which Proxmox nodes exist today. The talos.md document's phased
@@ -59,10 +58,6 @@ in maintenance mode until you apply a machine configuration with
 | `VM.Console` | relevant nodes/storage |
 | `Datastore.AllocateSpace` | relevant nodes/storage |
 | `Datastore.Audit` | relevant nodes/storage |
-
-CAUTION: If `vmbr2` does not exist on a node and `enable_storage_nic` is
-`true`, the VM's second network device has no bridge to attach to.
-`terraform apply` then fails on that node.
 
 ## Variables
 
@@ -82,9 +77,7 @@ in `variables.tf`.
 | `talos_schematic_id` | string | `376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba` | no | Talos Image Factory schematic ID for the installer image. The default is the schematic for no extensions. |
 | `iso_storage` | string | `local` | no | Proxmox storage ID for the downloaded Talos installer image on each node. |
 | `vm_storage` | string | `local-lvm` | no | Proxmox storage ID for VM boot disks, EFI disks, and the Longhorn data disk. |
-| `proxmox_bridge_mgmt` | string | `vmbr0` | no | Bridge for VLAN 10 (management) traffic. |
-| `proxmox_bridge_storage` | string | `vmbr2` | no | Bridge for VLAN 80 (Longhorn storage) traffic. |
-| `enable_storage_nic` | bool | `true` | no | Attach the second NIC (VLAN 80, Longhorn storage) to each VM. |
+| `proxmox_bridge_mgmt` | string | `vmbr0` | no | Bridge for VLAN 10 traffic: management, VM, and Longhorn storage. |
 | `cpu_type` | string | `x86-64-v2-AES` | no | QEMU CPU type for the VMs. |
 | `enable_worker_vms` | bool | `false` | no | Create the three worker VMs (`talos-worker-krypton`/`xenon`/`radon`). |
 

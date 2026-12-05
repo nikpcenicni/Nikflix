@@ -28,14 +28,15 @@ rack page first, then this page.
 
 ## VLAN plan
 
-Three VLANs carry the Proxmox cluster. The others hold devices the cluster
-depends on.
+Two VLANs carry the Proxmox cluster: 100 for corosync and 10 for
+everything else. VLAN 80 (storage) is retired, because each node now has
+two NICs, not three. The other VLANs hold devices the cluster depends on.
 
 | VLAN | Name | Subnet | Gateway | DHCP | On node ports | Carries |
 |---|---|---|---|---|---|---|
-| 10 | Management | `192.168.10.0/24` | `192.168.10.1` | On; reserve `.10`-`.60`, `.101`-`.126`, `.160`, `.240`-`.245` | Native on `nic1` | Proxmox GUI/API/SSH, Talos VMs, K8s API, MetalLB, corosync fallback |
-| 80 | Storage | `192.168.80.0/24` | `.1` (nodes do not use it) | Off for node and VM IPs | Native on `nic2` | Storage traffic; Longhorn later |
-| 100 | Corosync | `10.10.100.0/24` | `.1` (nodes do not use it) | Off | Native on `nic0` | Proxmox cluster heartbeat (`link0`) |
+| 10 | Management | `192.168.10.0/24` | `192.168.10.1` | On; reserve `.10`-`.60`, `.101`-`.126`, `.160`, `.240`-`.245` | Native on `nic1` (2.5GbE, Flex B) | Proxmox GUI/API/SSH, Talos VMs, K8s API and pod traffic, MetalLB, storage traffic, corosync fallback (`link1`) |
+| 80 | Storage (retired) | `192.168.80.0/24` | `.1` (nodes do not use it) | Off | None (was `nic2`) | Nothing. Delete the network in UniFi. See [Open items](#open-items) |
+| 100 | Corosync | `10.10.100.0/24` | `.1` (nodes do not use it) | Off | Native on `nic0` (1GbE, Flex A) | Proxmox cluster heartbeat (`link0`) only |
 | 50 | Legacy NAS | `192.168.50.0/24` | TBD | TBD | - | Interim OMV NAS `192.168.50.105` |
 | 1 | Default LAN | `192.168.1.0/24` | TBD | TBD | - | Pi-hole `192.168.1.127`, TBD |
 | TBD | TBD | TBD | TBD | TBD | - | Wi-Fi / IoT / guest? |
@@ -46,8 +47,8 @@ depends on.
 |---|---|---|---|---|---|
 | Switch Pro XG 8 PoE | UniFi USW-Pro-XG-8-PoE | Core switch | TBD | Rack 1, U1 | Rack 1 |
 | Flex 2.5GbE PoE | UniFi USW-Flex-2.5G-8-PoE | Raspberry Pi switch | TBD | Rack 1, U3 | Rack 1 |
-| Flex A | UniFi USW-Flex-2.5G-8 | Node primary NICs (1GbE) | TBD | Rack 1, U6 | Rack 1 |
-| Flex B | UniFi USW-Flex-2.5G-8 | Node secondary NICs (2.5GbE) | TBD | Rack 1, U8 | Rack 1 |
+| Flex A | UniFi USW-Flex-2.5G-8 | Corosync switch: node `nic0` 1GbE (VLAN 100) | TBD | Rack 1, U6 | Rack 1 |
+| Flex B | UniFi USW-Flex-2.5G-8 | Management switch: node `nic1` 2.5GbE (VLAN 10) | TBD | Rack 1, U8 | Rack 1 |
 | helium | HP EliteDesk 800 Mini | Proxmox node 1 (founder) | `192.168.10.10` | Rack 1, U9 | Ansible inventory, Rack 1 |
 | neon | HP EliteDesk 800 Mini | Proxmox node | `192.168.10.20` | Rack 1, U10 | Ansible inventory, Rack 1 |
 | argon | HP EliteDesk 800 Mini | Proxmox node | `192.168.10.30` | Rack 1, U11 | Ansible inventory, Rack 1 |
@@ -66,43 +67,57 @@ depends on.
 
 ## Proxmox node NICs
 
-### Cabled NICs (Rack 1)
+Each node has two NICs. Each NIC carries one network, native (untagged),
+because tagged sub-interfaces did not pass traffic (see
+[why](../faq.md)). Thus, the storage network joins the management network.
 
-Rack 1 cables two NICs on each node. Port N on Flex A and Flex B goes to
-the node in U(N + 8).
+| NIC | Hardware | Switch | Native VLAN | Network | Carries |
+|---|---|---|---|---|---|
+| `nic0` | 1GbE onboard | Flex A (Rack 1, U6) | 100 | Corosync | Corosync `link0` only |
+| `nic1` / `vmbr0` | 2.5GbE M.2 adapter | Flex B (Rack 1, U8) | 10 | Management | Proxmox GUI/API/SSH, Talos VMs, Kubernetes, MetalLB, storage traffic, corosync `link1` fallback |
 
-| Node | Slot | NIC | Switch | Port | Panel B | Native VLAN | Speed | Verified |
-|---|---|---|---|---|---|---|---|---|
-| helium | U9 | 1GbE onboard | Flex A | 1 | #1 | TBD | 1G | no |
-| helium | U9 | 2.5GbE M.2 (A+E) | Flex B | 1 | #9 | TBD | 2.5G | no |
-| neon | U10 | 1GbE onboard | Flex A | 2 | #2 | TBD | 1G | no |
-| neon | U10 | 2.5GbE M.2 (A+E) | Flex B | 2 | #10 | TBD | 2.5G | no |
-| argon | U11 | 1GbE onboard | Flex A | 3 | #3 | TBD | 1G | no |
-| argon | U11 | 2.5GbE M.2 (A+E) | Flex B | 3 | #11 | TBD | 2.5G | no |
+**Why this split:**
 
-### Configured NICs (Ansible inventory)
+- Corosync needs low and steady latency, not bandwidth. A dedicated 1GbE
+  link with no other traffic gives it that. If the link fails, corosync
+  falls back to `link1` on VLAN 10.
+- VM, Kubernetes, and storage traffic need bandwidth. They share the
+  2.5GbE link.
+- No workload uses VLAN 80 today. Longhorn is not deployed, and the NAS is
+  on VLAN 50 through the gateway. When Longhorn arrives, its replication
+  shares the 2.5GbE link with VM traffic.
 
-The Ansible inventory and [Proxmox architecture](architecture/proxmox.md)
-still configure three NICs per node, one per network. Rack 1 cables only
-two. Map each configured NIC to a cabled NIC, or change the design. See
-[Open items](#open-items).
+### Per-node NICs
 
-| Node | NIC | Hardware (inventory) | MAC | Network | Native VLAN | IP | Rack 1 match |
-|---|---|---|---|---|---|---|---|
-| helium | `nic0` | 1GbE onboard (r8169) | TBD | Corosync | 100 | `10.10.100.10` | TBD |
-| helium | `nic1` / `vmbr0` | 2.5GbE onboard (r8169) | TBD | Management | 10 | `192.168.10.10` | TBD |
-| helium | `nic2` | 2.5GbE USB (r8152) | `00:e0:4c:68:01:59` | Storage | 80 | `192.168.80.10` | TBD |
-| neon | `nic0` | 1GbE onboard (r8169) | TBD | Corosync | 100 | `10.10.100.20` | TBD |
-| neon | `nic1` / `vmbr0` | 2.5GbE onboard (r8169) | TBD | Management | 10 | `192.168.10.20` | TBD |
-| neon | `nic2` | 2.5GbE USB (r8152) | TBD | Storage | 80 | `192.168.80.20` | TBD |
-| argon | `nic0` | 1GbE onboard (r8169) | TBD | Corosync | 100 | `10.10.100.30` | TBD |
-| argon | `nic1` / `vmbr0` | 2.5GbE onboard (r8169) | TBD | Management | 10 | `192.168.10.30` | TBD |
-| argon | `nic2` | 2.5GbE USB (r8152) | TBD | Storage | 80 | `192.168.80.30` | TBD |
+Port N on Flex A and Flex B goes to the node in U(N + 8). The IPs come
+from `ansible/inventory/`.
 
-Planned nodes use the same addressing: `krypton`, `xenon`, and `radon` get
-`.40`, `.50`, and `.60` in each subnet. To read a node's NICs, run
+| Node | Slot | NIC | Hardware | Switch | Port | Panel B | Native VLAN | IP | Verified |
+|---|---|---|---|---|---|---|---|---|---|
+| helium | U9 | `nic0` | 1GbE onboard | Flex A | 1 | #1 | 100 | `10.10.100.10` | no |
+| helium | U9 | `nic1` / `vmbr0` | 2.5GbE M.2 (A+E) | Flex B | 1 | #9 | 10 | `192.168.10.10` | no |
+| neon | U10 | `nic0` | 1GbE onboard | Flex A | 2 | #2 | 100 | `10.10.100.20` | no |
+| neon | U10 | `nic1` / `vmbr0` | 2.5GbE M.2 (A+E) | Flex B | 2 | #10 | 10 | `192.168.10.20` | no |
+| argon | U11 | `nic0` | 1GbE onboard | Flex A | 3 | #3 | 100 | `10.10.100.30` | no |
+| argon | U11 | `nic1` / `vmbr0` | 2.5GbE M.2 (A+E) | Flex B | 3 | #11 | 10 | `192.168.10.30` | no |
+
+EliteDesks U12 to U15 use the same layout on Flex A and Flex B ports 4 to
+7. Planned nodes use the same addressing: `krypton`, `xenon`, and `radon`
+get `.40`, `.50`, and `.60` in each subnet. To read a node's NICs, run
 `ip -br link` and `ethtool -i <nic>` on the node, or
 `cat /usr/local/lib/systemd/network/50-pmx-nic*.link`.
+
+### Retired addresses
+
+These addresses were on `nic2` (VLAN 80) and on the planned storage NIC of
+each Talos VM. Ansible and Terraform no longer configure them. Free them
+in UniFi.
+
+| Use | Addresses |
+|---|---|
+| Node storage IPs (`pve_storage_ip`) | `192.168.80.10`, `.20`, `.30` |
+| Talos VM storage IPs (`development/terraform/locals.tf`) | `192.168.80.121`-`.126` |
+| helium `nic2` MAC (`pve_nic2_mac_override`) | `00:e0:4c:68:01:59` (old USB NIC) |
 
 ## Per-switch port tables
 
@@ -123,24 +138,24 @@ from the rack pages. Fill in the VLANs from UniFi, then set **Verified**.
 
 Ports 6 to 8 go to Panel A with no device behind them.
 
-### Flex A (Rack 1, U6) - node primary NICs
+### Flex A (Rack 1, U6) - corosync, VLAN 100
 
 | Port | Connected device | Native VLAN | Tagged VLANs | Speed | Verified |
 |---|---|---|---|---|---|
-| 1 | helium, 1GbE onboard | TBD | none | 1G | no |
-| 2 | neon, 1GbE onboard | TBD | none | 1G | no |
-| 3 | argon, 1GbE onboard | TBD | none | 1G | no |
-| 4–7 | EliteDesk U12–U15, 1GbE onboard | TBD | none | 1G | no |
+| 1 | helium, `nic0` 1GbE | 100 | none | 1G | no |
+| 2 | neon, `nic0` 1GbE | 100 | none | 1G | no |
+| 3 | argon, `nic0` 1GbE | 100 | none | 1G | no |
+| 4–7 | EliteDesk U12–U15, `nic0` 1GbE | 100 | none | 1G | no |
 | 10G uplink | Core switch port 5 | TBD | all | 10G | no |
 
-### Flex B (Rack 1, U8) - node secondary NICs
+### Flex B (Rack 1, U8) - management, VLAN 10
 
 | Port | Connected device | Native VLAN | Tagged VLANs | Speed | Verified |
 |---|---|---|---|---|---|
-| 1 | helium, 2.5GbE M.2 | TBD | none | 2.5G | no |
-| 2 | neon, 2.5GbE M.2 | TBD | none | 2.5G | no |
-| 3 | argon, 2.5GbE M.2 | TBD | none | 2.5G | no |
-| 4–7 | EliteDesk U12–U15, 2.5GbE M.2 | TBD | none | 2.5G | no |
+| 1 | helium, `nic1` 2.5GbE | 10 | none | 2.5G | no |
+| 2 | neon, `nic1` 2.5GbE | 10 | none | 2.5G | no |
+| 3 | argon, `nic1` 2.5GbE | 10 | none | 2.5G | no |
+| 4–7 | EliteDesk U12–U15, `nic1` 2.5GbE | 10 | none | 2.5G | no |
 | 10G uplink | Core switch port 4 | TBD | all | 10G | no |
 
 ### Flex 2.5GbE PoE (Rack 1, U3)
@@ -190,24 +205,25 @@ Rack 3, then delete this section.
 
 ## Open items
 
-- [ ] **Two NICs or three?** The inventory configures `nic0` (corosync,
-      VLAN 100, to the Cloud Gateway Fiber), `nic1` (management, VLAN 10),
-      and `nic2` (storage, VLAN 80). Rack 1 cables a 1GbE NIC to Flex A
-      and a 2.5GbE NIC to Flex B, and nothing to the gateway. Decide where
-      corosync runs, then fill in **Rack 1 match** and the native VLANs.
-- [ ] **NIC hardware does not match.** The inventory lists two Realtek
-      onboard NICs and a USB 2.5GbE NIC. Rack 1 lists one 1GbE onboard NIC
-      and an M.2 2.5GbE adapter. Run `ethtool -i` on each node and correct
-      the wrong side.
+- [x] **Migrate the code to two NICs.** Ansible, Terraform, and the docs
+      now describe two NICs per node.
+- [ ] **Roll out on the nodes.** Run
+      `ansible-playbook playbooks/network.yml` to remove the old `nic2`
+      config. If `nic0` or `nic1` has the wrong name after the NIC change,
+      set `pve_nic_mac_overrides` in host_vars, run the playbook again,
+      and reboot the node.
+- [ ] Delete VLAN 80 in UniFi once nothing else uses it.
+- [ ] Set the native VLANs on Flex A (100) and Flex B (10) in UniFi, then
+      set **Verified** in the tables.
+- [ ] Record the MACs of `nic0` and `nic1` on each node.
 - [ ] **helium RAM does not match.** The live node reports 15.5 GiB. Rack
       1 lists U9 with one 8 GB module. Correct the rack page.
-- [ ] Record the native VLAN for each port in the switch tables above.
+- [ ] Record the native VLAN of the uplink ports and the other switches.
 - [ ] Identify NAS 1 and NAS 2, and the interim OMV NAS location.
 - [ ] Record the Raspberry Pi roles. Confirm whether the Pi-holes and Home
       Assistant run on them.
 - [ ] Fill in the VLAN 1 and VLAN 50 gateways and DHCP, and list any other
       VLANs (Wi-Fi, IoT, guest).
-- [ ] Record the onboard NIC MACs for helium, neon, and argon.
 
 ## Change log
 
@@ -215,3 +231,5 @@ Rack 3, then delete this section.
 |---|---|
 | 2026-11-21 | Page created from the repo and the June 2026 README map |
 | 2026-12-04 | Reconciled with the rack pages. Cabling now lives on the rack pages. helium, neon, and argon are Rack 1 U9–U11. Legacy map reduced to rows outside Racks 1 and 2 |
+| 2026-12-05 | Two NICs per node: `nic0` 1GbE on Flex A for corosync (VLAN 100), `nic1` 2.5GbE on Flex B for everything else (VLAN 10). VLAN 80 retired |
+| 2026-12-05 | Ansible, Terraform, and the network docs moved to two NICs. VLAN 80 retired in code |

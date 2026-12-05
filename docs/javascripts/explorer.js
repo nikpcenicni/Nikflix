@@ -333,12 +333,11 @@
         case "node": {
           const vms = this.d.kubernetes.vms.filter((v) => v.node === x.id);
           h = `<span class="nfx-pill">${x.status === "planned" ? "Planned node" : "Proxmox node"}</span><h3>${esc(x.id)}</h3>`;
-          dl += this.row("Management", `<code>${esc(x.mgmt_ip)}</code> · VLAN 10 · nic1/vmbr0`);
-          dl += this.row("Corosync", `<code>${esc(x.corosync_ip)}</code> · VLAN 100 · nic0`);
-          dl += this.row("Storage", `<code>${esc(x.storage_ip)}</code> · VLAN 80 · nic2`);
+          dl += this.row("Management", `<code>${esc(x.mgmt_ip)}</code> · VLAN 10 · nic1/vmbr0 · 2.5GbE`);
+          dl += this.row("Corosync", `<code>${esc(x.corosync_ip)}</code> · VLAN 100 · nic0 · 1GbE`);
           dl += this.row("Role", x.founder ? "Cluster founder (node 1)" : x.status === "planned" ? "Future worker host" : "Member");
           dl += this.row("VMs", vms.map((v) => esc(v.id)).join("<br>"));
-          dl += this.row("Note", x.nic2_override ? "USB NIC name pinned with <code>pve_nic2_mac_override</code>" : "");
+          dl += this.row("Note", (x.nic_overrides || []).length ? `NIC names pinned with <code>pve_nic_mac_overrides</code>: ${x.nic_overrides.map(esc).join(", ")}` : "");
           links += link(this.src(x.source), "Inventory");
           links += docs("../reference/networking/#per-node-cabling", "Cabling");
           links += docs(x.status === "planned" ? "../tutorials/add-a-node/" : "../current/hardware/", x.status === "planned" ? "Add a node" : "Hardware");

@@ -1,0 +1,8 @@
+# Managed by Ansible (network role). Pins {{ item.key }} to this MAC, in the
+# same format as the rules the Proxmox installer writes.
+[Match]
+MACAddress={{ item.value | lower }}
+Type=ether
+
+[Link]
+Name={{ item.key }}
