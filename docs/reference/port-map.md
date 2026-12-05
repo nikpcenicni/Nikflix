@@ -74,7 +74,7 @@ its default name.
 | Mac mini M4 | Jellyfin | `192.168.50.155` (reserved) | Core port 1 (10G) | Rack 2, U1-U2 |
 | Pi-hole | Raspberry Pi 5 (4 GB, PoE), LAN DNS | `192.168.1.127` (reserved) | Flex 2.5G 8 PoE port 2 | Rack 1, U4–U5, slot 2 |
 | Pi-hole secondary × 2 (planned) | Raspberry Pi 5 (2 GB, PoE), backup LAN DNS | TBD (VLAN 1) | Flex 2.5G 8 PoE ports 3, 4 | Rack 1, U4–U5, slots 3–4 |
-| k3s DMZ nodes × 4 (planned) | Raspberry Pi (PoE), reverse proxy and DMZ services | TBD (VLAN 60) | Flex 2.5G 8 PoE ports 5–8 | Rack 1, U4–U5, slots 5–8 |
+| k3s DMZ nodes × 4 (planned) | Raspberry Pi 5 (4 GB, PoE, microSD): 3 servers, 1 agent. Reverse proxy and DMZ services | TBD (VLAN 60) | Flex 2.5G 8 PoE ports 5–8 | Rack 1, U4–U5, slots 5–8 |
 | Home Assistant | Raspberry Pi 4 (4 GB, PoE), home automation | `192.168.40.33` | Flex 2.5G 8 PoE port 1 | Rack 1, U4–U5, slot 1 |
 | Minisforum MS-03 | Target NAS host | - | Not connected | Rack 2, U3-U4 |
 
@@ -237,8 +237,11 @@ See [Raspberry Pi hosts](../hardware/rack-1-compute.md#raspberry-pi-hosts).
 - [x] Record the slot and role of each Raspberry Pi in Rack 1 (2026-12-05).
 - [ ] Add the two planned Pi-hole secondaries (slots 3–4): reserve their
       addresses on VLAN 1, set port 4 to VLAN 1, and set up Nebula Sync.
-- [ ] Build the k3s DMZ cluster (slots 5–8): choose the boards, move
-      `office-sw` off port 8, and reserve VLAN 60 addresses.
+- [x] Choose the k3s DMZ boards: Raspberry Pi 5, 4 GB, microSD (2026-12-05).
+- [ ] Build the k3s DMZ cluster (slots 5–8): move `office-sw` off port 8,
+      reserve VLAN 60 addresses, and set up off-cluster etcd snapshots.
+- [ ] Check the `r1-services` PoE budget in UniFi. The planned load is
+      seven Raspberry Pi 5 boards and one Raspberry Pi 4.
 - [ ] Follow the [VLAN migration](networking.md#migration-from-todays-unifi-setup):
       IoT from 40 to 30, Guest on 40, household devices off VLAN 1, then
       the firewall zones.

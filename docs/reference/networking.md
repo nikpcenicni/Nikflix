@@ -269,7 +269,7 @@ UniFi can show `.244` against a Talos worker's MAC address.
 | Mac mini | `192.168.50.155` (reserved, VLAN 50) | Core switch port 1 (10G) | Runs Jellyfin outside the cluster |
 | Home Assistant | `192.168.40.33` (VLAN 40) | Flex 2.5G 8 PoE, port 1 | Home automation. Raspberry Pi 4, 4 GB, PoE |
 | Pi-hole (secondary × 2, planned) | TBD (VLAN 1) | Flex 2.5G 8 PoE, ports 3 and 4 | Backup LAN DNS. Raspberry Pi 5, 2 GB, PoE. Settings copied from the primary with Nebula Sync |
-| k3s DMZ cluster (4 × Raspberry Pi, planned) | TBD (VLAN 60) | Flex 2.5G 8 PoE, ports 5–8 | Public reverse proxy and DMZ services. Replaces Nginx Proxy Manager |
+| k3s DMZ cluster (4 × Raspberry Pi 5 4 GB, planned) | TBD (VLAN 60) | Flex 2.5G 8 PoE, ports 5–8 | Public reverse proxy and DMZ services. Replaces Nginx Proxy Manager |
 | Minisforum MS-03 ([Rack 2](../hardware/rack-2-nas.md)) | TBD (VLAN 10 planned) | Not connected yet | Target NAS: 24-bay SAS shelves through an LSI 9400-16e HBA |
 
 ### Other DHCP reservations
