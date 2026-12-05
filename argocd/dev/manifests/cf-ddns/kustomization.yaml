@@ -42,9 +42,10 @@ patches:
         PROXIED: "false"
         TTL: "1"
         INTERVAL: "300"
-        # Log what would change, without touching DNS. Set to "false" once
-        # the first run's plan has been checked.
-        DRY_RUN: "true"
+        # Live. The first dry run (2026-12-05) planned only
+        # vpn.pcenicni.dev 104.129.28.176 -> 198.58.197.227; nikflix.ca was
+        # already right. Set to "true" to see a plan without changing DNS.
+        DRY_RUN: "false"
         # No web UI, so no UI-added records to keep: nothing to store, and
         # the pod never needs to call the Kubernetes API.
         WEBUI_ENABLED: "false"
@@ -57,4 +58,4 @@ patches:
     patch: |-
       - op: add
         path: /spec/template/metadata/annotations/nikflix.ca~1config-revision
-        value: "1"
+        value: "2"
