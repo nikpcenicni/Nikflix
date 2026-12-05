@@ -48,6 +48,10 @@ controllers:
           # and services.yaml's widget entries below.
           - secretRef:
               name: homepage-widget-tokens
+          # The anime Sonarr/Radarr keys - see
+          # ../manifests/secrets/homepage-widget-tokens-anime.yaml.
+          - secretRef:
+              name: homepage-widget-tokens-anime
         resources:
           requests:
             cpu: 10m
@@ -226,6 +230,22 @@ configMaps:
                   type: radarr
                   url: http://radarr.media.svc.cluster.local:7878
                   key: "{{ "{{HOMEPAGE_VAR_RADARR_API_KEY}}" }}"
+            - Sonarr (anime):
+                icon: sonarr.png
+                href: https://sonarr-anime.lab.pcenicni.dev
+                description: Anime series automation
+                widget:
+                  type: sonarr
+                  url: http://sonarr-anime.media.svc.cluster.local:8989
+                  key: "{{ "{{HOMEPAGE_VAR_SONARR_ANIME_API_KEY}}" }}"
+            - Radarr (anime):
+                icon: radarr.png
+                href: https://radarr-anime.lab.pcenicni.dev
+                description: Anime movie automation
+                widget:
+                  type: radarr
+                  url: http://radarr-anime.media.svc.cluster.local:7878
+                  key: "{{ "{{HOMEPAGE_VAR_RADARR_ANIME_API_KEY}}" }}"
             - Prowlarr:
                 icon: prowlarr.png
                 href: https://prowlarr.lab.pcenicni.dev
