@@ -517,7 +517,7 @@ SABnzbd (Config > Servers).
   - Audio, in all four Sonarr/Radarr instances: two custom formats, scored
     in every quality profile.
     - *No English Audio* (-999999, blocks the release): no English
-      detected, and the title does not say dual audio, dubbed or MULTi.
+      detected, and the title does not say dual audio or dubbed.
       Untagged releases count as the title's original language, so an
       anime release with only Japanese audio is blocked.
     - *French Audio* (+5000, less than one quality tier): French detected,
@@ -530,9 +530,16 @@ SABnzbd (Config > Servers).
       by it. When you add French indexers, set each one's *Multi
       Languages* to English and French in Radarr/Sonarr (Settings >
       Indexers), so MULTi releases parse as both.
-    - A Profilarr sync can overwrite quality profile scores. If these two
-      formats lose their scores, set them again (or add them in
-      Profilarr).
+    - In Profilarr (main Sonarr/Radarr): the two formats, the regexes
+      *Dubbed* and *French Release Tags*, and their scores in every
+      profile are local changes on the Dictionarry database (Profilarr's
+      `pcd_ops` table, origin `user`), so a Profilarr sync keeps them.
+      There, *No English Audio* uses the database's own *Dual Audio*
+      regex, which does not count MULTi as dual audio. Edit them in
+      Profilarr, not in Sonarr/Radarr. Radarr syncs nightly; Sonarr's
+      sync is manual.
+    - The anime instances are not in Profilarr; their copies of the two
+      formats were set by hand through each app's API.
   - Subtitles, in both Bazarr instances: language profile *English +
     French*, the default for new series and movies and set on every
     existing one.
