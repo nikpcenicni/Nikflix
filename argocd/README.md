@@ -230,7 +230,7 @@ in the blueprint (`nikflix-access-*`, at the end of `system-apps.yaml`).
 The app is open only if the user is in one of the policy's groups **and**
 the request is not on a `nikflix.ca` host. So the lab apps show on
 `auth.lab.pcenicni.dev` and are hidden on the public `auth.nikflix.ca`
-login, where only Helpdesk shows. Forward-auth and OIDC sign-ins for the
+login, where only Helpdesk and Requests show. Forward-auth and OIDC sign-ins for the
 lab apps run on `auth.lab.pcenicni.dev`, so they still work. (One policy
 per app instead of a binding per group: in "any" mode several bindings
 can only be OR-ed, not combined with the host check. The per-group
@@ -244,8 +244,11 @@ other.
 App list groups: **Media** (arr apps, download clients, Profilarr,
 Maintainerr, Seerr's proxy app, `media-stack`), **Admin** (ArgoCD,
 Grafana, Harbor, Headlamp, `k8s-human-access`, WireGuard), **Apps**
-(Homepage, Vikunja, Helpdesk). Set in the blueprint (application
-`group`).
+(Homepage, Vikunja, Helpdesk, Requests). Set in the blueprint
+(application `group`). *Requests* is a link-only tile (no provider, no
+binding) to the public Seerr at `https://request.nikflix.ca`, so every
+user sees it, on both logins. *Media stack* and *Kubernetes Human Access*
+are hidden from the list (`meta_hide`); they still work.
 
 Who may sign in (on `auth.lab.pcenicni.dev`):
 
