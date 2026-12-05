@@ -13,6 +13,7 @@ Follow the `.10 / .20 / .30` pattern. In UniFi, reserve outside DHCP:
 | krypton | `192.168.10.40` | `10.10.100.40` |
 | xenon | `192.168.10.50` | `10.10.100.50` |
 | radon | `192.168.10.60` | `10.10.100.60` |
+| oganesson | `192.168.10.70` | `10.10.100.70` |
 
 ## 2. Cable it
 
@@ -74,8 +75,8 @@ ssh root@192.168.10.10 pvecm status
 
 !!! warning "Even node counts"
     At 4 or 6 nodes, a half-and-half split loses quorum on both sides.
-    Add a QDevice when you reach an even count. The playbooks do not set
-    one up yet.
+    Add the planned nodes close together, so the cluster reaches the
+    odd-count target of 7 quickly. At 7 nodes, no QDevice is needed.
 
 The Proxmox exporter reads the whole cluster through one API endpoint, so
 the new node shows up in Grafana with no change.

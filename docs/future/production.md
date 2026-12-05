@@ -13,6 +13,7 @@ is in <code>terraform/</code> as a scaffold. It is not applied.</p>
 | talos-worker-krypton | worker | krypton | 8 | 16 GiB | 32 GiB | 2 TB | `.10.104` |
 | talos-worker-xenon | worker | xenon | 8 | 16 GiB | 32 GiB | 2 TB | `.10.105` |
 | talos-worker-radon | worker | radon | 8 | 16 GiB | 32 GiB | 2 TB | `.10.106` |
+| talos-worker-oganesson | worker | oganesson | 8 | 16 GiB | 32 GiB | 2 TB | `.10.107` |
 
 Mgmt IPs are in `192.168.10.0/24`. Each VM has one NIC, on VLAN 10.
 
@@ -27,10 +28,11 @@ graph TB
         Kr["krypton<br/>talos-worker-krypton"]
         Xe["xenon<br/>talos-worker-xenon"]
         Rn["radon<br/>talos-worker-radon"]
+        Og["oganesson<br/>talos-worker-oganesson"]
     end
-    LH[("Longhorn pool<br/>3 × 1 TB + 3 × 2 TB<br/>over VLAN 10")]
+    LH[("Longhorn pool<br/>3 × 1 TB + 4 × 2 TB<br/>over VLAN 10")]
     S3[("S3 backups on NAS")]
-    He & Ne & Ar & Kr & Xe & Rn --- LH
+    He & Ne & Ar & Kr & Xe & Rn & Og --- LH
     LH --> S3
 ```
 
@@ -47,7 +49,7 @@ graph TB
 
 - [Talos and Kubernetes architecture](../reference/architecture/talos.md) -
   the full design, phased rollout, and core apps.
-- [Proxmox architecture](../reference/architecture/proxmox.md#extending-to-6-nodes) -
-  extending the Proxmox cluster to six nodes.
+- [Proxmox architecture](../reference/architecture/proxmox.md#extending-to-7-nodes) -
+  extending the Proxmox cluster to seven nodes.
 - [Media stack architecture](../reference/architecture/media-stack.md) -
   the target NAS layout and request flow.

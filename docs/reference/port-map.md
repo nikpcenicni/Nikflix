@@ -38,8 +38,10 @@ two NICs, not three. The other VLANs hold devices the cluster depends on.
 | 80 | Storage (retired) | `192.168.80.0/24` | `.1` (nodes do not use it) | Off | None (was `nic2`) | Nothing. Delete the network in UniFi. See [Open items](#open-items) |
 | 100 | Corosync | `10.10.100.0/24` | `.1` (nodes do not use it) | Off | Native on `nic0` (1GbE, Flex A) | Proxmox cluster heartbeat (`link0`) only |
 | 50 | Legacy NAS | `192.168.50.0/24` | TBD | TBD | - | Interim OMV NAS `192.168.50.105` |
-| 1 | Default LAN | `192.168.1.0/24` | TBD | TBD | - | Pi-hole `192.168.1.127`, TBD |
-| TBD | TBD | TBD | TBD | TBD | - | Wi-Fi / IoT / guest? |
+| 1 | Default LAN | `192.168.1.0/24` | `.1` | On, pool `.100`-`.254` | - | Wired household devices, Pi-hole `192.168.1.127`, U7 Lite (native) |
+| 20 | Wi-Fi (planned) | `192.168.20.0/24` | `.1` | On, pool `.100`-`.254` | - | Trusted household Wi-Fi. Tagged on the U7 Lite port |
+| 30 | IoT (planned) | `192.168.30.0/24` | `.1` | On, pool `.100`-`.254` | - | Smart-home devices. Tagged on the U7 Lite port |
+| 40 | Guest (planned) | `192.168.40.0/24` | `.1` | On, pool `.100`-`.254` | - | Visitor Wi-Fi, internet only. Tagged on the U7 Lite port |
 
 ## Device inventory
 
@@ -52,7 +54,7 @@ two NICs, not three. The other VLANs hold devices the cluster depends on.
 | helium | HP EliteDesk 800 Mini | Proxmox node 1 (founder) | `192.168.10.10` | Rack 1, U9 | Ansible inventory, Rack 1 |
 | neon | HP EliteDesk 800 Mini | Proxmox node | `192.168.10.20` | Rack 1, U10 | Ansible inventory, Rack 1 |
 | argon | HP EliteDesk 800 Mini | Proxmox node | `192.168.10.30` | Rack 1, U11 | Ansible inventory, Rack 1 |
-| EliteDesk U12–U15 | HP EliteDesk 800 Mini | Not in the cluster yet (host names TBD) | TBD | Rack 1, U12–U15 | Rack 1 |
+| krypton, xenon, radon, oganesson | HP EliteDesk 800 Mini | Planned Proxmox nodes | `192.168.10.40`, `.50`, `.60`, `.70` | Rack 1, U12–U15 | Rack 1, proxmox.md |
 | Raspberry Pi × 8 | TBD | TBD (Pi-holes and Home Assistant may be among them) | TBD | Rack 1, U4–U5 | Rack 1 |
 | Mac Mini | Mac Mini M4 | Jellyfin | TBD | Rack 2, U1–U2 | Rack 2, media-stack.md |
 | MS-03 | Minisforum MS-03 + LSI 9400-16e | Storage host for the 24-bay SAS shelves | TBD | Rack 2, U3–U4 | Rack 2 |
@@ -101,9 +103,9 @@ from `ansible/inventory/`.
 | argon | U11 | `nic0` | 1GbE onboard | Flex A | 3 | #3 | 100 | `10.10.100.30` | no |
 | argon | U11 | `nic1` / `vmbr0` | 2.5GbE M.2 (A+E) | Flex B | 3 | #11 | 10 | `192.168.10.30` | no |
 
-EliteDesks U12 to U15 use the same layout on Flex A and Flex B ports 4 to
-7. Planned nodes use the same addressing: `krypton`, `xenon`, and `radon`
-get `.40`, `.50`, and `.60` in each subnet. To read a node's NICs, run
+EliteDesks U12 to U15 are the planned nodes `krypton`, `xenon`, `radon`,
+and `oganesson`. They use the same layout on Flex A and Flex B ports 4 to
+7, and get `.40`, `.50`, `.60`, and `.70` in each subnet. To read a node's NICs, run
 `ip -br link` and `ethtool -i <nic>` on the node, or
 `cat /usr/local/lib/systemd/network/50-pmx-nic*.link`.
 
@@ -145,7 +147,7 @@ Ports 6 to 8 go to Panel A with no device behind them.
 | 1 | helium, `nic0` 1GbE | 100 | none | 1G | no |
 | 2 | neon, `nic0` 1GbE | 100 | none | 1G | no |
 | 3 | argon, `nic0` 1GbE | 100 | none | 1G | no |
-| 4–7 | EliteDesk U12–U15, `nic0` 1GbE | 100 | none | 1G | no |
+| 4–7 | krypton, xenon, radon, oganesson (U12–U15), `nic0` 1GbE | 100 | none | 1G | no |
 | 10G uplink | Core switch port 5 | TBD | all | 10G | no |
 
 ### Flex B (Rack 1, U8) - management, VLAN 10
@@ -155,7 +157,7 @@ Ports 6 to 8 go to Panel A with no device behind them.
 | 1 | helium, `nic1` 2.5GbE | 10 | none | 2.5G | no |
 | 2 | neon, `nic1` 2.5GbE | 10 | none | 2.5G | no |
 | 3 | argon, `nic1` 2.5GbE | 10 | none | 2.5G | no |
-| 4–7 | EliteDesk U12–U15, `nic1` 2.5GbE | 10 | none | 2.5G | no |
+| 4–7 | krypton, xenon, radon, oganesson (U12–U15), `nic1` 2.5GbE | 10 | none | 2.5G | no |
 | 10G uplink | Core switch port 4 | TBD | all | 10G | no |
 
 ### Flex 2.5GbE PoE (Rack 1, U3)
@@ -222,8 +224,11 @@ Rack 3, then delete this section.
 - [ ] Identify NAS 1 and NAS 2, and the interim OMV NAS location.
 - [ ] Record the Raspberry Pi roles. Confirm whether the Pi-holes and Home
       Assistant run on them.
-- [ ] Fill in the VLAN 1 and VLAN 50 gateways and DHCP, and list any other
-      VLANs (Wi-Fi, IoT, guest).
+- [ ] Fill in the VLAN 50 gateway and DHCP.
+- [ ] Create VLANs 20, 30, and 40 and their SSIDs in UniFi, or record the
+      real values if they already exist. Set the firewall rules from
+      [Client networks](networking.md#access-between-networks).
+- [ ] Record the U7 Lite switch port (native VLAN 1, tagged 20, 30, 40).
 
 ## Change log
 
@@ -233,3 +238,4 @@ Rack 3, then delete this section.
 | 2026-12-04 | Reconciled with the rack pages. Cabling now lives on the rack pages. helium, neon, and argon are Rack 1 U9–U11. Legacy map reduced to rows outside Racks 1 and 2 |
 | 2026-12-05 | Two NICs per node: `nic0` 1GbE on Flex A for corosync (VLAN 100), `nic1` 2.5GbE on Flex B for everything else (VLAN 10). VLAN 80 retired |
 | 2026-12-05 | Ansible, Terraform, and the network docs moved to two NICs. VLAN 80 retired in code |
+| 2026-12-05 | Added planned client VLANs 20 (Wi-Fi), 30 (IoT), and 40 (Guest). Planned nodes krypton, xenon, radon, oganesson mapped to Rack 1 U12–U15 |

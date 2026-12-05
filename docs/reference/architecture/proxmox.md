@@ -1,17 +1,19 @@
 # Proxmox Cluster Architecture
 
 The cluster name is `noble`. Node names come from noble gases, in periodic
-table order. Today, 3 nodes are active. 3 more nodes are planned. The
-planned nodes continue the same naming convention.
+table order. Today, 3 nodes are active. 4 more nodes are planned, one
+for each remaining EliteDesk in Rack 1. The planned nodes continue the
+same naming convention, through oganesson (Og), the last noble gas.
 
 | Node | Element | Status | Management (VLAN 10) | Corosync (VLAN 100) | Location |
 |------|---------|--------|-----------------------|----------------------|----------|
 | helium | He | active (founder) | 192.168.10.10 | 10.10.100.10 | Rack 1, U9 |
 | neon | Ne | active | 192.168.10.20 | 10.10.100.20 | Rack 1, U10 |
 | argon | Ar | active | 192.168.10.30 | 10.10.100.30 | Rack 1, U11 |
-| krypton | Kr | planned | 192.168.10.40 | 10.10.100.40 | TBD |
-| xenon | Xe | planned | 192.168.10.50 | 10.10.100.50 | TBD |
-| radon | Rn | planned | 192.168.10.60 | 10.10.100.60 | TBD |
+| krypton | Kr | planned | 192.168.10.40 | 10.10.100.40 | Rack 1, U12 |
+| xenon | Xe | planned | 192.168.10.50 | 10.10.100.50 | Rack 1, U13 |
+| radon | Rn | planned | 192.168.10.60 | 10.10.100.60 | Rack 1, U14 |
+| oganesson | Og | planned | 192.168.10.70 | 10.10.100.70 | Rack 1, U15 |
 
 The planned IP addresses in the table above continue the existing
 `.10` / `.20` / `.30` pattern. The repo does not reserve these IP
@@ -33,12 +35,13 @@ graph TB
         Kr["krypton<br/>node id 4 (planned)"]
         Xe["xenon<br/>node id 5 (planned)"]
         Rn["radon<br/>node id 6 (planned)"]
+        Og["oganesson<br/>node id 7 (planned)"]
     end
 
     classDef active fill:#2d6a4f,stroke:#1b4332,color:#fff
     classDef planned fill:none,stroke:#888,stroke-dasharray: 5 5,color:#888
     class He,Ar,Ne active
-    class Kr,Xe,Rn planned
+    class Kr,Xe,Rn,Og planned
 ```
 
 The `pvecm` command assigns node IDs in join order, not by the naming
@@ -48,18 +51,19 @@ node 2 and neon became node 3. This order depended only on which node's
 `pvecm add` command finished first during the initial cluster formation.
 The order does not follow alphabetical or periodic table order.
 
-At 6 nodes, the `votequorum` service sets `expected_votes` and `quorum`
-automatically. Currently the cluster has 3 votes and a quorum of 2.
+The `votequorum` service sets `expected_votes` and `quorum`
+automatically. Currently the cluster has 3 votes and a quorum of 2. At 7
+nodes, the cluster has 7 votes and a quorum of 4. It survives the loss of
+3 nodes.
 
-NOTE: An even node count has a weaker quorum property than an odd node
-count. In a 3-3 network partition, neither side has a majority. Both
-halves lose quorum and fence their guests.
+The target of 7 nodes is an odd count, so the cluster needs no quorum
+device (QDevice). In any network partition, one side has a majority. An
+earlier 6-node design needed a QDevice to break a 3-3 tie.
 
-Proxmox's usual solution is a quorum device (QDevice). A QDevice is a
-lightweight external tie-breaker, such as a Raspberry Pi or a small
-Virtual Machine (VM) outside the cluster. A QDevice is a better solution
-than a seventh full node. Plan to add a QDevice once krypton, xenon, and radon bring the
-node count to 6. The current playbooks do not set up a QDevice.
+NOTE: The node count is even while you add nodes (4 and 6). At an even
+count, a half-and-half partition loses quorum on both sides. Add the
+planned nodes close together, so the cluster does not stay at an even
+count for long.
 
 ## Per-node network layout
 
@@ -236,7 +240,7 @@ while a step silently failed. The whole join play uses
 failure halts the playbook before the next node acts against an
 unconfirmed cluster state.
 
-## Extending to 6 nodes
+## Extending to 7 nodes
 
 1. Rack and cable the new node the same way as the existing three nodes.
    Connect the 1GbE port to a Flex A port (native VLAN 100). Connect the
@@ -254,8 +258,8 @@ unconfirmed cluster state.
    `-l`, since this stage needs the whole group) to join the node to the
    cluster. The `cluster.yml` playbook only acts on nodes that are not
    already in the cluster, so it leaves existing nodes alone.
-5. Once the cluster reaches 6 nodes, revisit the QDevice note in
-   [Cluster membership](#cluster-membership).
+5. Add the next planned node soon, so the cluster does not stay at an
+   even node count (see [Cluster membership](#cluster-membership)).
 
 ## Notable design decisions / lessons learned
 

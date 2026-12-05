@@ -24,7 +24,7 @@ The site source is in [`docs/`](docs). It publishes from `main` through
 | Cluster | State | Runs on |
 |---|---|---|
 | Development (`dev-noble`) | **Running.** Every procedure in the docs uses it | Six Talos VMs, two on each of `helium`, `neon`, `argon` |
-| Production | Design only | Needs three more Proxmox nodes (`krypton`, `xenon`, `radon`) |
+| Production | Design only | Needs four more Proxmox nodes (`krypton`, `xenon`, `radon`, `oganesson`), already racked in Rack 1 U12–U15 |
 
 ## Repository layout
 
@@ -73,6 +73,10 @@ lists every Application with its namespace, URL, and login method.
 |---|---|---|
 | 10 | Management: Proxmox, Talos VMs, Kubernetes API, MetalLB, storage traffic | `192.168.10.0/24` |
 | 100 | Corosync (Proxmox cluster heartbeat) | `10.10.100.0/24` |
+| 1 | Default LAN: wired household devices, Pi-hole | `192.168.1.0/24` |
+| 20 | Wi-Fi (planned) | `192.168.20.0/24` |
+| 30 | IoT (planned) | `192.168.30.0/24` |
+| 40 | Guest (planned) | `192.168.40.0/24` |
 
 All node-facing ports carry their VLAN **native (untagged)**. Tagged
 sub-interfaces do not work with this setup. The old storage VLAN (80) is
