@@ -48,7 +48,7 @@ controllers:
           # and services.yaml's widget entries below.
           - secretRef:
               name: homepage-widget-tokens
-          # The anime Sonarr/Radarr keys - see
+          # The anime Sonarr/Radarr/Bazarr keys - see
           # ../manifests/secrets/homepage-widget-tokens-anime.yaml.
           - secretRef:
               name: homepage-widget-tokens-anime
@@ -262,6 +262,14 @@ configMaps:
                   type: bazarr
                   url: http://bazarr.media.svc.cluster.local:6767
                   key: "{{ "{{HOMEPAGE_VAR_BAZARR_API_KEY}}" }}"
+            - Bazarr (anime):
+                icon: bazarr.png
+                href: https://bazarr-anime.lab.pcenicni.dev
+                description: Subtitles for the anime instances
+                widget:
+                  type: bazarr
+                  url: http://bazarr-anime.media.svc.cluster.local:6767
+                  key: "{{ "{{HOMEPAGE_VAR_BAZARR_ANIME_API_KEY}}" }}"
             - Profilarr:
                 icon: profilarr.png
                 href: https://profilarr.lab.pcenicni.dev
