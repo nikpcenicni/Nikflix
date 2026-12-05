@@ -53,16 +53,31 @@ const setTicket = (ticket, values) => hd('PUT', `/api/resource/HD Ticket/${encod
 const getTicket = async (name) => (await hd('GET', `/api/resource/HD Ticket/${encodeURIComponent(name)}`)).data;
 // Admin notification: Gotify lab application "Approvals" (gotify-bridge
 // forwards it to every admin). Priorities on ntfy's 1-5 scale become
-// Gotify's 0-10; the click URL opens on tap.
-const notifyAdmins = (msg) => this.helpers.httpRequest({
-  method: 'POST', url: `${$env.GOTIFY_URL}/message`, json: true,
-  headers: { Authorization: `Bearer ${$env.GOTIFY_APPROVALS_TOKEN}` },
-  body: {
-    title: msg.title, message: msg.message,
-    priority: ({ 1: 1, 2: 3, 3: 5, 4: 8, 5: 10 })[msg.priority || 3],
-    ...(msg.click ? { extras: { 'client::notification': { click: { url: msg.click } } } } : {}),
-  },
-});
+// Gotify's 0-10. Gotify has no action buttons, and only some clients open
+// the click URL on tap (not iGotify, not the web UI). So msg.links
+// ([{ label, url }]) are also written into the text as Markdown links.
+// The rest of the text is escaped, so names in it are not read as Markdown.
+const md = (s) => String(s ?? '').replace(/([\\`*_{}\[\]()<>#+!|~-])/g, '\\$1');
+const notifyAdmins = (msg) => {
+  const links = msg.links || (msg.click ? [{ label: 'Open', url: msg.click }] : []);
+  const text = [
+    String(msg.message || '').split('\n').map(md).join('  \n'),
+    links.map((l) => `[**${l.label}**](${l.url})`).join(' · '),
+  ].filter(Boolean).join('\n\n');
+  const click = msg.click || (links[0] || {}).url;
+  return this.helpers.httpRequest({
+    method: 'POST', url: `${$env.GOTIFY_URL}/message`, json: true,
+    headers: { Authorization: `Bearer ${$env.GOTIFY_APPROVALS_TOKEN}` },
+    body: {
+      title: msg.title, message: text,
+      priority: ({ 1: 1, 2: 3, 3: 5, 4: 8, 5: 10 })[msg.priority || 3],
+      extras: {
+        'client::display': { contentType: 'text/markdown' },
+        ...(click ? { 'client::notification': { click: { url: click } } } : {}),
+      },
+    },
+  });
+};
 // Personal notification for an authentik user, through gotify-bridge
 // (argocd/dev/manifests/gotify/bridge.py): it goes to the user's Gotify
 // application "Nikflix". Users who have not set up notifications yet are
@@ -238,6 +253,7 @@ const lines = [
 await notifyAdmins({
   title: `Approve: invite ${r.name}?`, message: lines.join('\n'),
   priority: r.problems.length ? 4 : 3, tags: ['bust_in_silhouette'], click: form,
+  links: [{ label: 'Review', url: form }, { label: 'Ticket', url: ticketUrl(r.ticket) }],
 });
 await comment(r.ticket, `<p>Sent to an admin for approval (n8n execution ${esc($execution.id)}).</p>`);
 return [{ json: r }];
@@ -356,6 +372,7 @@ const lines = [`${r.change}: ${r.groupName || '?'}`, `Asked by: ${r.requester}`,
 await notifyAdmins({
   title: `Approve: family group change?`, message: lines.join('\n'),
   priority: r.problems.length ? 4 : 3, tags: ['family'], click: form,
+  links: [{ label: 'Review', url: form }, { label: 'Ticket', url: ticketUrl(r.ticket) }],
 });
 await comment(r.ticket, `<p>Sent to an admin for approval (n8n execution ${esc($execution.id)}).</p>`);
 return [{ json: r }];
@@ -484,13 +501,22 @@ ERROR_JS = r"""
 const e = $input.first().json;
 const wf = (e.workflow || {}).name || 'unknown workflow';
 const ex = e.execution || {};
+// Markdown, with the execution link in the text: not every Gotify client
+// opens the click URL (see notifyAdmins).
+const md = (s) => String(s ?? '').replace(/([\\`*_{}\[\]()<>#+!|~-])/g, '\\$1');
+const text = [
+  `${md((ex.error || {}).message || 'Unknown error')}  \nNode: ${md(ex.lastNodeExecuted || '?')}`,
+  ex.url ? `[**Open the execution**](${ex.url})` : null,
+].filter(Boolean).join('\n\n');
 await this.helpers.httpRequest({
   method: 'POST', url: `${$env.GOTIFY_URL}/message`, json: true,
   headers: { Authorization: `Bearer ${$env.GOTIFY_APPROVALS_TOKEN}` },
   body: {
-    title: `n8n failed: ${wf}`, priority: 8,
-    message: `${(ex.error || {}).message || 'Unknown error'}\nNode: ${ex.lastNodeExecuted || '?'}`,
-    ...(ex.url ? { extras: { 'client::notification': { click: { url: ex.url } } } } : {}),
+    title: `n8n failed: ${wf}`, priority: 8, message: text,
+    extras: {
+      'client::display': { contentType: 'text/markdown' },
+      ...(ex.url ? { 'client::notification': { click: { url: ex.url } } } : {}),
+    },
   },
 });
 return [];
