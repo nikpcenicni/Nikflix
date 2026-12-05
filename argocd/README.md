@@ -225,10 +225,29 @@ the system font. The footer link to `pcenicni.dev` is a system setting
 
 ### Who may sign in to what (application access)
 
-Every application is bound to groups in the blueprint (the
-`authentik_policies.policybinding` entries at the end of
-`system-apps.yaml`). A user in none of an app's groups is denied by
-authentik before the app sees them. Restrictive by default:
+Every application except Helpdesk is bound to **one** expression policy
+in the blueprint (`nikflix-access-*`, at the end of `system-apps.yaml`).
+The app is open only if the user is in one of the policy's groups **and**
+the request is not on a `nikflix.ca` host. So the lab apps show on
+`auth.lab.pcenicni.dev` and are hidden on the public `auth.nikflix.ca`
+login, where only Helpdesk shows. Forward-auth and OIDC sign-ins for the
+lab apps run on `auth.lab.pcenicni.dev`, so they still work. (One policy
+per app instead of a binding per group: in "any" mode several bindings
+can only be OR-ed, not combined with the host check. The per-group
+bindings were deleted on 2026-12-05.)
+
+`AUTHENTIK_CACHE__TIMEOUT_APPLICATION_POLICIES` is `0`: authentik
+otherwise caches each user's app list per user and client IP for 24
+hours, regardless of host, so one login would decide the tiles on the
+other.
+
+App list groups: **Media** (arr apps, download clients, Profilarr,
+Maintainerr, Seerr's proxy app, `media-stack`), **Admin** (ArgoCD,
+Grafana, Harbor, Headlamp, `k8s-human-access`, WireGuard), **Apps**
+(Homepage, Vikunja, Helpdesk). Set in the blueprint (application
+`group`).
+
+Who may sign in (on `auth.lab.pcenicni.dev`):
 
 | Applications | Groups that may sign in | Role inside the app comes from |
 |---|---|---|
@@ -254,7 +273,9 @@ authentik before the app sees them. Restrictive by default:
   its attributes) and `ldapservice` was removed from `authentik Admins`.
 - To give someone access to an app: add them to `Lab Admins` (admin
   apps) and, where it applies, to the app's role group. To add a new app:
-  add its bindings to the blueprint the same way.
+  bind it to the matching `nikflix-access-*` policy in the blueprint, and
+  give it a `group`. An app that should also show on `auth.nikflix.ca`
+  needs a policy without the host check (or no binding, like Helpdesk).
 
 Grafana and ArgoCD are fully wired: both read the `groups` claim authentik's
 default `profile` scope mapping returns, from their own app-level OIDC
