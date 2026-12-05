@@ -15,6 +15,12 @@ Each request workflow has the same shape:
       -> Wait for approval   form: Approve / Deny (7 days at most)
       -> Carry out           change authentik, answer and close the ticket
 
+Two notification workflows send each user's own updates to their personal
+ntfy topic (u-<username>, see personalTopic):
+
+    Notify: Help Desk ticket updates   agent replies; Resolved / Closed
+    Notify: Seerr request updates      request and issue updates
+
 A thrown error runs "Alert: workflow failed", which sends an ntfy push.
 See docs/operations/helpdesk-requests.md.
 """
@@ -49,6 +55,15 @@ const ntfy = (msg) => this.helpers.httpRequest({
   method: 'POST', url: $env.NTFY_URL, json: true,
   headers: { Authorization: `Bearer ${$env.NTFY_TOKEN}` },
   body: { topic: $env.NTFY_TOPIC, ...msg },
+});
+// Personal ntfy topic of an authentik user. ntfy-provisioner
+// (argocd/dev/manifests/ntfy-provisioner/provisioner.py, personal_topic)
+// grants the user read access to the same name: keep the two in step.
+const personalTopic = (username) => ('u-' + String(username).replace(/[^A-Za-z0-9_-]/gu, '_')).slice(0, 64);
+const ntfyTo = (topic, msg) => this.helpers.httpRequest({
+  method: 'POST', url: $env.NTFY_URL, json: true,
+  headers: { Authorization: `Bearer ${$env.NTFY_TOKEN}` },
+  body: { topic, ...msg },
 });
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g,
   (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -393,6 +408,69 @@ await ntfy({ title: issues.length ? `Partly done: ${r.groupName}` : `Done: ${r.g
 return [{ json: { ticket: r.ticket, result: 'approved', done, issues } }];
 """
 
+# ---------------------------------------------------------------- personal notifications
+TICKET_NOTIFY = r"""
+const req = $input.first().json;
+if ((req.headers || {})['x-nikflix-secret'] !== $env.N8N_WEBHOOK_SECRET) {
+  throw new Error('Webhook secret does not match: request ignored');
+}
+const b = req.body || {};
+if (b.kind === 'status' && !['Resolved', 'Closed'].includes(b.status)) return [];
+const t = await getTicket(String(b.ticket || ''));
+const email = String(t.raised_by || '').trim().toLowerCase();
+if (!email.includes('@')) return [];
+const u = (await ak('GET', `core/users/?email=${encodeURIComponent(email)}&is_active=true&type=internal`)).results[0];
+if (!u) return [{ json: { ticket: t.name, skipped: 'the requester has no authentik account' } }];
+const isReply = b.kind === 'reply';
+await ntfyTo(personalTopic(u.username), {
+  title: isReply ? `Reply on ticket #${t.name}` : `Ticket #${t.name} ${String(b.status).toLowerCase()}`,
+  message: (isReply ? `${t.subject}\n\n${String(b.text || '').trim()}` : t.subject).slice(0, 1000),
+  tags: [isReply ? 'speech_balloon' : 'white_check_mark'],
+  click: `${$env.HELPDESK_PUBLIC_URL}/helpdesk/my-tickets/${t.name}`,
+});
+return [{ json: { ticket: t.name, user: u.username, kind: b.kind } }];
+"""
+
+SEERR_NOTIFY = r"""
+const req = $input.first().json;
+if ((req.headers || {})['x-nikflix-secret'] !== $env.SEERR_WEBHOOK_SECRET) {
+  throw new Error('Webhook secret does not match: request ignored');
+}
+const b = req.body || {};
+const type = String(b.notification_type || '');
+if (type === 'TEST_NOTIFICATION') return [{ json: { test: true } }];
+const seerr = (path) => this.helpers.httpRequest({
+  url: `${$env.SEERR_URL}/api/v1/${path}`, json: true, headers: { 'X-Api-Key': $env.SEERR_API_KEY },
+});
+// Who asked: the requester of a request, or the reporter of an issue.
+let who = null;
+if (b.request_id) who = (await seerr(`request/${b.request_id}`)).requestedBy;
+else if (b.issue_id) who = (await seerr(`issue/${b.issue_id}`)).createdBy;
+if (!who) return [{ json: { type, skipped: 'no requester' } }];
+// Do not tell people about their own comments.
+if (type === 'ISSUE_COMMENT' && b.commentedBy_username && b.commentedBy_username === (who.displayName || who.username)) {
+  return [{ json: { type, skipped: 'own comment' } }];
+}
+// Jellyfin signs in through authentik (LDAP): its username is the authentik one.
+let u = who.jellyfinUsername ? await akUser(who.jellyfinUsername) : null;
+if (!u && who.email) u = (await ak('GET', `core/users/?email=${encodeURIComponent(String(who.email).toLowerCase())}&type=internal`)).results[0] || null;
+if (!u || !u.is_active) return [{ json: { type, skipped: 'no active authentik account' } }];
+const titles = {
+  MEDIA_PENDING: 'Request received', MEDIA_AUTO_REQUESTED: 'Request received',
+  MEDIA_APPROVED: 'Request approved', MEDIA_AUTO_APPROVED: 'Request approved',
+  MEDIA_AVAILABLE: 'Now available', MEDIA_DECLINED: 'Request declined', MEDIA_FAILED: 'Request failed',
+  ISSUE_COMMENT: 'New comment on your issue', ISSUE_RESOLVED: 'Issue resolved', ISSUE_REOPENED: 'Issue reopened',
+};
+const link = b.media_type && b.media_tmdbid ? `${$env.SEERR_PUBLIC_URL}/${b.media_type}/${b.media_tmdbid}` : $env.SEERR_PUBLIC_URL;
+await ntfyTo(personalTopic(u.username), {
+  title: `${titles[type] || type}: ${b.subject || ''}`.slice(0, 250),
+  message: String(b.message || b.comment_message || '').slice(0, 1000) || ' ',
+  tags: [type === 'MEDIA_AVAILABLE' ? 'tada' : type.startsWith('ISSUE') ? 'wrench' : 'movie_camera'],
+  click: link,
+});
+return [{ json: { type, user: u.username } }];
+"""
+
 # ---------------------------------------------------------------- error alert
 ERROR_JS = r"""
 const e = $input.first().json;
@@ -436,7 +514,17 @@ def main():
          "typeVersion": 1, "position": [0, 0], "parameters": {}},
         {**code("Notify", ERROR_JS, 220), "parameters": {"jsCode": ERROR_JS.strip() + "\n"}},
     ], active=False, error_workflow=False)
-    for fname, wf in [("helpdesk-invite-user.json", invite),
+    tickets = workflow("nfNotifyTicket01", "Notify: Help Desk ticket updates", [
+        webhook("helpdesk-ticket-update", "7c1d3a52-0e8b-4d4f-9a61-5b2f0c9e1a05"),
+        code("Notify the requester", TICKET_NOTIFY, 220),
+    ])
+    requests = workflow("nfNotifySeerr001", "Notify: Seerr request updates", [
+        webhook("seerr-request-update", "7c1d3a52-0e8b-4d4f-9a61-5b2f0c9e1a06"),
+        code("Notify the requester", SEERR_NOTIFY, 220),
+    ])
+    for fname, wf in [("notify-ticket-updates.json", tickets),
+                      ("notify-seerr-requests.json", requests),
+                      ("helpdesk-invite-user.json", invite),
                       ("helpdesk-family-group.json", family),
                       ("alert-workflow-failed.json", alert)]:
         (OUT / fname).write_text(json.dumps(wf, indent=2, ensure_ascii=False) + "\n")

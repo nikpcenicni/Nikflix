@@ -1,0 +1,25 @@
+# https://notify.nikflix.ca - the same path as the other public nikflix.ca
+# names: Internet -> Nginx Proxy Manager (DMZ, TLS) -> Traefik `web` -> here
+# (see ../ingress-apps/public-nikflix-ca.yaml). The page has its own
+# sign-in (authentik OIDC), so no forward-auth.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ntfy-provisioner-public
+  labels:
+    app.kubernetes.io/name: ntfy-provisioner
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: notify.nikflix.ca
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ntfy-provisioner
+                port:
+                  name: http

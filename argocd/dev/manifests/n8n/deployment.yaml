@@ -114,6 +114,10 @@ spec:
               value: http://ntfy.ntfy.svc.cluster.local
             - name: NTFY_TOPIC
               value: lab-approvals
+            - name: SEERR_URL
+              value: http://seerr.media.svc.cluster.local:5055
+            - name: SEERR_PUBLIC_URL
+              value: https://request.nikflix.ca
             - name: N8N_ENCRYPTION_KEY
               valueFrom: {secretKeyRef: {name: n8n, key: N8N_ENCRYPTION_KEY}}
             - name: N8N_WEBHOOK_SECRET
@@ -126,6 +130,10 @@ spec:
               valueFrom: {secretKeyRef: {name: n8n, key: AUTHENTIK_TOKEN}}
             - name: NTFY_TOKEN
               valueFrom: {secretKeyRef: {name: n8n, key: NTFY_TOKEN}}
+            - name: SEERR_API_KEY
+              valueFrom: {secretKeyRef: {name: n8n, key: SEERR_API_KEY}}
+            - name: SEERR_WEBHOOK_SECRET
+              valueFrom: {secretKeyRef: {name: n8n, key: SEERR_WEBHOOK_SECRET}}
           volumeMounts:
             - name: data
               mountPath: /home/node/.n8n

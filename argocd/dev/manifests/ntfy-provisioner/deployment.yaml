@@ -1,0 +1,82 @@
+# One small Python process (standard library only): a sync loop and the
+# self-service page. Secrets: the ntfy-provisioner SopsSecret
+# (../secrets/ntfy-provisioner.yaml).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ntfy-provisioner
+  labels:
+    app.kubernetes.io/name: ntfy-provisioner
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ntfy-provisioner
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ntfy-provisioner
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: provisioner
+          image: docker.io/library/python:3.13.1-alpine3.21
+          command: ["python3", "-I", "/app/provisioner.py"]
+          env:
+            # Back channel (token exchange, userinfo, API) through Traefik
+            # on the LAN name; browsers use the public name.
+            - name: AUTHENTIK_URL
+              value: https://auth.lab.pcenicni.dev
+            - name: AUTHENTIK_PUBLIC_URL
+              value: https://auth.nikflix.ca
+            - name: NTFY_URL
+              value: http://ntfy.ntfy.svc.cluster.local
+            - name: NTFY_PUBLIC_URL
+              value: https://ntfy.nikflix.ca
+            - name: PUBLIC_URL
+              value: https://notify.nikflix.ca
+            - name: ANNOUNCE_TOPIC
+              value: nikflix-announcements
+            - name: SYNC_INTERVAL
+              value: "300"
+            - name: DRY_RUN
+              value: "false"
+          envFrom:
+            - secretRef:
+                name: ntfy-provisioner
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            initialDelaySeconds: 60
+            periodSeconds: 60
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 96Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: app
+              mountPath: /app
+              readOnly: true
+      volumes:
+        - name: app
+          configMap:
+            name: ntfy-provisioner

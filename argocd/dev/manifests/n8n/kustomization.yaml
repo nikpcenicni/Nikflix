@@ -16,6 +16,8 @@ configMapGenerator:
       - workflows/helpdesk-invite-user.json
       - workflows/helpdesk-family-group.json
       - workflows/alert-workflow-failed.json
+      - workflows/notify-ticket-updates.json
+      - workflows/notify-seerr-requests.json
 generatorOptions:
   labels:
     app.kubernetes.io/name: n8n
