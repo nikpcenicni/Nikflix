@@ -1,0 +1,20 @@
+[
+  {
+    "name": "Anime series",
+    "mediaType": "tv",
+    "server": "Sonarr (anime)",
+    "any": [
+      {"keywords": [210024]},
+      {"genres": [16], "originalLanguage": ["ja"]}
+    ]
+  },
+  {
+    "name": "Anime movies",
+    "mediaType": "movie",
+    "server": "Radarr (anime)",
+    "any": [
+      {"keywords": [210024]},
+      {"genres": [16], "originalLanguage": ["ja"]}
+    ]
+  }
+]
