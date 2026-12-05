@@ -46,10 +46,13 @@ controllers:
           VPN_TYPE: "openvpn"
           # Adjust to the PIA region you want to exit from.
           SERVER_REGIONS: "US East"
-          # Allows inbound access to qBittorrent's WebUI and torrent port
-          # through gluetun's firewall - without this, sibling containers in
-          # the pod can't reach qBittorrent's listening ports at all.
+          # Opens the WebUI port on the VPN tunnel (tun0) side.
           FIREWALL_VPN_INPUT_PORTS: "8080"
+          # Opens the WebUI/API port on the pod's own interface (eth0).
+          # Without it gluetun's firewall dropped every in-cluster
+          # connection - Sonarr/Radarr, Traefik and Homepage all timed out
+          # on qbittorrent:8080 (found 2026-12-04).
+          FIREWALL_INPUT_PORTS: "8080"
         securityContext:
           capabilities:
             add: ["NET_ADMIN"]
