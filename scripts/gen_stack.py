@@ -58,6 +58,7 @@ APPS = {
     # observability
     "kube-prometheus-stack": ("observability", "Prometheus and Grafana"),
     "loki": ("observability", "Log storage"),
+    "sla": ("observability", "Uptime probes and the SLA dashboard"),
     "alloy": ("observability", "Ships pod logs to Loki"),
     "prometheus-pve-exporter": ("observability", "Proxmox metrics"),
     # media
