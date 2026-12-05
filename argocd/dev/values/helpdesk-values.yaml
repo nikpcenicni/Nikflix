@@ -102,6 +102,14 @@ persistence:
     size: 5Gi
 
 nginx:
+  # The chart spreads replicas across nodes with a hard rule
+  # (DoNotSchedule). The local-path sites volume pins every Frappe pod to
+  # one node, so during a rolling update the new pod could never schedule
+  # next to the old one and the rollout hung. Make it a preference.
+  defaultTopologySpread:
+    maxSkew: 1
+    topologyKey: kubernetes.io/hostname
+    whenUnsatisfiable: ScheduleAnyway
   environment:
     # Traefik pods connect from the pod network; trust their
     # X-Forwarded-For so Frappe logs the real client IP.
@@ -125,6 +133,14 @@ nginx:
       memory: 128Mi
 
 worker:
+  # The chart spreads replicas across nodes with a hard rule
+  # (DoNotSchedule). The local-path sites volume pins every Frappe pod to
+  # one node, so during a rolling update the new pod could never schedule
+  # next to the old one and the rollout hung. Make it a preference.
+  defaultTopologySpread:
+    maxSkew: 1
+    topologyKey: kubernetes.io/hostname
+    whenUnsatisfiable: ScheduleAnyway
   gunicorn:
     resources:
       requests:
