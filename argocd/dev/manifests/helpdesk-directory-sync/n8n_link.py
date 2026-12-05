@@ -4,10 +4,10 @@ Runs after sync.py in the helpdesk-directory-sync CronJob, every 15
 minutes, and keeps these Helpdesk records as described here (site data,
 so they come back by themselves after a site rebuild):
 
-  User  n8n@automation.invalid  System User, role Agent, an active HD
+  User  n8n@example.com  System User, role Agent, an active HD
         Agent, with the API key and secret from the helpdesk-n8n Secret.
         n8n uses it to read tickets, comment, reply and close them.
-        The address is not a mailbox (.invalid): nothing is sent to it.
+        The address is not a mailbox (example.com is reserved): nothing can be delivered to it.
   Webhook  "n8n: <template>"  one per request template: when a ticket
         with that template is created, POST {"ticket", "template"} to
         n8n, with the shared secret in the X-Nikflix-Secret header. n8n
@@ -23,7 +23,7 @@ import os
 BENCH = "/home/frappe/frappe-bench"
 SITE = os.environ["FRAPPE_SITE"]
 N8N_URL = "http://n8n.n8n.svc.cluster.local:5678/webhook/"
-USER = "n8n@automation.invalid"
+USER = "n8n@example.com"
 WEBHOOKS = {
     "Invite a new user": "helpdesk-invite-user",
     "Family group change": "helpdesk-family-group",

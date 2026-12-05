@@ -181,7 +181,7 @@ both, and ArgoCD restarts n8n with the new workflows.
 
 Helpdesk calls the webhooks from Frappe *Webhook* records named
 `n8n: <template>`, with a shared secret in the `X-Nikflix-Secret` header.
-n8n works on tickets as the Helpdesk agent `n8n@automation.invalid` (API
+n8n works on tickets as the Helpdesk agent `n8n@example.com` (API
 key only, no mailbox). The helpdesk-directory-sync CronJob keeps both in
 place, so they come back by themselves after a site rebuild.
 
