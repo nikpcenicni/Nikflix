@@ -69,9 +69,9 @@ flowchart LR
     f8["U8 · USW-Flex-2.5G-8 (B)"]
     pis["U4–U5 · 8 × Raspberry Pi"]
 
-    n9["U9 · EliteDesk"]
-    n10["U10 · EliteDesk"]
-    n11["U11 · EliteDesk"]
+    n9["U9 · helium"]
+    n10["U10 · neon"]
+    n11["U11 · argon"]
     n12["U12 · EliteDesk"]
     n13["U13 · EliteDesk"]
     n14["U14 · EliteDesk"]
@@ -130,7 +130,8 @@ flowchart LR
 ### Compute nodes
 
 All nodes are HP EliteDesk 800 Mini. The plan does not give the
-generation (G2 to G6). The plan does not give host names. Each node has
+generation (G2 to G6). U9 to U11 are the Proxmox nodes helium, neon, and
+argon. U12 to U15 have no host names yet. Each node has
 two NICs (network interface cards) connected:
 
 - **Primary NIC:** the 1GbE onboard NIC. It connects to Flex A (U6).
@@ -147,9 +148,9 @@ T253TZ001T0C101 ([product page](https://www.amazon.ca/dp/B09WMP5B5N)).
 
 | U | Host name | RAM | Storage | Primary NIC port | Secondary NIC port |
 | - | --------- | --- | ---- | ---------------- | ------------------ |
-| U9 | TBD | 8 GB (1 × 8 GB Kingston DDR4-3200) | 256 GB Patriot P300 NVMe | Flex A, port 1 | Flex B, port 1 |
-| U10 | TBD | 16 GB (2 × 8 GB Kingston DDR4-3200) | 256 GB Patriot P300 NVMe | Flex A, port 2 | Flex B, port 2 |
-| U11 | TBD | 16 GB (2 × 8 GB Kingston DDR4-3200) | 256 GB Patriot P300 NVMe | Flex A, port 3 | Flex B, port 3 |
+| U9 | helium | 8 GB (1 × 8 GB Kingston DDR4-3200) | 256 GB Patriot P300 NVMe | Flex A, port 1 | Flex B, port 1 |
+| U10 | neon | 16 GB (2 × 8 GB Kingston DDR4-3200) | 256 GB Patriot P300 NVMe | Flex A, port 2 | Flex B, port 2 |
+| U11 | argon | 16 GB (2 × 8 GB Kingston DDR4-3200) | 256 GB Patriot P300 NVMe | Flex A, port 3 | Flex B, port 3 |
 | U12 | TBD | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Flex A, port 4 | Flex B, port 4 |
 | U13 | TBD | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Flex A, port 5 | Flex B, port 5 |
 | U14 | TBD | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Flex A, port 6 | Flex B, port 6 |
@@ -349,7 +350,7 @@ Close each item, then remove it from this list.
 1. **The U7 part is not identified.** See the note in
    [Components](#components).
 2. **The EliteDesk generations are not known.** Record the generation
-   and the host name of each node.
+   of each node, and the host names of U12 to U15.
 3. **The Raspberry Pi model and role are not known.** Record the model
    and the role of each board. The boards get power from the switch
    only if they have a PoE HAT. Otherwise, they need a USB-C power
@@ -372,8 +373,9 @@ Close each item, then remove it from this list.
 
 ### Not standard
 
-1. **U9 has one 8 GB memory module.** The memory runs in single-channel
-   mode. All the other nodes have two modules.
+1. **The U9 memory does not agree with the live node.** The builder
+   plan gives U9 one 8 GB module (single-channel). helium (U9) reports
+   15.5 GiB, the same as neon and argon. Correct the RAM for U9.
 
 ## 3D-printed mounts
 

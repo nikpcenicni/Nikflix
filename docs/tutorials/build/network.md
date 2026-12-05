@@ -24,8 +24,9 @@ assumes this step is complete. It does not configure switches.
 3. Cable each node: `nic0` (1GbE) to the gateway, `nic1` (2.5GbE onboard)
    to Flex #1, `nic2` (2.5GbE USB) to Flex #2.
 
-4. Record the port numbers in the
-   [per-switch table](../../reference/port-map.md#per-switch-port-tables).
+4. Record each cable on the rack page (see
+   [Racks](../../hardware/README.md)), and the native VLAN of each port in
+   the [per-switch table](../../reference/port-map.md#per-switch-port-tables).
 
 5. In your DNS server, add a wildcard that points the lab domain at
    Traefik's future address. For Pi-hole v6, add this line to
