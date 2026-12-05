@@ -162,7 +162,7 @@ def load_proxmox():
             {"id": gv.get("pve_corosync_vlan", 100), "name": "Corosync", "subnet": "10.10.100.0/24", "nic": "nic0 (1GbE)",
              "switch": "Cloud Gateway Fiber, ports 1-3", "carries": "Proxmox cluster heartbeat (link0) only"},
             {"id": gv.get("pve_storage_vlan", 110), "name": "Storage", "subnet": "10.10.110.0/24", "nic": "nic2 (USB 2.5GbE)",
-             "switch": "r1-storage (USW Flex 2.5G 8), ports 1-3", "carries": "Storage traffic between the Proxmox hosts (nodes only for now)"},
+             "switch": "r1-storage (USW Flex 2.5G 8), ports 1-3", "carries": "Storage traffic between the Proxmox hosts (nodes only for now). VLAN only, not routed"},
         ],
         "nodes": nodes,
     }
