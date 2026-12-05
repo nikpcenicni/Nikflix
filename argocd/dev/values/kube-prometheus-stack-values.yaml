@@ -31,6 +31,16 @@ prometheus:
               storage: 4Gi
 
 grafana:
+  # The SLA dashboard's probe data lives in a separate Prometheus with
+  # 400-day retention - see ../apps/sla.yaml.
+  additionalDataSources:
+    - name: Prometheus (SLA)
+      uid: prometheus-sla
+      type: prometheus
+      access: proxy
+      url: http://prometheus-sla.monitoring.svc.cluster.local:9090
+      jsonData:
+        timeInterval: 60s
   admin:
     existingSecret: grafana-admin-credentials
     userKey: admin-user

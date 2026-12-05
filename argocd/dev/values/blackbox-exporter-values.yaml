@@ -1,0 +1,242 @@
+# prometheus-blackbox-exporter - values. See ../apps/sla.yaml.
+#
+# Probes every service once a minute for the SLA dashboard. The
+# ServiceMonitors carry only the `sla: "true"` label, so the dedicated
+# SLA Prometheus (../manifests/sla/prometheus-sla.yaml, 400-day retention)
+# scrapes them and the main Prometheus (3-day retention) does not.
+#
+# Tiers (the `tier` label):
+#   app      - each app's in-cluster Service (health endpoint where one
+#              exists). Answers = up, so a login wall (401/403) or a
+#              redirect still counts.
+#   platform - the shared path in front of the apps: Traefik ingress with
+#              TLS verified for dash.lab and auth.lab (the `hostname` sets
+#              Host + SNI, so the real certificate is checked), the
+#              Kubernetes API, the three Proxmox UIs and the NAS (NFS).
+#
+# Add a service: append a target with its `service`/`tier` labels. The
+# dashboard picks it up automatically.
+config:
+  modules:
+    http_up:
+      prober: http
+      timeout: 10s
+      http:
+        preferred_ip_protocol: ip4
+        follow_redirects: false
+        valid_status_codes:
+        - 200
+        - 201
+        - 202
+        - 204
+        - 301
+        - 302
+        - 303
+        - 307
+        - 308
+        - 401
+        - 403
+    http_ingress:
+      prober: http
+      timeout: 10s
+      http:
+        preferred_ip_protocol: ip4
+        follow_redirects: false
+        valid_status_codes:
+        - 200
+        - 302
+        - 303
+        - 307
+        - 308
+        fail_if_not_ssl: true
+    http_insecure:
+      prober: http
+      timeout: 10s
+      http:
+        preferred_ip_protocol: ip4
+        follow_redirects: false
+        valid_status_codes:
+        - 200
+        - 301
+        - 302
+        tls_config:
+          insecure_skip_verify: true
+    tcp_connect:
+      prober: tcp
+      timeout: 10s
+      tcp:
+        preferred_ip_protocol: ip4
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 128Mi
+serviceMonitor:
+  enabled: true
+  defaults:
+    interval: 60s
+    scrapeTimeout: 15s
+    labels:
+      sla: 'true'
+    module: http_up
+  targets:
+  - name: seerr
+    url: http://seerr.media.svc.cluster.local:5055/api/v1/status
+    module: http_up
+    additionalMetricsRelabels:
+      service: seerr
+      tier: app
+  - name: sonarr
+    url: http://sonarr.media.svc.cluster.local:8989/ping
+    module: http_up
+    additionalMetricsRelabels:
+      service: sonarr
+      tier: app
+  - name: radarr
+    url: http://radarr.media.svc.cluster.local:7878/ping
+    module: http_up
+    additionalMetricsRelabels:
+      service: radarr
+      tier: app
+  - name: prowlarr
+    url: http://prowlarr.media.svc.cluster.local:9696/ping
+    module: http_up
+    additionalMetricsRelabels:
+      service: prowlarr
+      tier: app
+  - name: bazarr
+    url: http://bazarr.media.svc.cluster.local:6767/
+    module: http_up
+    additionalMetricsRelabels:
+      service: bazarr
+      tier: app
+  - name: profilarr
+    url: http://profilarr.media.svc.cluster.local:6868/
+    module: http_up
+    additionalMetricsRelabels:
+      service: profilarr
+      tier: app
+  - name: sabnzbd
+    url: http://sabnzbd.media.svc.cluster.local:8080/
+    module: http_up
+    additionalMetricsRelabels:
+      service: sabnzbd
+      tier: app
+  - name: qbittorrent
+    url: http://qbittorrent.media.svc.cluster.local:8080/api/v2/app/version
+    module: http_up
+    additionalMetricsRelabels:
+      service: qbittorrent
+      tier: app
+  - name: maintainerr
+    url: http://maintainerr.media.svc.cluster.local:6246/
+    module: http_up
+    additionalMetricsRelabels:
+      service: maintainerr
+      tier: app
+  - name: homepage
+    url: http://homepage.homepage.svc.cluster.local:3000/api/healthcheck
+    module: http_up
+    additionalMetricsRelabels:
+      service: homepage
+      tier: app
+    hostname: dash.lab.pcenicni.dev
+  - name: vikunja
+    url: http://vikunja.vikunja.svc.cluster.local:3456/api/v1/info
+    module: http_up
+    additionalMetricsRelabels:
+      service: vikunja
+      tier: app
+  - name: opengym
+    url: http://opengym.opengym.svc.cluster.local:80/
+    module: http_up
+    additionalMetricsRelabels:
+      service: opengym
+      tier: app
+  - name: helpdesk
+    url: http://helpdesk.helpdesk.svc.cluster.local:8080/api/method/ping
+    module: http_up
+    additionalMetricsRelabels:
+      service: helpdesk
+      tier: app
+  - name: grafana
+    url: http://kube-prometheus-stack-grafana.monitoring.svc.cluster.local:80/api/health
+    module: http_up
+    additionalMetricsRelabels:
+      service: grafana
+      tier: app
+  - name: argocd
+    url: http://argocd-server.argocd.svc.cluster.local:80/healthz
+    module: http_up
+    additionalMetricsRelabels:
+      service: argocd
+      tier: app
+  - name: authentik
+    url: http://authentik-server.authentik.svc.cluster.local:80/-/health/live/
+    module: http_up
+    additionalMetricsRelabels:
+      service: authentik
+      tier: app
+  - name: headlamp
+    url: http://headlamp.headlamp.svc.cluster.local:80/
+    module: http_up
+    additionalMetricsRelabels:
+      service: headlamp
+      tier: app
+  - name: harbor
+    url: http://harbor-core.harbor.svc.cluster.local:80/api/v2.0/ping
+    module: http_up
+    additionalMetricsRelabels:
+      service: harbor
+      tier: app
+  - name: wireguard
+    url: http://wireguard-main.wireguard.svc.cluster.local:51821/
+    module: http_up
+    additionalMetricsRelabels:
+      service: wireguard
+      tier: app
+  - name: ingress
+    url: https://192.168.10.240/
+    module: http_ingress
+    additionalMetricsRelabels:
+      service: ingress
+      tier: platform
+    hostname: dash.lab.pcenicni.dev
+  - name: sso
+    url: https://192.168.10.240/-/health/live/
+    module: http_ingress
+    additionalMetricsRelabels:
+      service: sso
+      tier: platform
+    hostname: auth.lab.pcenicni.dev
+  - name: kubernetes-api
+    url: https://kubernetes.default.svc.cluster.local:443/readyz
+    module: http_insecure
+    additionalMetricsRelabels:
+      service: kubernetes-api
+      tier: platform
+  - name: proxmox-helium
+    url: https://192.168.10.10:8006/
+    module: http_insecure
+    additionalMetricsRelabels:
+      service: proxmox-helium
+      tier: platform
+  - name: proxmox-neon
+    url: https://192.168.10.20:8006/
+    module: http_insecure
+    additionalMetricsRelabels:
+      service: proxmox-neon
+      tier: platform
+  - name: proxmox-argon
+    url: https://192.168.10.30:8006/
+    module: http_insecure
+    additionalMetricsRelabels:
+      service: proxmox-argon
+      tier: platform
+  - name: nas-nfs
+    url: 192.168.50.105:2049
+    module: tcp_connect
+    additionalMetricsRelabels:
+      service: nas-nfs
+      tier: platform
