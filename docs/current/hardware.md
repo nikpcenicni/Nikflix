@@ -58,7 +58,7 @@ storage traffic uses VLAN 10. See the
 | Legacy authentik (`auth1`, VM on `mercury`) | `192.168.50.190` | Legacy SSO and the LDAPS that Jellyfin uses |
 | Nginx Proxy Manager (VM on `mercury`, DMZ) | `192.168.60.20` | Public reverse proxy (WAN 80/443) |
 | Mac mini (Jellyfin) | `192.168.50.155` | Media server |
-| Pi-hole | `192.168.1.127` | LAN DNS, with the `*.lab.pcenicni.dev` wildcard |
+| Pi-hole (Raspberry Pi 5, 4 GB, PoE) | `192.168.1.127` | LAN DNS, with the `*.lab.pcenicni.dev` wildcard. Two Raspberry Pi 5 (2 GB) secondaries are planned. See [Raspberry Pi hosts](../hardware/rack-1-compute.md#raspberry-pi-hosts) |
 
 ## VM sizing per node
 

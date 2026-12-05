@@ -260,13 +260,14 @@ UniFi can show `.244` against a Talos worker's MAC address.
 
 | Device | Address | Where | Why it matters |
 |---|---|---|---|
-| Pi-hole (primary) | `192.168.1.127` (reserved) | Flex 2.5G 8 PoE, port 2 | LAN DNS. Holds the `*.lab.pcenicni.dev` → `192.168.10.240` wildcard |
+| Pi-hole (primary) | `192.168.1.127` (reserved) | Flex 2.5G 8 PoE, port 2 | LAN DNS. Holds the `*.lab.pcenicni.dev` → `192.168.10.240` wildcard. Raspberry Pi 5, 4 GB, PoE |
 | `mercury` (Proxmox host) | `192.168.50.100` | Cloud Gateway Fiber, SFP+ 2 (10G) | Runs the servers outside the cluster: the OMV NAS, legacy authentik, the legacy media stack, Nginx Proxy Manager, and others |
 | Interim NAS (OpenMediaVault VM) | `192.168.50.105` (reserved) | VM on `mercury` | NFS exports `/export/media`, `/export/torrents`, `/export/usenet` for the media stack |
 | Legacy authentik (`auth1`) | `192.168.50.190` | VM on `mercury` | Docker host for the legacy authentik and its LDAP outposts. Jellyfin signs in through it |
 | Nginx Proxy Manager | `192.168.60.20` (reserved) | VM on `mercury` | Public reverse proxy: WAN 80 and 443 go here |
 | Mac mini | `192.168.50.155` (reserved, VLAN 50) | Core switch port 1 (10G) | Runs Jellyfin outside the cluster |
-| Home Assistant | `192.168.40.33` (VLAN 40) | Flex 2.5G 8 PoE, port 1 | Home automation |
+| Home Assistant | `192.168.40.33` (VLAN 40) | Flex 2.5G 8 PoE, port 1 | Home automation. Raspberry Pi 4, 4 GB, PoE |
+| Pi-hole (secondary × 2, planned) | TBD (VLAN 1) | Flex 2.5G 8 PoE, ports TBD | Backup LAN DNS. Raspberry Pi 5, 2 GB, PoE. Settings copied from the primary with Nebula Sync |
 | Minisforum MS-03 ([Rack 2](../hardware/rack-2-nas.md)) | TBD (VLAN 10 planned) | Not connected yet | Target NAS: 24-bay SAS shelves through an LSI 9400-16e HBA |
 
 ### Other DHCP reservations

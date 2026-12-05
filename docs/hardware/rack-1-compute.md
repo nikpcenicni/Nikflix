@@ -119,6 +119,25 @@ U12 to U15 (the planned nodes) have no network connections in UniFi.
 | U8 | UniFi USW-Flex-2.5G-8 (`r1-storage`) | 3D-printed mount |
 | U9–U15 | 7 × HP EliteDesk 800 Mini (G2–G6) | 3D-printed 1U mount each |
 
+### Raspberry Pi hosts
+
+These are the Raspberry Pi boards in use (recorded 2026-12-05). All of
+them get power from the `r1-services` PoE switch through a PoE HAT. Their
+rack position is not verified.
+
+| Role | Board | RAM | Power | Address | Switch port | Status |
+| ---- | ----- | --- | ----- | ------- | ----------- | ------ |
+| Pi-hole (primary) | Raspberry Pi 5 | 4 GB | PoE HAT | `192.168.1.127` | `r1-services` port 2 | In use |
+| Home Assistant | Raspberry Pi 4 | 4 GB | PoE HAT | `192.168.40.33` | `r1-services` port 1 | In use |
+| Pi-hole (secondary) | Raspberry Pi 5 | 2 GB | PoE HAT, same model as the primary | TBD (VLAN 1) | TBD | Planned |
+| Pi-hole (secondary) | Raspberry Pi 5 | 2 GB | PoE HAT, same model as the primary | TBD (VLAN 1) | TBD | Planned |
+
+The two secondary Pi-hole hosts are backups for LAN DNS. Use the same
+board and PoE HAT as the primary, so that the OS image, the setup, and
+the mount are the same for all three. Use Nebula Sync to copy the
+primary's settings (including the `*.lab.pcenicni.dev` wildcard) to the
+secondaries. Give all three addresses to clients as DNS servers.
+
 > **Note:** The builder plan labels the U7 item only as "16". The cable
 > list shows that each of its ports has a switch side and a node side.
 > Thus, this document identifies it as a 16-port patch panel. Record the
@@ -329,10 +348,10 @@ Close each item, then remove it from this list.
    [Components](#components).
 2. **The EliteDesk generations are not known.** Record the generation
    of each node.
-3. **The Raspberry Pi model and role are not known.** Record the model
-   and the role of each board. The boards get power from the switch
-   only if they have a PoE HAT. Otherwise, they need a USB-C power
-   supply.
+3. **The rack position of the Raspberry Pi boards is not known.** The
+   model and role of each board in use is in
+   [Raspberry Pi hosts](#raspberry-pi-hosts). Record where each board
+   is, and whether the builder plan's eight boards exist.
 4. **NAS 1 and NAS 2 are outside Rack 1.** Record their rack. The Mac
    Mini is in [Rack 2](rack-2-nas.md).
 5. **Some devices from the old README port map are not in a rack yet.**
