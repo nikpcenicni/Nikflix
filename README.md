@@ -71,16 +71,18 @@ lists every Application with its namespace, URL, and login method.
 
 | VLAN | Purpose | Subnet |
 |---|---|---|
+| 1 | Infrastructure: UniFi devices, Pi-hole | `192.168.1.0/24` |
 | 10 | Management: Proxmox, Talos VMs, Kubernetes API, MetalLB, storage traffic | `192.168.10.0/24` |
-| 100 | Corosync (Proxmox cluster heartbeat) | `10.10.100.0/24` |
-| 1 | Default LAN: wired household devices, Pi-hole | `192.168.1.0/24` |
-| 20 | Wi-Fi (planned) | `192.168.20.0/24` |
-| 30 | IoT (planned) | `192.168.30.0/24` |
+| 20 | Primary: household devices | `192.168.20.0/24` |
+| 30 | IoT (planned, moves from VLAN 40) | `192.168.30.0/24` |
 | 40 | Guest (planned) | `192.168.40.0/24` |
+| 50 | Internal: interim NAS | `192.168.50.0/24` |
+| 60 | DMZ: internet-facing services | `192.168.60.0/24` |
+| 100 | Corosync (Proxmox cluster heartbeat) | `10.10.100.0/24` |
 
 All node-facing ports carry their VLAN **native (untagged)**. Tagged
 sub-interfaces do not work with this setup. The old storage VLAN (80) is
-retired.
+retired. See the [VLAN layout](https://pcenicni.dev/Nikflix/reference/networking/#vlan-layout).
 
 ### Node NICs
 
