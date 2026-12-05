@@ -521,7 +521,7 @@ proxy can reach every internal network today. That is the gap
 | `auth.nikflix.ca` | authentik (sign-in, password reset, account settings) | Traefik `192.168.10.240:80` → `authentik-server` | Through Nginx Proxy Manager. Users and the Helpdesk login use this name |
 | `help.nikflix.ca` | Frappe Helpdesk | Traefik `192.168.10.240:80` → `helpdesk:8080` | Through Nginx Proxy Manager. Login with authentik only: Frappe's password form is off |
 | `request.nikflix.ca` | Seerr | Traefik `192.168.10.240:80` → `seerr:5055` | Through Nginx Proxy Manager. Seerr's own login (Jellyfin accounts), no forward-auth |
-| `rewind.nikflix.ca` | Rewindarr | Traefik `192.168.10.240:80` → `rewindarr:8383` | Through Nginx Proxy Manager (to be published). Rewindarr's own sign-in, no forward-auth |
+| `rewind.nikflix.ca` | Rewindarr | Traefik `192.168.10.240:80` → `rewindarr:8383` | Through Nginx Proxy Manager (published 2026-12-05). Rewindarr's own sign-in, no forward-auth |
 | `nikflix.ca` (planned) | Jellyfin | Mac mini (`192.168.50.155`), port `8096` | Jellyfin handles its own login, so its apps keep working. The proxy does not add authentik forward-auth |
 
 ### Public cluster apps on nikflix.ca

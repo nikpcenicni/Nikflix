@@ -35,7 +35,7 @@ cluster, Longhorn, backups), see [Future stack](future/index.md#roadmap).
 
 <div class="step ok" markdown>
 ### Rewindarr moved to the cluster <span class="pill ok">Done</span> { data-toc-label="Rewindarr moved" }
-For users at `rewind.nikflix.ca` (public, once published) and
+For users at `rewind.nikflix.ca` (public since 2026-12-05) and
 `rewind.lab.pcenicni.dev`. Reads from the cluster Tracearr. See
 [Rewindarr](operations/media-stack.md#rewindarr).
 </div>
@@ -105,7 +105,6 @@ that access.
 | Tell users the new Jellyfin address `https://nikflix.ca`, and that passkeys must be registered again | — | — |
 | After 30–60 days, remove the `jellyfin.pcenicni.ca` alias (check Nginx Proxy Manager logs first) | Nginx Proxy Manager | [Public cluster apps](reference/networking.md#public-cluster-apps-on-nikflixca) |
 | Decide what happens to the legacy Seerr (it still uses the old Jellyfin address) | — | — |
-| Publish `rewind.nikflix.ca`: Cloudflare `A` record (DNS only), Nginx Proxy Manager host to `http://192.168.10.240:80`, Pi-hole record to `192.168.60.20`. Then point `rewind.pcenicni.ca` at it or remove it | Cloudflare, Nginx Proxy Manager, Pi-hole | [Rewindarr](operations/media-stack.md#rewindarr) |
 | Later, delete the stopped legacy Rewindarr container and its Komodo stack on the arrs VM (its config stays in `/mnt/config/rewindarr`) | arrs VM | [Rewindarr](operations/media-stack.md#rewindarr) |
 | Remove the public `tracearr.pcenicni.ca` host from Nginx Proxy Manager (Tracearr is LAN only now). Later, delete the stopped legacy Tracearr container and its volumes on `monitor`, and its Komodo stack | Nginx Proxy Manager, `monitor` | [Tracearr](operations/media-stack.md#tracearr) |
 
