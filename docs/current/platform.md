@@ -61,6 +61,7 @@ sequenceDiagram
     | **Prometheus** | Metrics from the cluster, ArgoCD, authentik, and Proxmox |
     | **Grafana** | Dashboards at `grafana.lab.pcenicni.dev` |
     | **Loki + Alloy** | Log collection from every pod |
+    | **SLA tracking** | Blackbox probes of every service once a minute, a separate 400-day Prometheus, and the **Uptime & SLA** Grafana dashboard |
     | **pve-exporter** | Proxmox metrics through a read-only API token |
     | **Headlamp** | Web UI for Kubernetes at `headlamp.lab.pcenicni.dev` |
 
@@ -88,4 +89,5 @@ which syncs by hand only.
 | App config and databases | `local-path` PVC on the VM's disk | <span class="pill wip">No</span> - see [DR](../operations/disaster-recovery.md) |
 | Media library and downloads | NFS from the NAS | On the NAS only |
 | Prometheus and Loki data | `local-path` | No (rebuildable) |
+| SLA history (400 days of probes) | `local-path` | No - lost if its node's VM disk is lost |
 | Declarative config | Git | Yes |

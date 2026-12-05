@@ -1,0 +1,70 @@
+# Dedicated Prometheus for the SLA dashboard, run by the prometheus-operator
+# that kube-prometheus-stack already installs.
+#
+# Why a second Prometheus: the main one keeps 3 days (it ingests ~6k
+# samples/s across ~200k series - 30 days of that would be ~20 GB). An SLA
+# needs months of history but only the blackbox probe results, so this one
+# scrapes ONLY the ServiceMonitors labelled `sla: "true"` (see
+# ../../values/blackbox-exporter-values.yaml), once a minute, and keeps
+# them for 400 days (~0.6 GB/year).
+#
+# Grafana reaches it through the `prometheus-sla` Service below (datasource
+# uid `prometheus-sla`, kube-prometheus-stack-values.yaml). Don't use the
+# operator's shared `prometheus-operated` Service: it selects every
+# Prometheus pod, this one included.
+apiVersion: monitoring.coreos.com/v1
+kind: Prometheus
+metadata:
+  name: sla
+  namespace: monitoring
+spec:
+  replicas: 1
+  # The main Prometheus's ServiceAccount already has the cluster-wide
+  # discovery RBAC this needs.
+  serviceAccountName: kube-prometheus-stack-prometheus
+  serviceMonitorSelector:
+    matchLabels:
+      sla: "true"
+  serviceMonitorNamespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: monitoring
+  # No pod monitors, probes or rules: nil selectors select nothing.
+  scrapeInterval: 60s
+  evaluationInterval: 60s
+  retention: 400d
+  retentionSize: 2500MB
+  # Same local-path permission workaround as the main Prometheus (see
+  # kube-prometheus-stack-values.yaml): hostPath volumes aren't chowned
+  # for the non-root user.
+  securityContext:
+    runAsUser: 0
+    runAsNonRoot: false
+    fsGroup: 0
+  resources:
+    requests:
+      cpu: 20m
+      memory: 96Mi
+    limits:
+      memory: 384Mi
+  storage:
+    volumeClaimTemplate:
+      spec:
+        storageClassName: local-path
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 3Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus-sla
+  namespace: monitoring
+spec:
+  selector:
+    app.kubernetes.io/name: prometheus
+    operator.prometheus.io/name: sla
+  ports:
+    - name: web
+      port: 9090
+      targetPort: 9090
