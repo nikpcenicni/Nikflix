@@ -1,14 +1,17 @@
 ---
-# Proxmox VE notifications to ntfy. See roles/notifications/tasks/main.yml.
+# Proxmox VE notifications to Gotify. See roles/notifications/tasks/main.yml.
 #
-#   NTFY_PROXMOX_TOKEN=tk_... ansible-playbook playbooks/notifications.yml
-#   (add -e ntfy_send_test=true to send a test message)
-- name: Send Proxmox notifications to ntfy
+#   GOTIFY_PROXMOX_TOKEN=... ansible-playbook playbooks/notifications.yml
+#   (add -e gotify_send_test=true to send a test message)
+#
+# The token: kubectl -n gotify get secret gotify-lab-tokens \
+#   -o jsonpath='{.data.PROXMOX}' | base64 -d
+- name: Send Proxmox notifications to Gotify
   hosts: noble
   gather_facts: false
   vars:
-    ntfy_url: https://ntfy.lab.pcenicni.dev
-    ntfy_proxmox_token: "{{ lookup('ansible.builtin.env', 'NTFY_PROXMOX_TOKEN') }}"
-    ntfy_send_test: false
+    gotify_url: https://gotify.lab.pcenicni.dev
+    gotify_proxmox_token: "{{ lookup('ansible.builtin.env', 'GOTIFY_PROXMOX_TOKEN') }}"
+    gotify_send_test: false
   roles:
     - notifications

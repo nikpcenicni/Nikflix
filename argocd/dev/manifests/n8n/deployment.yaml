@@ -114,6 +114,10 @@ spec:
               value: http://ntfy.ntfy.svc.cluster.local
             - name: NTFY_TOPIC
               value: lab-approvals
+            - name: GOTIFY_URL
+              value: http://gotify.gotify.svc.cluster.local
+            - name: GOTIFY_BRIDGE_URL
+              value: http://gotify-bridge.gotify.svc.cluster.local:8081
             - name: SEERR_URL
               value: http://seerr.media.svc.cluster.local:5055
             - name: SEERR_PUBLIC_URL
@@ -130,6 +134,10 @@ spec:
               valueFrom: {secretKeyRef: {name: n8n, key: AUTHENTIK_TOKEN}}
             - name: NTFY_TOKEN
               valueFrom: {secretKeyRef: {name: n8n, key: NTFY_TOKEN}}
+            - name: GOTIFY_APPROVALS_TOKEN
+              valueFrom: {secretKeyRef: {name: n8n, key: GOTIFY_APPROVALS_TOKEN}}
+            - name: GOTIFY_BRIDGE_TOKEN
+              valueFrom: {secretKeyRef: {name: n8n, key: GOTIFY_BRIDGE_TOKEN}}
             - name: SEERR_API_KEY
               valueFrom: {secretKeyRef: {name: n8n, key: SEERR_API_KEY}}
             - name: SEERR_WEBHOOK_SECRET

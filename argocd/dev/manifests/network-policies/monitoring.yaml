@@ -70,3 +70,22 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: homepage
+---
+# Notifications: post to Gotify in the cluster
+# (http://gotify.gotify.svc.cluster.local). See gotify.yaml.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-gotify-egress
+  namespace: monitoring
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: gotify
+      ports:
+        - port: 8080
+          protocol: TCP

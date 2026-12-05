@@ -52,35 +52,42 @@ grafana:
   # the grafana.ini ConfigMap/Secret otherwise. client_id isn't secret-shaped
   # enough to trip that lint, so it stays literal here.
   envFromSecret: grafana-oidc-secret
-  # NTFY_TOKEN for the ntfy contact point below (../manifests/secrets/grafana-ntfy.yaml).
+  # GOTIFY_TOKEN for the Gotify contact point below (../manifests/secrets/gotify-senders.yaml).
   envFromSecrets:
-    - name: grafana-ntfy
+    - name: grafana-gotify
   # Grafana alerting, provisioned (read-only in the UI): one contact point
-  # (ntfy, topic lab-alerts, ntfy's built-in Grafana template), the default
+  # (Gotify, application Grafana), the default
   # notification policy, and a starter set of rules. The chart passes
   # these through Helm's tpl, so Grafana's own {{ }} templates are
-  # escaped as {{`{{ ... }}`}}. ${NTFY_TOKEN} is expanded by Grafana from
-  # the environment. See ../../README.md "Notifications (ntfy)".
+  # escaped as {{`{{ ... }}`}}. ${GOTIFY_TOKEN} is expanded by Grafana from
+  # the environment. See ../../README.md "Notifications (Gotify)".
   alerting:
     contactpoints.yaml:
       apiVersion: 1
+      # The old ntfy contact point (provisioned before Gotify).
+      deleteContactPoints:
+        - orgId: 1
+          uid: ntfy-lab-alerts
       contactPoints:
         - orgId: 1
-          name: ntfy
+          name: gotify
           receivers:
-            - uid: ntfy-lab-alerts
+            # Gotify's /message takes the webhook's own "title" and
+            # "message" fields; the Grafana application's default priority
+            # (8) applies. gotify-bridge forwards it to every admin.
+            - uid: gotify-lab-alerts
               type: webhook
               disableResolveMessage: false
               settings:
-                url: http://ntfy.ntfy.svc.cluster.local/lab-alerts?template=grafana
+                url: http://gotify.gotify.svc.cluster.local/message
                 httpMethod: POST
                 authorization_scheme: Bearer
-                authorization_credentials: ${NTFY_TOKEN}
+                authorization_credentials: ${GOTIFY_TOKEN}
     policies.yaml:
       apiVersion: 1
       policies:
         - orgId: 1
-          receiver: ntfy
+          receiver: gotify
           group_by: [grafana_folder, alertname]
           group_wait: 30s
           group_interval: 5m

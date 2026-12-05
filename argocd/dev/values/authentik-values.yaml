@@ -124,6 +124,14 @@ global:
           name: authentik-ntfy
           key: NTFY_AUTHENTIK_TOKEN
           optional: true
+    # Gotify token of the lab application "authentik" for the
+    # notifications.yaml blueprint - SopsSecret ../manifests/secrets/gotify-senders.yaml.
+    - name: GOTIFY_AUTHENTIK_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: authentik-gotify-sender
+          key: GOTIFY_AUTHENTIK_TOKEN
+          optional: true
     # App password of the jellyfin-ldap bind account (Jellyfin LDAP
     # blueprint entries) - own SopsSecret
     # (../manifests/secrets/authentik-jellyfin-ldap.yaml).
@@ -2558,41 +2566,42 @@ additionalObjects:
         metadata:
           name: Nikflix - notifications to ntfy
         entries:
+          # Notifications to Gotify (application "authentik", forwarded to
+          # every admin by gotify-bridge): configuration errors, policy and
+          # property-mapping exceptions, system exceptions, update notices.
           - model: authentik_events.notificationwebhookmapping
-            id: mapping-ntfy-body
+            id: mapping-gotify-body
             identifiers:
-              name: "ntfy: message body"
+              name: "Gotify: message body"
             attrs:
-              name: "ntfy: message body"
+              name: "Gotify: message body"
               expression: |
                 sev = notification.severity
                 action = notification.event.action if notification.event else "notification"
                 return {
-                    "topic": "lab-auth",
                     "title": "authentik: " + action.replace("_", " "),
                     "message": notification.body or action,
-                    "priority": 4 if sev == "alert" else 3,
-                    "tags": ["rotating_light" if sev == "alert" else "warning"],
-                    "click": "https://auth.lab.pcenicni.dev/if/admin/#/events/log",
+                    "priority": 8 if sev == "alert" else 5,
+                    "extras": {"client::notification": {"click": {"url": "https://auth.lab.pcenicni.dev/if/admin/#/events/log"}}},
                 }
           - model: authentik_events.notificationwebhookmapping
-            id: mapping-ntfy-headers
+            id: mapping-gotify-headers
             identifiers:
-              name: "ntfy: auth header"
+              name: "Gotify: auth header"
             attrs:
-              name: "ntfy: auth header"
-              expression: !Format ["return {'Authorization': 'Bearer %s'}", !Env NTFY_AUTHENTIK_TOKEN]
+              name: "Gotify: auth header"
+              expression: !Format ["return {'Authorization': 'Bearer %s'}", !Env GOTIFY_AUTHENTIK_TOKEN]
           - model: authentik_events.notificationtransport
-            id: transport-ntfy
+            id: transport-gotify
             identifiers:
-              name: ntfy
+              name: gotify
             attrs:
-              name: ntfy
+              name: gotify
               mode: webhook
-              webhook_url: http://ntfy.ntfy.svc.cluster.local
+              webhook_url: http://gotify.gotify.svc.cluster.local/message
               send_once: true
-              webhook_mapping_body: !KeyOf mapping-ntfy-body
-              webhook_mapping_headers: !KeyOf mapping-ntfy-headers
+              webhook_mapping_body: !KeyOf mapping-gotify-body
+              webhook_mapping_headers: !KeyOf mapping-gotify-headers
           - model: authentik_policies_event_matcher.eventmatcherpolicy
             id: match-system-exception
             identifiers:
@@ -2610,7 +2619,7 @@ additionalObjects:
               policy_engine_mode: any
               destination_group: !Find [authentik_core.group, [name, "authentik Admins"]]
               transports:
-                - !KeyOf transport-ntfy
+                - !Find [authentik_events.notificationtransport, [name, gotify]]
           - model: authentik_policies.policybinding
             identifiers:
               target: !KeyOf rule-ntfy
@@ -2646,3 +2655,16 @@ additionalObjects:
             attrs:
               order: 40
               enabled: true
+          # The ntfy transport and its mappings (replaced by Gotify).
+          - model: authentik_events.notificationtransport
+            state: absent
+            identifiers:
+              name: ntfy
+          - model: authentik_events.notificationwebhookmapping
+            state: absent
+            identifiers:
+              name: "ntfy: message body"
+          - model: authentik_events.notificationwebhookmapping
+            state: absent
+            identifiers:
+              name: "ntfy: auth header"
