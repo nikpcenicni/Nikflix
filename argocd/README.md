@@ -194,6 +194,39 @@ Admins`/`Viewers`, and `Headlamp Admins` groups by hand in the authentik UI.
 The bootstrap `akadmin` superuser is seeded into each app's admin group
 automatically, so it has working admin access to every app from the start.
 
+### Who may sign in to what (application access)
+
+Every application is bound to groups in the blueprint (the
+`authentik_policies.policybinding` entries at the end of
+`system-apps.yaml`). A user in none of an app's groups is denied by
+authentik before the app sees them. Restrictive by default:
+
+| Applications | Groups that may sign in | Role inside the app comes from |
+|---|---|---|
+| Sonarr, Radarr (and anime), Prowlarr, Bazarr (and anime), qBittorrent, SABnzbd, Profilarr, Maintainerr, Seerr's proxy app, `media-stack`, Homepage, WireGuard UI, Vikunja | `authentik Admins`, `Lab Admins` | The app itself (forward-auth apps have no roles) |
+| ArgoCD | the above, plus `ArgoCD Admins`, `ArgoCD Viewers` | `argocd-rbac-cm` `policy.csv` (no default role) |
+| Grafana | the above, plus `Grafana Admins`, `Grafana Editors`, `Grafana Viewers` | `role_attribute_path` (Viewer if none matches) |
+| Harbor | the above, plus `Harbor Admins`, `Harbor Developers` | `Harbor Admins` is Harbor's admin group |
+| Headlamp, `k8s-human-access` | the above, plus `Headlamp Admins`, `Kubernetes Admins` | Kubernetes RBAC (`dev/manifests/oidc-rbac/`) |
+| Helpdesk | everyone (no binding, on purpose) | Helpdesk: new users are customers |
+
+- **`Lab Admins`** is the access group for the admin apps. Its members
+  are managed by hand (UI), not in the blueprint: a blueprint sets a
+  group's member list exactly on every apply (about hourly), which would
+  remove hand-added members. Being in `Lab Admins` lets you sign in; it
+  does not make you an admin inside ArgoCD, Grafana, Harbor or
+  Kubernetes. For that, add the user to the app's role group too.
+- **`authentik Admins`** (superuser) has only `akadmin`. It is on every
+  binding, so `akadmin` can never be locked out.
+- **`Legacy`** holds the groups copied from the legacy authentik (see
+  [authentik user migration](../docs/operations/authentik-user-migration.md)).
+  They grant nothing here. On 2026-12-05 the empty, duplicate and typo
+  groups were deleted (including `arrs`, which stored an arr password in
+  its attributes) and `ldapservice` was removed from `authentik Admins`.
+- To give someone access to an app: add them to `Lab Admins` (admin
+  apps) and, where it applies, to the app's role group. To add a new app:
+  add its bindings to the blueprint the same way.
+
 Grafana and ArgoCD are fully wired: both read the `groups` claim authentik's
 default `profile` scope mapping returns, from their own app-level OIDC
 config (`grafana.ini`'s `auth.generic_oauth` and `argocd-cm`'s
