@@ -479,9 +479,23 @@ SABnzbd (Config > Servers).
   and SABnzbd (category `tv`).
 - **Radarr** - root folder `/data/media/movies`; download clients
   qBittorrent and SABnzbd (category `movies`).
-- **Maintainerr** - connect Jellyfin, Sonarr, Radarr and Seerr in its
-  Settings, then write rules. Keep rules in "leaving soon"/test mode
-  until the library question above is settled.
+- **Maintainerr** - configured 2026-12-05 (stored in its own database on
+  its PVC, not in git):
+  - Media server: Jellyfin "Openflix" (`jellyfin.pcenicni.ca`), plus
+    Seerr (`pcenicni.ca`) and Tracearr - the *other* stack's, set by hand.
+  - Sonarr/Radarr: this cluster's (`Sonarr (dev)`, `Radarr (dev)`, in-cluster
+    Service URLs). They manage none of the Openflix library, so any
+    Sonarr/Radarr action would find nothing to act on.
+  - Rules, all **review only** (action *Do nothing*, Jellyfin conditions
+    only, collections not shown on the home screen):
+    - *Movies not watched in a year* - added > 365 days ago and never
+      played, or last played > 365 days ago.
+    - *Shows not watched in 6 months* / *Anime not watched in 6 months* -
+      added > 180 days ago with no episodes watched, or no episode watched
+      in 180 days.
+  - To start deleting: change a rule group's action and check its
+    collection's "delete after" (30 days). Deletes go through Sonarr/Radarr,
+    so they must be the instances that own the files.
 - **Prowlarr** - add Sonarr and Radarr as Applications. Add qBittorrent
   and SABnzbd as Download Clients. Point each entry at the target app's
   in-cluster Service address: `sonarr.media.svc.cluster.local:8989`,
