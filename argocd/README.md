@@ -139,7 +139,7 @@ groups:
 | `bazarr` | Helm chart `app-template` from the bjw-s chart repository, values in `dev/values/bazarr-values.yaml` | `media` | Subtitle automation - watches the Sonarr/Radarr libraries and fetches matching subtitles. See [Media stack](#media-stack). |
 | `cert-manager` | Helm chart `cert-manager` from the jetstack chart repository, values in `dev/values/cert-manager-values.yaml` | `cert-manager` | Issues and renews TLS certificates. Brought under GitOps at the chart version already running (`cert-manager-v1.21.0`) - see [Applications brought under GitOps](#applications-brought-under-gitops). `cluster-issuers` depends on this. Syncs with `ServerSideApply=true`, same annotation-size reasoning as `kube-prometheus-stack`. |
 | `headlamp` | Helm chart `headlamp` from the Headlamp chart repository, values in `dev/values/headlamp-values.yaml` | `headlamp` | Web-based Kubernetes dashboard. Brought under GitOps at the chart version already running (`headlamp-0.43.0`). SSO-wired against authentik - see [SSO / authentik](#sso--authentik) and [Cluster-wide OIDC / RBAC](#cluster-wide-oidc--rbac). Depends on the `headlamp-oidc` SopsSecret and `sops-secrets-operator` having synced first. |
-| `homepage` | Helm chart `app-template` from the bjw-s chart repository, values in `dev/values/homepage-values.yaml` | `homepage` | [Homepage](https://gethomepage.dev) - admin overview dashboard for every app in this cluster, grouped into sections (Media Requests, Arr Stack, Downloads, Monitoring, Platform) with live per-tile status widgets - see [Homepage](#homepage). Serves `dash.lab.pcenicni.dev`. Deliberately *not* the bare `lab.pcenicni.dev` apex: that single-label name was shadowed by the Pangolin `*.pcenicni.dev` wildcard CNAME in the public Cloudflare zone (Pangolin is now removed; delete that record), so unlike every other `*.lab.pcenicni.dev` host (which cleanly NXDOMAINs if a client's DNS ever slips off the pi-hole override), the apex would need a permanent placeholder record to avoid falling through to Pangolin - and that placeholder itself is publicly resolvable/proxied, so any client that queries public DNS for it even briefly gets routed to a live Cloudflare edge with nothing behind it (a 522), instead of just failing to resolve like its siblings. `dash.` avoids that whole failure class the same way the rest of the stack does. Behind the same domain-level `media-authentik-forward-auth` Middleware the media stack uses (cross-namespace reference), since it surfaces status/tokens for every other admin tool. Depends on `authentik-outpost` having synced first, same as the media stack. |
+| `homepage` | Helm chart `app-template` from the bjw-s chart repository, values in `dev/values/homepage-values.yaml` | `homepage` | [Homepage](https://gethomepage.dev) - admin overview dashboard for every app in this cluster, grouped into sections (Media Requests, Arr Stack, Downloads, Apps, Monitoring, Platform) with live per-tile status widgets - see [Homepage](#homepage). Serves `dash.lab.pcenicni.dev`. Deliberately *not* the bare `lab.pcenicni.dev` apex: that single-label name was shadowed by the Pangolin `*.pcenicni.dev` wildcard CNAME in the public Cloudflare zone (Pangolin is now removed; delete that record), so unlike every other `*.lab.pcenicni.dev` host (which cleanly NXDOMAINs if a client's DNS ever slips off the pi-hole override), the apex would need a permanent placeholder record to avoid falling through to Pangolin - and that placeholder itself is publicly resolvable/proxied, so any client that queries public DNS for it even briefly gets routed to a live Cloudflare edge with nothing behind it (a 522), instead of just failing to resolve like its siblings. `dash.` avoids that whole failure class the same way the rest of the stack does. Behind the same domain-level `media-authentik-forward-auth` Middleware the media stack uses (cross-namespace reference), since it surfaces status/tokens for every other admin tool. Depends on `authentik-outpost` having synced first, same as the media stack. |
 | `kube-prometheus-stack` | Helm chart `kube-prometheus-stack` from the Prometheus Community chart repository, values in `dev/values/kube-prometheus-stack-values.yaml` | `monitoring` | Metrics and dashboards. The chart installs Prometheus and Grafana. The dev cluster's values file disables Alertmanager and configures Grafana's `auth.generic_oauth` against authentik, mapping the `Grafana Admins`/`Grafana Editors`/`Grafana Viewers` authentik groups to Grafana's Admin/Editor/Viewer org roles. Syncs with `ServerSideApply=true` - the prometheus-operator CRDs this chart installs are too large for client-side apply's `last-applied-configuration` annotation (hits Kubernetes' 262144-byte annotation limit). |
 | `loki` | Helm chart `loki` from the Grafana chart repository, values in `dev/values/loki-values.yaml` | `monitoring` | Log storage. Loki stores the logs that Alloy sends to it. The dev cluster's values file sets single-binary mode with filesystem storage. |
 | `metallb` | Helm chart `metallb` from the official metallb chart repository, values in `dev/values/metallb-values.yaml` | `metallb-system` | Assigns LoadBalancer IPs on bare metal. Brought under GitOps at the chart version already running (`metallb-0.16.1`) - see [Applications brought under GitOps](#applications-brought-under-gitops). `metallb-pool` depends on this. Syncs with `ServerSideApply=true`. |
@@ -517,18 +517,19 @@ endpoint to exist.
 
 ### Config files
 
-Homepage has no database - its entire configuration is four YAML files it
-reads from `/app/config/`. `dev/values/homepage-values.yaml` defines all
-four inline, under `configMaps.homepage-config.data`, and mounts each one
+Homepage has no database - its entire configuration is four YAML files
+plus `custom.css`, read from `/app/config/`. `dev/values/homepage-values.yaml` defines all
+of them inline, under `configMaps.homepage-config.data`, and mounts each one
 individually via a `subPath` volumeMount instead of mounting the whole
 ConfigMap over `/app/config` - this keeps the rest of that directory part
 of the container's own writable filesystem layer, matching how Homepage
 expects to run:
 
-- **`settings.yaml`** - title, theme, and the `layout` block that defines
-  each section (group) shown on the dashboard and its column count.
+- **`settings.yaml`** - title, card/block styles, and the `layout` block
+  that defines each section (group) shown on the dashboard and its column
+  count. No fixed `theme`: it follows the viewer's light/dark preference.
 - **`services.yaml`** - one entry per section: Media Requests, Arr Stack,
-  Downloads, Monitoring, Platform. Every tile's `href` is the app's public
+  Downloads, Apps, Monitoring, Platform. Every tile's `href` is the app's public
   `*.lab.pcenicni.dev` hostname (what a human clicks), but every tile's
   `widget`/`siteMonitor` check target is the app's **in-cluster Service
   address** instead (what the Homepage pod itself queries) - the
@@ -537,10 +538,26 @@ expects to run:
   `headlamp`, so every other `*.lab.pcenicni.dev` host doesn't
   resolve from inside the cluster at all, only from the pi-hole wildcard
   on the LAN.
-- **`widgets.yaml`** - the header info widgets (search bar, date/time) -
-  no credentials, pure convenience.
-- **`bookmarks.yaml`** - static links that aren't cluster Applications
-  (currently just this repository on GitHub).
+- **`widgets.yaml`** - the header: a `~/nikflix` greeting styled as a
+  terminal prompt, date/time, and search - no credentials.
+- **`bookmarks.yaml`** - static links that aren't cluster Applications:
+  this repository, the docs site, the three Proxmox web UIs, and
+  pcenicni.dev.
+- **`custom.css`** - the theme (see below). The favicon
+  (`/images/favicon.svg`) is the same mark as pcenicni.dev, mounted from
+  the same ConfigMap.
+
+### Theme
+
+Styled after [pcenicni.dev](https://pcenicni.dev): the same CSS tokens as
+its `style.css` (GitHub-dark `#0d1117`/`#161b22`/`#30363d`, accent
+`#36bcf7`, and its light palette), Fira Code for names and headings, Inter
+for body text, `# group` headings with the hash in the accent colour, and
+cards whose border turns accent and lift 2px on hover. `custom.css` keys
+both palettes on the `html.dark`/`html.light` class Homepage sets. It
+targets Homepage's semantic classes (`service-name`, `service-group-name`,
+`service-block`, `bookmark-icon`, ...), so check them after a Homepage
+major upgrade.
 
 ### Live status widgets and their credentials
 
@@ -567,7 +584,12 @@ existing credential:
 - **Grafana** - a new Grafana service account (`homepage`, Viewer role)
   and token, created through Grafana's own HTTP API using the existing
   `grafana-admin-credentials` Secret (`kube-prometheus-stack`'s
-  `admin.existingSecret`).
+  `admin.existingSecret`). The tile no longer uses it: the grafana
+  widget's stats call (`/api/admin/stats`) needs Grafana *server* admin,
+  which no service account can hold, so it always returned 401/403. The
+  Grafana tile is now a `siteMonitor`, and the **Cluster** tile shows
+  nodes ready, CPU, memory and firing alerts straight from Prometheus
+  (`prometheusmetric` widget, no credential).
 - **authentik** - a new internal service-account user (`homepage`, no
   staff/superuser access) and API token, created through `ak shell` the
   same way [SSO: authentik forward-auth (domain
@@ -597,7 +619,7 @@ credential:
   then add `HOMEPAGE_VAR_QBITTORRENT_USERNAME`/
   `HOMEPAGE_VAR_QBITTORRENT_PASSWORD`.
 
-Profilarr and Headlamp also use the `siteMonitor` fallback,
+Profilarr, Headlamp, Vikunja, openGym, Harbor and the WireGuard UI also use the `siteMonitor` fallback,
 for a different reason: none of them have a Homepage widget type at all
 (https://gethomepage.dev/widgets/) rather than a missing credential.
 
