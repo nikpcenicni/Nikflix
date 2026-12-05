@@ -405,6 +405,21 @@ on the admin Mac).
   | `lab-requests` | Seerr |
   | `lab-proxmox` | Proxmox VE (backups, updates, fencing) |
 
+- **Grafana alerting** is provisioned in
+  `dev/values/kube-prometheus-stack-values.yaml` (`grafana.alerting`):
+  contact point `ntfy` (webhook to `lab-alerts?template=grafana`, token
+  from the `grafana-ntfy` SopsSecret), the default policy (group by folder
+  and alert name, repeat every 4 hours), and the *Lab alerts* rules:
+
+  | Rule | Fires when |
+  |---|---|
+  | Service down | An SLA uptime probe (`probe_success`, SLA Prometheus) fails for 5 minutes |
+  | Kubernetes node not ready | A node is not Ready for 5 minutes |
+  | Pod restarting repeatedly | A pod restarts more than 3 times in 15 minutes |
+  | Disk almost full | A node filesystem has less than 10% free for 15 minutes |
+  | Proxmox node down | `pve_up` for a Proxmox node is 0 for 5 minutes |
+
+  Provisioned alerting is read-only in the Grafana UI: change it in git.
 - **In cluster**, apps publish to `http://ntfy.ntfy.svc.cluster.local`;
   the `allow-ntfy-egress` NetworkPolicies let `argocd`, `authentik` and
   `media` reach it (`monitoring` allows all egress).

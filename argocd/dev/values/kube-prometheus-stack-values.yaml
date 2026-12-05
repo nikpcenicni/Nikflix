@@ -52,6 +52,178 @@ grafana:
   # the grafana.ini ConfigMap/Secret otherwise. client_id isn't secret-shaped
   # enough to trip that lint, so it stays literal here.
   envFromSecret: grafana-oidc-secret
+  # NTFY_TOKEN for the ntfy contact point below (../manifests/secrets/grafana-ntfy.yaml).
+  envFromSecrets:
+    - name: grafana-ntfy
+  # Grafana alerting, provisioned (read-only in the UI): one contact point
+  # (ntfy, topic lab-alerts, ntfy's built-in Grafana template), the default
+  # notification policy, and a starter set of rules. The chart passes
+  # these through Helm's tpl, so Grafana's own {{ }} templates are
+  # escaped as {{`{{ ... }}`}}. ${NTFY_TOKEN} is expanded by Grafana from
+  # the environment. See ../../README.md "Notifications (ntfy)".
+  alerting:
+    contactpoints.yaml:
+      apiVersion: 1
+      contactPoints:
+        - orgId: 1
+          name: ntfy
+          receivers:
+            - uid: ntfy-lab-alerts
+              type: webhook
+              disableResolveMessage: false
+              settings:
+                url: http://ntfy.ntfy.svc.cluster.local/lab-alerts?template=grafana
+                httpMethod: POST
+                authorization_scheme: Bearer
+                authorization_credentials: ${NTFY_TOKEN}
+    policies.yaml:
+      apiVersion: 1
+      policies:
+        - orgId: 1
+          receiver: ntfy
+          group_by: [grafana_folder, alertname]
+          group_wait: 30s
+          group_interval: 5m
+          repeat_interval: 4h
+    rules.yaml:
+      apiVersion: 1
+      groups:
+        - orgId: 1
+          name: lab
+          folder: Lab alerts
+          interval: 1m
+          rules:
+            - uid: lab-service-down
+              title: Service down
+              condition: C
+              for: 5m
+              noDataState: OK
+              execErrState: Error
+              labels:
+                severity: critical
+              annotations:
+                summary: "{{`{{ $labels.service }}`}} is down"
+                description: "The {{`{{ $labels.service }}`}} uptime probe ({{`{{ $labels.tier }}`}}) has failed for 5 minutes."
+              data:
+                - refId: A
+                  relativeTimeRange: {from: 300, to: 0}
+                  datasourceUid: prometheus-sla
+                  model:
+                    refId: A
+                    expr: min by (service, tier) (probe_success)
+                    instant: true
+                - refId: C
+                  datasourceUid: __expr__
+                  model:
+                    refId: C
+                    type: threshold
+                    expression: A
+                    conditions:
+                      - evaluator: {type: lt, params: [1]}
+            - uid: lab-k8s-node-not-ready
+              title: Kubernetes node not ready
+              condition: C
+              for: 5m
+              noDataState: Alerting
+              execErrState: Error
+              labels:
+                severity: critical
+              annotations:
+                summary: "{{`{{ $labels.node }}`}} is not ready"
+              data:
+                - refId: A
+                  relativeTimeRange: {from: 300, to: 0}
+                  datasourceUid: prometheus
+                  model:
+                    refId: A
+                    expr: min by (node) (kube_node_status_condition{condition="Ready",status="true"})
+                    instant: true
+                - refId: C
+                  datasourceUid: __expr__
+                  model:
+                    refId: C
+                    type: threshold
+                    expression: A
+                    conditions:
+                      - evaluator: {type: lt, params: [1]}
+            - uid: lab-pod-crashlooping
+              title: Pod restarting repeatedly
+              condition: C
+              for: 0s
+              noDataState: OK
+              execErrState: Error
+              labels:
+                severity: warning
+              annotations:
+                summary: "{{`{{ $labels.namespace }}`}}/{{`{{ $labels.pod }}`}} restarted more than 3 times in 15 minutes"
+              data:
+                - refId: A
+                  relativeTimeRange: {from: 900, to: 0}
+                  datasourceUid: prometheus
+                  model:
+                    refId: A
+                    expr: sum by (namespace, pod) (increase(kube_pod_container_status_restarts_total[15m]))
+                    instant: true
+                - refId: C
+                  datasourceUid: __expr__
+                  model:
+                    refId: C
+                    type: threshold
+                    expression: A
+                    conditions:
+                      - evaluator: {type: gt, params: [3]}
+            - uid: lab-disk-almost-full
+              title: Disk almost full
+              condition: C
+              for: 15m
+              noDataState: OK
+              execErrState: Error
+              labels:
+                severity: warning
+              annotations:
+                summary: "{{`{{ $labels.instance }}`}} {{`{{ $labels.mountpoint }}`}} has less than 10% free"
+              data:
+                - refId: A
+                  relativeTimeRange: {from: 900, to: 0}
+                  datasourceUid: prometheus
+                  model:
+                    refId: A
+                    expr: min by (instance, mountpoint) (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs"})
+                    instant: true
+                - refId: C
+                  datasourceUid: __expr__
+                  model:
+                    refId: C
+                    type: threshold
+                    expression: A
+                    conditions:
+                      - evaluator: {type: lt, params: [0.1]}
+            - uid: lab-proxmox-node-down
+              title: Proxmox node down
+              condition: C
+              for: 5m
+              noDataState: Alerting
+              execErrState: Error
+              labels:
+                severity: critical
+              annotations:
+                summary: "Proxmox {{`{{ $labels.id }}`}} is down"
+              data:
+                - refId: A
+                  relativeTimeRange: {from: 300, to: 0}
+                  datasourceUid: prometheus
+                  model:
+                    refId: A
+                    expr: min by (id) (pve_up{id=~"node/.*"})
+                    instant: true
+                - refId: C
+                  datasourceUid: __expr__
+                  model:
+                    refId: C
+                    type: threshold
+                    expression: A
+                    conditions:
+                      - evaluator: {type: lt, params: [1]}
   grafana.ini:
     server:
       root_url: https://grafana.lab.pcenicni.dev
