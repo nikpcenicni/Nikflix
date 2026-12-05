@@ -185,9 +185,22 @@ n8n works on tickets as the Helpdesk agent `n8n@example.com` (API
 key only, no mailbox). The helpdesk-directory-sync CronJob keeps both in
 place, so they come back by themselves after a site rebuild.
 
-The first time you open `n8n.lab.pcenicni.dev`, n8n asks you to create
-its owner account. That login is only for the editor: approvals do not
-need it.
+**Signing in to the n8n editor:** after the authentik login
+(forward-auth), n8n asks for its own login. The owner is the authentik
+admin, `akadmin@lab.pcenicni.dev`, set from environment variables on
+every start. Its password is `N8N_OWNER_PASSWORD` in the n8n SopsSecret:
+
+```sh
+SOPS_AGE_KEY_FILE=~/.config/sops/age/keys.txt \
+  sops -d argocd/dev/manifests/secrets/n8n.yaml | grep N8N_OWNER_PASSWORD
+```
+
+To change it, change both `N8N_OWNER_PASSWORD` and its bcrypt hash
+`N8N_INSTANCE_OWNER_PASSWORD_HASH` (`sops argocd/dev/manifests/secrets/n8n.yaml`).
+A password changed in the n8n editor is reset at the next restart.
+n8n's own OIDC login (single sign-on with authentik) needs an n8n
+Enterprise licence, which this instance does not have. Approvals do not
+need the n8n login at all.
 
 ## Carry out a request by hand
 
