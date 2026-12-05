@@ -57,8 +57,8 @@ the password prompt on a node that already has key-based SSH access.
   `fail2ban`, and `auditd`.
 - **`network`** (used by `network.yml`) — configures the corosync
   network on `nic0` and removes the retired storage network on `nic2`
-  (its config, naming rule, address, and the installer's placeholder
-  lines for retired NICs in `/etc/network/interfaces`).
+  (its VLAN 80 config and address). The USB adapter stays as `nic2`,
+  pinned by MAC through `pve_nic_mac_overrides`, with no address.
   If a host sets `pve_nic_mac_overrides` (for example
   `{nic1: "aa:bb:cc:dd:ee:ff"}` after a network interface controller
   (NIC) swap), this role writes a `50-pmx-<name>.link` file that pins
