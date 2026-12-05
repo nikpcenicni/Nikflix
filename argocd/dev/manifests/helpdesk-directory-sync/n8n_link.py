@@ -10,8 +10,9 @@ so they come back by themselves after a site rebuild):
         The address is not a mailbox (example.com is reserved): nothing can be delivered to it.
   Webhook  "n8n: ..."  (WEBHOOKS below), all with the shared secret in
         the X-Nikflix-Secret header:
-          - one per request template: a new ticket with that template
-            POSTs {"ticket", "template"}; n8n reads the ticket itself;
+          - one per request template: a new ticket with that template,
+            or with nf_request_type set to it, POSTs {"ticket", "template"};
+            n8n reads the ticket itself;
           - "Ticket reply" and "Ticket status": an agent reply, or a ticket
             set to Resolved / Closed, so n8n can notify the requester on
             their personal ntfy topic.
@@ -28,11 +29,20 @@ SITE = os.environ["FRAPPE_SITE"]
 N8N_URL = "http://n8n.n8n.svc.cluster.local:5678/webhook/"
 USER = "n8n@example.com"
 TICKET_JSON = '{"ticket": {{ doc.name | tojson }}, "template": {{ doc.template | tojson }}}'
+
+
+def request(template):
+    """A request ticket: made with that template (agent desk), or on the
+    portal's Default form with nf_request_type set to it
+    (scripts/helpdesk/request_templates.py)."""
+    return f"doc.template == {template!r} or doc.get('nf_request_type') == {template!r}"
+
+
 # name -> (doctype, event, condition, n8n webhook path, JSON body)
 WEBHOOKS = {
-    "n8n: Invite a new user": ("HD Ticket", "after_insert", "doc.template == 'Invite a new user'",
+    "n8n: Invite a new user": ("HD Ticket", "after_insert", request("Invite a new user"),
                                "helpdesk-invite-user", TICKET_JSON),
-    "n8n: Family group change": ("HD Ticket", "after_insert", "doc.template == 'Family group change'",
+    "n8n: Family group change": ("HD Ticket", "after_insert", request("Family group change"),
                                  "helpdesk-family-group", TICKET_JSON),
     # Personal notifications (ntfy topic u-<username>): agent replies, and
     # tickets set to Resolved or Closed.

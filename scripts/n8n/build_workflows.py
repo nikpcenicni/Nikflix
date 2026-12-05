@@ -82,7 +82,8 @@ const ticketFromWebhook = async (template) => {
     throw new Error('Webhook secret does not match: request ignored');
   }
   const t = await getTicket(String((req.body || {}).ticket || ''));
-  return t.template === template ? t : null;
+  // Portal tickets keep template "Default" and name the request in nf_request_type.
+  return t.template === template || t.nf_request_type === template ? t : null;
 };
 // Ends a request that timed out or was denied. Returns true if it did.
 const endIfNotApproved = async (r, what) => {
