@@ -60,3 +60,21 @@ spec:
     - ports:
         - port: 443
           protocol: TCP
+---
+# wg-easy runs with hostNetwork, so the wireguard-main Service resolves to
+# a node IP rather than a pod - namespaceSelector rules never match it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-wireguard-ui-egress
+  namespace: homepage
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 192.168.10.0/24
+      ports:
+        - port: 51821
+          protocol: TCP
