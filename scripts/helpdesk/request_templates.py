@@ -135,7 +135,8 @@ CUSTOM_FIELDS = [
          depends_on=shown_for(INVITE, FAMILY)),
     dict(fieldname="nf_new_family_group", fieldtype="Data", label="New family group name",
          insert_after="nf_family_group",
-         description="Only for a new group. For example: Smith.",
+         description="If the family has no group yet. For example: Smith. "
+                     "Leave empty and we name it after the family contact.",
          depends_on=shown_for(FAMILY)),
     dict(fieldname="nf_family_contact", fieldtype="Link", options="NF Account",
          label="Family contact", insert_after="nf_new_family_group",

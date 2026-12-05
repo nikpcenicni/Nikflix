@@ -144,7 +144,15 @@ sequenceDiagram
 | Request | Approve does | Deny does |
 |---|---|---|
 | Invite a new user | Creates the account (type *Internal*), adds it to **Jellyfin Users** and to the family group, emails a set-password link (valid 7 days), writes the username on the ticket, replies, sets the ticket to *Resolved* | Replies "not approved" with your message, sets the ticket to *Closed* |
-| Family group change | Creates the group, adds or removes the picked people, sets the family contact, replies, sets *Resolved* | Same as above |
+| Family group change | Creates the group if it does not exist yet (except to remove people), adds or removes the picked people, sets the family contact, replies, sets *Resolved* | Same as above |
+
+**A family group that does not exist yet** is created on approval, for
+every change except *Remove people*. Its name is, in this order: the
+*Family group name* you type in the approval form, the group picked on
+the ticket, *New family group name* on the ticket, or a suggestion from
+the family contact's surname (or the first person's), for example
+`Family - Smith`. A suggested name shows with ⚠ in the push and the form.
+If the name you type is a group that exists, n8n uses that group.
 
 - **No answer in 7 days:** the form expires. n8n comments on the ticket,
   sends an "Expired" push, and leaves the ticket open for you.
