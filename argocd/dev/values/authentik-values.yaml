@@ -1705,6 +1705,14 @@ additionalObjects:
                    bright accent is hard to read), white on the darker light-mode accent. */
                 .pf-c-button.pf-m-primary { font-weight: 600; color: var(--nf-accent-ink) !important; background-color: var(--nf-accent) !important; }
                 .pf-c-button.pf-m-primary:hover, .pf-c-button.pf-m-primary:focus { background-color: var(--nf-accent-2) !important; color: var(--nf-accent-ink) !important; }
+                /* Language picker: authentik forces it white (it assumes a dark photo
+                   behind it); use the theme's text colour so it reads in light mode. */
+                [part="locale-select"], [part="locale-select"].style-scope {
+                  --ak-c-flow-executor__locale-select--Color: var(--nf-text) !important;
+                  --ak-c-locale-select--label--Color: var(--nf-text) !important;
+                  --ak-global--BackgroundContrastFilter: none !important;
+                  color: var(--nf-text) !important;
+                }
                 .pf-c-login__footer, .pf-c-list.pf-m-inline a { color: var(--nf-muted); font-family: var(--nf-mono); font-size: 0.85rem; }
           # ---- nikflix.ca brand ----------------------------------------
           # auth.nikflix.ca is the same authentik (same users, apps and
