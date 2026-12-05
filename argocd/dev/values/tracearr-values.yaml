@@ -18,9 +18,9 @@
 
 controllers:
   main:
-    # 0 until the legacy data is copied into the PVC: started on an empty
-    # PVC, Tracearr would create a new, empty database.
-    replicas: 0
+    # The PVC holds the legacy data (copied 2026-12-05). Never start this
+    # on an empty PVC by mistake: Tracearr would create a new database.
+    replicas: 1
     strategy: Recreate
     containers:
       main:
