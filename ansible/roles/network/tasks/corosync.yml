@@ -21,6 +21,9 @@
   ansible.builtin.command: "ip -br addr show nic0"
   register: corosync_iface_state
   changed_when: false
+  # Read-only, so it also runs in --check mode (otherwise the until test
+  # has no output and the dry run fails).
+  check_mode: false
   # Link negotiation on the physical NIC can take a couple of seconds after
   # ifreload brings it up, so retry rather than failing on first check.
   until: "'UP' in corosync_iface_state.stdout"

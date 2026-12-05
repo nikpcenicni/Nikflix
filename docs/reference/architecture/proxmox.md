@@ -109,7 +109,10 @@ carry only one native VLAN, one network had to merge into another:
   traffic.
 
 The `network` role removes the old `nic2` configuration from any node
-that still has it (`roles/network/tasks/retire_storage.yml`).
+that still has it (`roles/network/tasks/retire_storage.yml`), including
+the installer's `iface nic2 inet manual` and `iface enx<MAC> inet manual`
+placeholders. For the corosync switch port settings, see
+[Networking: Set the corosync switch ports](../networking.md#set-the-corosync-switch-ports).
 
 ## Physical switching
 
