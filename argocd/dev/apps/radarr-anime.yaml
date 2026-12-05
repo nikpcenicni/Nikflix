@@ -1,0 +1,31 @@
+# Radarr (anime) - a dedicated Radarr instance for anime movies, separate from
+# ../apps/radarr.yaml. Values in ../values/radarr-anime-values.yaml.
+# TRaSH Guides recommend a separate instance for anime: anime needs its own
+# release groups, custom formats and naming, which conflict with the
+# regular profiles. See ../../README.md's "Media stack" section.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: radarr-anime
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://bjw-s-labs.github.io/helm-charts
+      chart: app-template
+      targetRevision: 5.0.1
+      helm:
+        valueFiles:
+          - $values/argocd/dev/values/radarr-anime-values.yaml
+    - repoURL: https://github.com/nikpcenicni/Nikflix.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: media
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

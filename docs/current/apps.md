@@ -54,6 +54,8 @@ on `local-path`. Media and downloads are NFS from `192.168.50.105`.
 | maintainerr | Rule-based library cleanup (Jellyfin, Seerr, Sonarr, Radarr) | `maintainerr.` | forward-auth |
 | sonarr | TV | `sonarr.` | forward-auth |
 | radarr | Movies | `radarr.` | forward-auth |
+| sonarr-anime | Anime series | `sonarr-anime.` | forward-auth |
+| radarr-anime | Anime movies | `radarr-anime.` | forward-auth |
 | prowlarr | Indexers | `prowlarr.` | forward-auth |
 | qbittorrent | Torrents, through a gluetun PIA VPN sidecar | `qbittorrent.` | forward-auth |
 | sabnzbd | Usenet | `sabnzbd.` | forward-auth |
