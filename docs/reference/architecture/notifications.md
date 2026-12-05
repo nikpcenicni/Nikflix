@@ -51,6 +51,17 @@ flowchart LR
 Users who never open the setup page get nothing: the bridge has no
 application to send to. Admins only get lab alerts after they set up too.
 
+!!! note "Setup first, and several sign-ins"
+    - **Do `/setup` before the first app sign-in.** Tell users to open
+      `notify.nikflix.ca/setup` before they sign in to the Gotify or
+      iGotify app for the first time. The setup page creates their
+      *Nikflix* application, which is where everything arrives.
+    - **Several sign-ins are normal.** The setup page, the app and the web
+      UI each run their own authentik sign-in, and Gotify asks authentik
+      to always show the sign-in form (`GOTIFY_OIDC_PROMPT` defaults to
+      `login`). So users may sign in two or three times, sometimes twice
+      in a row, before it completes. The Help Desk article says so.
+
 ## Lab senders
 
 | Gotify application (user `lab`) | Sender | Default priority |
