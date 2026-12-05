@@ -249,11 +249,15 @@ See [Raspberry Pi hosts](../hardware/rack-1-compute.md#raspberry-pi-hosts).
       the firewall zones.
 - [ ] **Delete the Pangolin `*.pcenicni.dev` wildcard CNAME** in
       Cloudflare. A dangling wildcard allows a subdomain takeover.
-- [ ] **Publish `auth`, `help` and `request.nikflix.ca`** (see
+- [x] **Publish `auth`, `help` and `request.nikflix.ca`** (2026-12-05, see
       [Public cluster apps on nikflix.ca](networking.md#public-cluster-apps-on-nikflixca)):
       Cloudflare `A` records (DNS only), three Nginx Proxy Manager proxy
       hosts to `http://192.168.10.240:80`, and three Pi-hole local records
-      to `192.168.60.20`. Then switch Helpdesk's login and site URL.
+      to `192.168.60.20`. Helpdesk's login and site URL and Seerr's
+      application URL are switched.
+- [ ] Turn on **Force SSL** for the three `nikflix.ca` proxy hosts in
+      Nginx Proxy Manager, and add Pi-hole local records for `help` and
+      `request.nikflix.ca` (only `auth` has one).
 - [ ] **Publish Jellyfin at `nikflix.ca`** (see
       [Inbound from the internet](networking.md#inbound-from-the-internet)):
       add a proxy host on Nginx Proxy Manager, the firewall rule once the
