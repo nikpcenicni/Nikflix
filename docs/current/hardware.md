@@ -8,13 +8,13 @@ elevation, switch port maps, patch panels, and cable schedule: see
 
 ## Compute
 
-| Host | Role | CPU / RAM | NICs | Status |
-|---|---|---|---|---|
-| helium | Proxmox node 1 (cluster founder) | 6 cores / 15.5 GiB | 1GbE + 2.5GbE onboard, 2.5GbE USB | <span class="pill ok">Running</span> |
-| neon | Proxmox node 3 | 6 cores / 15.5 GiB | same | <span class="pill ok">Running</span> |
-| argon | Proxmox node 2 | 6 cores / 15.5 GiB | same | <span class="pill ok">Running</span> |
-| krypton, xenon, radon | Future worker nodes | - | same layout | <span class="pill plan">Planned</span> |
-| Mac Mini | Jellyfin media server (hardware transcoding) | - | 1 | <span class="pill ok">Running</span> |
+| Host | Role | Location | CPU / RAM | NICs | Status |
+|---|---|---|---|---|---|
+| helium | Proxmox node 1 (cluster founder) | [Rack 1, U9](../hardware/rack-1-compute.md) | 6 cores / 15.5 GiB | 1GbE + 2.5GbE onboard, 2.5GbE USB | <span class="pill ok">Running</span> |
+| neon | Proxmox node 3 | [Rack 1, U10](../hardware/rack-1-compute.md) | 6 cores / 15.5 GiB | same | <span class="pill ok">Running</span> |
+| argon | Proxmox node 2 | [Rack 1, U11](../hardware/rack-1-compute.md) | 6 cores / 15.5 GiB | same | <span class="pill ok">Running</span> |
+| krypton, xenon, radon | Future worker nodes | - | - | same layout | <span class="pill plan">Planned</span> |
+| Mac Mini | Jellyfin media server (hardware transcoding) | [Rack 2, U1–U2](../hardware/rack-2-nas.md) | - | 1 | <span class="pill ok">Running</span> |
 
 Node IDs follow join order, not the naming order. helium is node 1, argon
 node 2, and neon node 3.
