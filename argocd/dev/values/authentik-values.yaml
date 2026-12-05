@@ -1412,6 +1412,20 @@ additionalObjects:
               enabled: true
               negate: false
               timeout: 30
+          # Rewind: a link tile to the public Rewindarr (rewind.nikflix.ca),
+          # like Requests below: no provider, no binding, shown to everyone.
+          - model: authentik_core.application
+            id: application-rewind
+            identifiers:
+              slug: rewind
+            attrs:
+              name: Rewind
+              slug: rewind
+              group: Apps
+              meta_launch_url: "https://rewind.nikflix.ca"
+              meta_description: "Your watch statistics and yearly rewind"
+              open_in_new_tab: false
+              policy_engine_mode: any
           # Requests: a link tile to the public Seerr (request.nikflix.ca).
           # No provider (Seerr has its own login) and no binding, so every
           # user sees it - on auth.nikflix.ca too, unlike the lab apps.

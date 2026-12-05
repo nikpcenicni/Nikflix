@@ -522,6 +522,34 @@ Tracearr migrates its database when a new version starts, so:
 The legacy container on `monitor` is stopped, not deleted, with its
 volumes, as a fallback.
 
+## Rewindarr
+
+Rewindarr shows each user their own watch statistics and a yearly
+"rewind". It is the page users get (not Tracearr). It came from the
+legacy stack (Komodo, arrs VM) on 2026-12-05 with its config.
+
+| | Value |
+|---|---|
+| Addresses | `https://rewind.nikflix.ca` (public, through Nginx Proxy Manager; `argocd/dev/manifests/ingress-apps/public-nikflix-ca.yaml`) and `https://rewind.lab.pcenicni.dev` (LAN). Rewindarr's own sign-in, no forward-auth |
+| Image | `ghcr.io/raunot/rewindarr:latest@sha256:d61b7391…` (the legacy copy's image, pinned) |
+| Config | One PVC (`rewindarr`, `local-path` on `talos-dev-worker-neon`) at `/app/config`: `settings.json`, `auth-secret` (sign-in secret), caches. Owner 1000:100 (`PUID`/`PGID`) |
+| Statistics source | Tracearr, `http://tracearr.media.svc.cluster.local:3000`, the same API key and server ID as before |
+| Jellyfin | `https://nikflix.ca` |
+| Seerr | `https://request.nikflix.ca`, with the cluster Seerr's API key |
+| `NEXT_PUBLIC_SITE_URL` | `https://rewind.nikflix.ca` (sign-in redirects go there) |
+
+The three connection URLs were changed in `settings.json` during the copy
+(they pointed at the legacy Tracearr, Jellyfin and Seerr). Change them
+later in Rewindarr's admin settings.
+
+To publish `rewind.nikflix.ca` (by hand, the same as `request.nikflix.ca`):
+a Cloudflare `A` record (DNS only), a Nginx Proxy Manager proxy host to
+`http://192.168.10.240:80` (WebSockets, Force SSL, HSTS, Let's Encrypt),
+and a Pi-hole record to `192.168.60.20`.
+
+The legacy container on the arrs VM is stopped (restart policy `no`), not
+deleted.
+
 ## Homepage
 
 Every media app has a Homepage tile with a live widget. The API keys are

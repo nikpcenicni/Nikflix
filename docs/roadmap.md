@@ -22,7 +22,7 @@ cluster, Longhorn, backups), see [Future stack](future/index.md#roadmap).
 | Identity (authentik 2026.11) | <span class="pill ok">Done</span> | 51 users migrated from the legacy authentik. Every app restricted to groups. App list grouped (Media, Admin, Apps); lab apps hidden on `auth.nikflix.ca`. Single-page login, password reset by email, pcenicni.dev and Nikflix branding |
 | Jellyfin logins | <span class="pill ok">Done</span> | Jellyfin's LDAP plugin uses the cluster's LDAP outpost (`ldaps://ldap.lab.pcenicni.dev:636`, LAN only) |
 | Public access | <span class="pill wip">In progress</span> | `nikflix.ca` (Jellyfin), `auth`, `help` and `request.nikflix.ca` through Nginx Proxy Manager in the DMZ. The old `jellyfin.pcenicni.ca` still works as an alias. Legacy services still on `*.pcenicni.ca` |
-| Media stack | <span class="pill wip">In progress</span> | Sonarr, Radarr and Bazarr (each with an anime instance), Prowlarr, Profilarr, qBittorrent (VPN), SABnzbd, Seerr with the anime request router, Maintainerr, Tracearr (moved from the legacy stack 2026-12-05). Not downloading yet: no indexers, no Usenet provider |
+| Media stack | <span class="pill wip">In progress</span> | Sonarr, Radarr and Bazarr (each with an anime instance), Prowlarr, Profilarr, qBittorrent (VPN), SABnzbd, Seerr with the anime request router, Maintainerr, Tracearr and Rewindarr (both moved from the legacy stack 2026-12-05). Not downloading yet: no indexers, no Usenet provider |
 | Notifications | <span class="pill ok">Done</span> | ntfy at `ntfy.lab.pcenicni.dev`: Grafana alerts, ArgoCD, authentik, media apps, Proxmox |
 | Monitoring | <span class="pill ok">Done</span> | Prometheus, Grafana (SSO), alert rules to ntfy |
 | Network (UniFi) | <span class="pill wip">In progress</span> | VLANs, DHCP reservations and device names are correct. All VLANs are still in one firewall zone |
@@ -32,6 +32,13 @@ cluster, Longhorn, backups), see [Future stack](future/index.md#roadmap).
 ## Recently finished
 
 <div class="nf-timeline" markdown>
+
+<div class="step ok" markdown>
+### Rewindarr moved to the cluster <span class="pill ok">Done</span> { data-toc-label="Rewindarr moved" }
+For users at `rewind.nikflix.ca` (public, once published) and
+`rewind.lab.pcenicni.dev`. Reads from the cluster Tracearr. See
+[Rewindarr](operations/media-stack.md#rewindarr).
+</div>
 
 <div class="step ok" markdown>
 ### Tracearr moved to the cluster <span class="pill ok">Done</span> { data-toc-label="Tracearr moved" }
@@ -98,6 +105,8 @@ that access.
 | Tell users the new Jellyfin address `https://nikflix.ca`, and that passkeys must be registered again | — | — |
 | After 30–60 days, remove the `jellyfin.pcenicni.ca` alias (check Nginx Proxy Manager logs first) | Nginx Proxy Manager | [Public cluster apps](reference/networking.md#public-cluster-apps-on-nikflixca) |
 | Decide what happens to the legacy Seerr (it still uses the old Jellyfin address) | — | — |
+| Publish `rewind.nikflix.ca`: Cloudflare `A` record (DNS only), Nginx Proxy Manager host to `http://192.168.10.240:80`, Pi-hole record to `192.168.60.20`. Then point `rewind.pcenicni.ca` at it or remove it | Cloudflare, Nginx Proxy Manager, Pi-hole | [Rewindarr](operations/media-stack.md#rewindarr) |
+| Later, delete the stopped legacy Rewindarr container and its Komodo stack on the arrs VM (its config stays in `/mnt/config/rewindarr`) | arrs VM | [Rewindarr](operations/media-stack.md#rewindarr) |
 | Remove the public `tracearr.pcenicni.ca` host from Nginx Proxy Manager (Tracearr is LAN only now). Later, delete the stopped legacy Tracearr container and its volumes on `monitor`, and its Komodo stack | Nginx Proxy Manager, `monitor` | [Tracearr](operations/media-stack.md#tracearr) |
 
 ### 3. Media stack go-live
@@ -111,12 +120,6 @@ that access.
 | One NAS export for the parent of `torrents`, `usenet` and `media`, so imports are hardlinks | NAS | [Open items](operations/media-stack.md#open-items) |
 | Import the anime series into Sonarr (anime) | Repo | [Open items](operations/media-stack.md#open-items) |
 | Subtitle providers in both Bazarr instances (mute the `lab-subtitles` topic first) | Provider accounts | [Open items](operations/media-stack.md#open-items) |
-
-### 3b. Rewinderr
-
-| Item | Needs | Details |
-|---|---|---|
-| Deploy Rewinderr for users (they do not get Tracearr) | Repo | — |
 
 ### 4. Network
 

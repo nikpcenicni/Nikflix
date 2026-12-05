@@ -729,6 +729,11 @@ SABnzbd (Config > Servers).
     entries removed (`scripts/registry/strip_volumes.py`). Pulling from
     Harbor needs the Talos hosts entry in
     `development/talos/patches/harbor-host.yaml`.
+- **Rewindarr** - moved from the legacy stack (arrs VM) on 2026-12-05,
+  config copied (`/app/config` on its PVC). Users' page: public
+  `rewind.nikflix.ca` and LAN `rewind.lab.pcenicni.dev`, own sign-in.
+  Reads from the cluster Tracearr. See
+  [Media stack settings: Rewindarr](../docs/operations/media-stack.md#rewindarr).
 - **Maintainerr** - configured 2026-12-05 (stored in its own database on
   its PVC, not in git):
   - Media server: Jellyfin "Nikflix" (`https://nikflix.ca`; `jellyfin.pcenicni.ca` still works as an alias) and
