@@ -1,0 +1,35 @@
+# Maintainerr - rule-based library cleanup (https://maintainerr.info).
+# Watches what is actually being watched (Jellyfin), what was requested
+# (Seerr) and what Sonarr/Radarr manage, and removes or unmonitors media
+# that matches its rules, after an optional "leaving soon" collection.
+# Values in ../values/maintainerr-values.yaml.
+#
+# Lives in the media namespace next to the apps it talks to, so the media
+# NetworkPolicies already cover it (intra-namespace to Sonarr/Radarr/Seerr,
+# LAN egress to Jellyfin, ingress from Traefik and Homepage).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: maintainerr
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://bjw-s-labs.github.io/helm-charts
+      chart: app-template
+      targetRevision: 5.0.1
+      helm:
+        valueFiles:
+          - $values/argocd/dev/values/maintainerr-values.yaml
+    - repoURL: https://github.com/nikpcenicni/Nikflix.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: media
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
