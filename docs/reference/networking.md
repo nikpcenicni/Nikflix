@@ -91,8 +91,8 @@ cluster. Do the steps in this order:
 2. **Delete the old IoT network (VLAN 40)** when no device is left on it.
    Then **create VLAN 40 (Guest)**, `192.168.40.0/24`, with UniFi guest
    isolation and a guest SSID.
-3. **Delete VLAN 80 (Storage)** after `ansible-playbook
-   playbooks/network.yml` removes the old `nic2` config from the nodes.
+3. **Delete VLAN 80 (Storage)**. `ansible-playbook playbooks/network.yml`
+   has removed the old `nic2` config from all nodes (done 2026-12-05).
 4. **Move household devices off VLAN 1.** Set the switch port profiles of
    wired household devices to Primary (VLAN 20). Keep UniFi devices and
    Pi-hole on VLAN 1.
@@ -244,6 +244,60 @@ When you add `krypton`, `xenon`, `radon`, or `oganesson`, cable them the
 same way: `nic0` to a Flex A port (VLAN 100), `nic1` to the same port
 number on Flex B (VLAN 10). They are already cabled in Rack 1: Flex A and
 Flex B ports 4 to 7 go to U12 to U15.
+
+### Set the corosync switch ports
+
+The Flex A ports (the 1GbE `nic0` of each node) must carry **only** the
+corosync VLAN, **untagged**:
+
+| UniFi port setting | Value |
+|---|---|
+| Native VLAN / Network | Corosync (VLAN 100) |
+| Tagged VLAN Management | Block All (no VLAN 10, no other VLAN) |
+
+The nodes put the corosync address directly on `nic0`, with no VLAN
+sub-interface. So the switch must send corosync frames without a tag.
+If VLAN 100 is *tagged* on the port and VLAN 10 is native, `nic0` is on
+VLAN 10 and corosync `link0` stops. The cluster stays up on `link1`
+(VLAN 10), but it has no redundant link.
+
+State on 2026-12-05, from a `tcpdump -e` capture on `nic0` of every node:
+`nic0` receives untagged VLAN 100 frames (corosync and the gateway
+`10.10.100.1`) and no tagged frames. All four corosync links on each node
+are connected.
+
+To change the ports:
+
+1. Check that the cluster is healthy before you start. On any node:
+
+    ```sh
+    pvecm status | grep Quorate            # Quorate: Yes
+    corosync-cfgtool -s                    # every node "connected" on LINK ID 0 and LINK ID 1
+    ```
+
+2. In UniFi, change **one** Flex A port at a time (ports 1 to 3 for
+   helium, neon and argon; also ports 4 to 7 for the future nodes). Set
+   the values in the table above, and apply.
+
+3. On the node of that port, check `link0` again. It can take a few
+   seconds:
+
+    ```sh
+    corosync-cfgtool -s | sed -n '/LINK ID 0/,/LINK ID 1/p'   # all "connected"
+    timeout 10 tcpdump -nn -e -i nic0 -c 10                   # no "vlan" in the lines
+    ```
+
+4. Do the next port only when `link0` is connected again on all nodes.
+
+If `link0` shows `disconnected` after a change, the port sends corosync
+tagged, or it is on the wrong network. Set the port back, and check the
+port settings. The cluster keeps quorum on `link1` while you fix it.
+Do not change Flex B at the same time: `link1` is the fallback.
+
+After the change, unplug the old USB 2.5GbE adapters (the retired
+storage NICs). On 2026-12-05 they were still connected to neon and
+argon, with no link. `ansible-playbook playbooks/network.yml` removes
+their `iface ... inet manual` lines from `/etc/network/interfaces`.
 
 ## DNS
 
