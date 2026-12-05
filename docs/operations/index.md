@@ -3,6 +3,9 @@
 <p class="lead">Keeping the lab healthy, and getting it back when something
 breaks.</p>
 
+The settings and rebuild steps of each user service (media stack, Help
+Desk, notifications) are under [Services](../services/index.md).
+
 <div class="grid cards" markdown>
 
 -   :material-lifebuoy:{ .lg .middle } **[Disaster recovery](disaster-recovery.md)**
@@ -19,32 +22,14 @@ breaks.</p>
     Patching Proxmox, dependency updates, health checks, and the
     recovery drill.
 
--   :material-movie-cog:{ .lg .middle } **[Media stack settings](media-stack.md)**
+-   :material-history:{ .lg .middle } **Completed migrations**
 
     ---
 
-    The media apps' settings that are not in git: instances, languages,
-    Seerr routing, request history, and how to rebuild them.
-
--   :material-account-arrow-right:{ .lg .middle } **[authentik user migration](authentik-user-migration.md)**
-
-    ---
-
-    How the legacy authentik's users and groups were copied, with
-    passwords, and how to do it again.
-
--   :material-ticket-account:{ .lg .middle } **[Help desk requests](helpdesk-requests.md)**
-
-    ---
-
-    Request forms to invite a new user or change a family group, the
-    account pickers synced from authentik, and how to carry requests out.
-
--   :material-swap-horizontal:{ .lg .middle } **[Cilium migration](cilium-migration.md)**
-
-    ---
-
-    Runbook to replace Flannel and kube-proxy with Cilium.
+    One-time changes that are finished, kept as a record and to do
+    again if needed: the [authentik user migration](authentik-user-migration.md)
+    (2026-12-05) and the [Cilium migration](cilium-migration.md)
+    (2026-12-04).
 
 </div>
 

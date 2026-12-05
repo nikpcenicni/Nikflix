@@ -23,6 +23,10 @@ sequenceDiagram
     T->>S: proxied request
 ```
 
+Users on the internet come in through Nginx Proxy Manager in the DMZ,
+which forwards to the same Traefik address. See
+[How users reach a service](../services/index.md#how-users-reach-a-service).
+
 ## Components
 
 === "Delivery"

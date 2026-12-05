@@ -39,7 +39,7 @@ The site source is in [`docs/`](docs). It publishes from `main` through
 
 ## Build order
 
-1. **Network** - VLANs 10, 80, and 100, set as native VLANs on node ports.
+1. **Network** - VLANs 10, 100, and 110, set as native VLANs on node ports.
 2. **Proxmox** - `ansible-playbook playbooks/bootstrap.yml` forms the `noble` cluster.
 3. **VMs** - `terraform apply` in `development/terraform/`.
 4. **Kubernetes** - `talosctl apply-config` with the per-node patches, then bootstrap once.
@@ -56,56 +56,26 @@ the full commands and checks for each step.
   Cloudflare DNS-01), authentik SSO, sops-secrets-operator, Kyverno,
   Harbor, Headlamp, Ballast, WireGuard.
 - **Monitoring:** kube-prometheus-stack (Prometheus and Grafana), Loki,
-  Alloy, Proxmox exporter.
-- **Media:** Seerr, Sonarr, Radarr, Prowlarr, qBittorrent (through a VPN),
-  SABnzbd, Bazarr, Profilarr. Jellyfin runs on a Mac Mini outside the
-  cluster.
-- **Other:** Homepage, Vikunja, OpenGym, Helpdesk.
+  Alloy, Proxmox exporter, uptime and SLA probes.
+- **Media:** Seerr, Sonarr, Radarr and Bazarr (each with an anime
+  instance), Prowlarr, qBittorrent (through a VPN), SABnzbd, Profilarr,
+  Maintainerr, Tracearr, Rewindarr. Jellyfin runs on a Mac Mini outside
+  the cluster.
+- **User services:** Help Desk (Frappe Helpdesk), Gotify notifications,
+  n8n for request approvals. Users reach them on `nikflix.ca`.
+- **Other:** Homepage, Vikunja, OpenGym.
 
 The [applications reference](https://pcenicni.dev/Nikflix/current/apps/)
 lists every Application with its namespace, URL, and login method.
 
 ## Networking
 
-### VLANs
-
-| VLAN | Purpose | Subnet |
-|---|---|---|
-| 1 | Infrastructure: UniFi devices, Pi-hole | `192.168.1.0/24` |
-| 10 | Management: Proxmox, Talos VMs, Kubernetes API, MetalLB, storage traffic | `192.168.10.0/24` |
-| 20 | Primary: household devices | `192.168.20.0/24` |
-| 30 | IoT (planned, moves from VLAN 40) | `192.168.30.0/24` |
-| 40 | Guest (planned) | `192.168.40.0/24` |
-| 50 | Internal: interim NAS | `192.168.50.0/24` |
-| 60 | DMZ: internet-facing services | `192.168.60.0/24` |
-| 100 | Corosync (Proxmox cluster heartbeat) | `10.10.100.0/24` |
-
-All node-facing ports carry their VLAN **native (untagged)**. Tagged
-sub-interfaces do not work with this setup. The old storage VLAN (80) is
-retired. See the [VLAN layout](https://pcenicni.dev/Nikflix/reference/networking/#vlan-layout).
-
-### Node NICs
-
-Each Proxmox node has two NICs, each on its own switch in Rack 1:
-
-| Node | Rack 1 slot | `nic0` · 1GbE → Flex A (VLAN 100) | `nic1` / `vmbr0` · 2.5GbE → Flex B (VLAN 10) |
-|---|---|---|---|
-| helium | U9 | `10.10.100.10` | `192.168.10.10` |
-| neon | U10 | `10.10.100.20` | `192.168.10.20` |
-| argon | U11 | `10.10.100.30` | `192.168.10.30` |
-
-| Address | Use |
-|---|---|
-| `192.168.10.121`-`.126` | Talos dev VMs (CP and worker, helium/neon/argon) |
-| `192.168.10.160:6443` | Kubernetes API endpoint |
-| `192.168.10.240`-`.245` | MetalLB pool. `.240` Traefik, `.244` WireGuard |
-| `192.168.1.127` | Pi-hole. Wildcard `*.lab.pcenicni.dev` → `192.168.10.240` |
-| `192.168.50.105` | Interim NAS (NFS for the media stack) |
-
-The [networking reference](https://pcenicni.dev/Nikflix/reference/networking/)
-has the full IP plan and the DNS setup. Rack layouts, switch ports, and
-cabling are recorded per rack in [`docs/hardware/`](docs/hardware/README.md).
-VLAN assignments are in [`docs/reference/port-map.md`](docs/reference/port-map.md).
+Each Proxmox node has three NICs, each with one native (untagged) VLAN:
+corosync on VLAN 100, management and the Talos VMs on VLAN 10, storage on
+VLAN 110. The [networking reference](https://pcenicni.dev/Nikflix/reference/networking/)
+has the VLAN layout, the IP plan, DNS, and inbound access. Rack layouts
+and switch ports are in [`docs/hardware/`](docs/hardware/README.md) and
+[`docs/reference/port-map.md`](docs/reference/port-map.md).
 
 ## Secrets
 

@@ -24,7 +24,7 @@
 #
 # Helpdesk keeps these in its database, not in git, so run this again after
 # a site rebuild. It is safe to run more than once. Pipe it into the bench
-# console of the gunicorn pod (see docs/operations/helpdesk-requests.md):
+# console of the gunicorn pod (see docs/services/help-desk-requests.md):
 #
 #   kubectl -n helpdesk exec -i deploy/helpdesk-gunicorn -- bash -lc \
 #     'cd /home/frappe/frappe-bench && bench --site helpdesk.lab.pcenicni.dev console' \

@@ -74,7 +74,8 @@ on the node that runs the pod.
 | Proxmox GUI/API | Proxmox users; Terraform and the exporter use scoped tokens |
 | Talos API | mTLS with `talosconfig` |
 | Kubernetes API | Admin `kubeconfig`, or authentik OIDC |
-| Web apps | authentik (OIDC or forward-auth). OpenGym uses passkeys |
+| Lab web apps (`*.lab.pcenicni.dev`) | authentik (OIDC or forward-auth), most limited to **Lab Admins**. OpenGym uses passkeys |
+| Public services (`*.nikflix.ca`) | authentik: OIDC for Help Desk and Gotify. Jellyfin through the LDAP outpost (group **Jellyfin Users**). Seerr and Rewindarr through Jellyfin |
 
 ## CI checks on every PR
 

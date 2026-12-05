@@ -5,7 +5,7 @@ This document describes the application layer on top of
 document is a target-state design. The Talos-side apps (Seerr, Sonarr,
 Radarr, Prowlarr, qBittorrent, SABnzbd, Bazarr, and Profilarr) already run
 on the development cluster, with interim storage. See
-[Media stack settings](../../operations/media-stack.md) for how those apps
+[Media stack settings](../../services/media-stack.md) for how those apps
 are set up today, and the
 [argocd README's media stack section](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md#media-stack)
 for what runs today and how it differs from this design.
@@ -151,7 +151,7 @@ Seerr can send a request only to its default server, or to a server the
 requester picks. Its override rules cannot change the server. So a
 small router moves each pending anime request to the anime server before
 an admin approves it. See
-[Media stack settings: Request router](../../operations/media-stack.md#request-router).
+[Media stack settings: Request router](../../services/media-stack.md#request-router).
 
 ## Request → playback flow
 

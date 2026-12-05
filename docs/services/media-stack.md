@@ -587,7 +587,7 @@ Notifications → Webhook*), which tells the requester personally.
 
 Each app keeps its settings on a `local-path` volume inside a Talos VM
 disk. Back up each app's own export to the NAS (see
-[Maintenance](maintenance.md)). If an app loses its data, set it up again
+[Maintenance](../operations/maintenance.md)). If an app loses its data, set it up again
 in this order:
 
 1. **Sonarr / Radarr (both pairs):** root folder, both download clients
