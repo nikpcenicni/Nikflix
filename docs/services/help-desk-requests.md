@@ -16,7 +16,7 @@ the fields for that request.
 | **Access to an app** | Use an app, for example Jellyfin | Adds the account to the app's group |
 | **Sign-in help** | Send an invitation email again, or remove two-factor sign-in (lost phone or key) | Sends the set-password email, or deletes the two-factor devices |
 | **Change or close an account** | A new name or email address, or close an account | Changes the user, or makes it inactive |
-| **Invite a new user** | Ask for an account for someone new | Creates the account |
+| **Invite a new user** | Ask for an account for someone new, and if wanted a new family group with them as its contact | Creates the account (and the family group) |
 | **Family group change** | Add or remove people, start a family group, or change who we contact | Changes the family group |
 
 A forgotten password does not need a ticket: users click *Forgot
@@ -185,8 +185,9 @@ Fields of **Invite a new user** and **Family group change**:
 | `nf_person_name` | Their full name | Text | Required | — |
 | `nf_person_email` | Their email address | Text | Required | — |
 | `nf_group_change` | Change | Add people / Remove people / New group / Change contact | — | Required |
-| `nf_family_group` | Family group | Picker (NF Family Group) | Optional | Optional (empty for a new group) |
-| `nf_new_family_group` | New family group name | Text | — | Optional |
+| `nf_invite_new_family` | Start a new family group for them | Check | Optional | — |
+| `nf_family_group` | Family group | Picker (NF Family Group) | Optional (hidden when the box is ticked) | Optional (empty for a new group) |
+| `nf_new_family_group` | New family group name | Text | Optional, only when the box is ticked | Optional |
 | `nf_family_contact` | Family contact | Picker (NF Account) | — | Optional |
 | `nf_member_1` … `nf_member_5` | Person 1 … 5 | Picker (NF Account) | — | Optional |
 | `nf_members` | Anyone else | Text, one per line | — | Optional |
@@ -241,7 +242,7 @@ sequenceDiagram
 
 | Request | Approve does | Deny does |
 |---|---|---|
-| Invite a new user | Creates the account (type *Internal*), adds it to **Jellyfin Users** and to the family group, emails a set-password link (valid 7 days), writes the username on the ticket, replies, sets the ticket to *Resolved* | Replies "not approved" with your message, sets the ticket to *Closed* |
+| Invite a new user | Creates the account (type *Internal*), adds it to **Jellyfin Users** and to the family group. With *Start a new family group for them*, it creates `Family - <name>` with the new account as its only member and family contact. Then it emails a set-password link (valid 7 days), writes the username on the ticket, replies, sets the ticket to *Resolved* | Replies "not approved" with your message, sets the ticket to *Closed* |
 | Family group change | Creates the group if it does not exist yet (except to remove people), adds or removes the picked people, sets the family contact, replies, sets *Resolved* | Same as above |
 | Access to an app | Adds the account to the app's group | Same as above |
 | Sign-in help: invitation | Emails a set-password link (valid 7 days). The push shows ⚠ if the account signed in before | Same as above |
@@ -255,6 +256,13 @@ and leaves the ticket open for you.
 
 A new email address changes the sign-in for every app. Apps that match
 people by email (Help Desk, Seerr) can see the new address as a new user.
+
+**A new family group on an invite:** its name is, in this order, the
+*Family group name* you type in the approval form, *New family group
+name* on the ticket, or a suggestion from the invitee's surname (shown
+with ⚠). If a group with that name exists already, n8n only adds the
+new account to it. It does not make them its family contact, and it
+leaves the ticket open for you.
 
 **A family group that does not exist yet** is created on approval, for
 every change except *Remove people*. Its name is, in this order: the
