@@ -9,12 +9,17 @@
 # sops-encrypted gatus.sops.env (decrypted here, on the admin Mac), and runs
 # `docker compose up -d`. A changed config.yaml or Caddyfile restarts only
 # that container.
+#
+# It also renders the Gatus announcements from maintenance.yaml (repository
+# root). Run it again after you change that list, and after a window ends
+# (the window then moves to "Past announcements").
 - name: Status page on the VPS
   hosts: vps
   gather_facts: false
   vars:
     status_src: "{{ playbook_dir }}/../../vps/status"
     status_dir: /opt/status
+    maintenance_windows: "{{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../maintenance.yaml') | from_yaml).maintenance | default([], true) }}"
   tasks:
     - name: Docker Compose is installed
       ansible.builtin.command: docker compose version
@@ -28,15 +33,42 @@
         group: root
         mode: "0750"
 
+    - name: Gatus config folder
+      ansible.builtin.file:
+        path: "{{ status_dir }}/config"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
     - name: Compose file, Caddyfile and Gatus config
       ansible.builtin.copy:
-        src: "{{ status_src }}/{{ item }}"
-        dest: "{{ status_dir }}/{{ item }}"
+        src: "{{ status_src }}/{{ item.src }}"
+        dest: "{{ status_dir }}/{{ item.dest }}"
         owner: root
         group: root
         mode: "0644"
-      loop: [docker-compose.yml, Caddyfile, config.yaml]
+      loop:
+        - {src: docker-compose.yml, dest: docker-compose.yml}
+        - {src: Caddyfile, dest: Caddyfile}
+        - {src: config.yaml, dest: config/config.yaml}
+      loop_control:
+        label: "{{ item.dest }}"
       register: status_files
+
+    - name: Gatus announcements from maintenance.yaml
+      ansible.builtin.template:
+        src: "{{ status_src }}/announcements.yaml.j2"
+        dest: "{{ status_dir }}/config/announcements.yaml"
+        owner: root
+        group: root
+        mode: "0644"
+      register: status_announcements
+
+    - name: Old config.yaml (before the config folder)
+      ansible.builtin.file:
+        path: "{{ status_dir }}/config.yaml"
+        state: absent
 
     - name: Secrets (.env) from gatus.sops.env
       ansible.builtin.copy:
@@ -60,14 +92,14 @@
       args:
         chdir: "{{ status_dir }}"
       when: >-
-        status_env.changed or
-        (status_files.results | selectattr('item', 'equalto', 'config.yaml') | map(attribute='changed') | first)
+        status_env.changed or status_announcements.changed or
+        (status_files.results | selectattr('item.src', 'equalto', 'config.yaml') | map(attribute='changed') | first)
 
     - name: Reload Caddy after a Caddyfile change
       ansible.builtin.command: docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
       args:
         chdir: "{{ status_dir }}"
-      when: status_files.results | selectattr('item', 'equalto', 'Caddyfile') | map(attribute='changed') | first
+      when: status_files.results | selectattr('item.src', 'equalto', 'Caddyfile') | map(attribute='changed') | first
 
     - name: Containers
       ansible.builtin.command: docker compose ps --format "{{ '{{' }}.Name{{ '}}' }} {{ '{{' }}.Status{{ '}}' }}"

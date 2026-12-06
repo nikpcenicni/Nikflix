@@ -8,9 +8,11 @@ services:
     restart: unless-stopped
     env_file: .env            # GOTIFY_TOKEN, from gatus.sops.env
     environment:
-      GATUS_CONFIG_PATH: /config/config.yaml
+      # A folder: Gatus merges config.yaml and announcements.yaml (the
+      # planned maintenance, rendered by the playbook from maintenance.yaml).
+      GATUS_CONFIG_PATH: /config
     volumes:
-      - ./config.yaml:/config/config.yaml:ro
+      - ./config:/config:ro
       - gatus-data:/data
     expose: ["8080"]
   caddy:

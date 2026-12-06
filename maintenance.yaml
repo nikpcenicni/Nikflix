@@ -1,0 +1,28 @@
+# Planned maintenance - the one list for users. Shown in two places:
+#   - dash.nikflix.ca, panel "Planned maintenance" (Helm values file of the
+#     Argo app `dashboard`; ArgoCD deploys it when the PR is merged)
+#   - status.nikflix.ca, announcements at the top (run
+#     ansible/playbooks/status_vps.yml after the merge)
+# See docs/services/dashboard.md#planned-maintenance.
+#
+# Fields (put quotes around every date):
+#   title      short name of the work
+#   announced  "YYYY-MM-DD", the day you add it (the status page shows it)
+#   start/end  "YYYY-MM-DD" (all day, end day included) or a time with an
+#              offset, "2027-02-14T22:00:00-05:00"
+#   details    what is offline and what changes for users
+#   link       optional, a Help Desk article; linkText is its label
+#
+# After the end: the dashboard hides the window by itself. The status page
+# moves it to "Past announcements" at the next playbook run. Remove old
+# windows when you next edit the list.
+maintenance:
+  - title: Server move and new sign-in
+    announced: "2026-12-06"
+    start: "2026-12-31"
+    end: "2027-01-02"
+    details: >-
+      All Nikflix apps are offline while everything moves to new servers.
+      Afterwards some addresses change and passkeys must be added again.
+    link: https://help.nikflix.ca/helpdesk
+    linkText: What changes for you
