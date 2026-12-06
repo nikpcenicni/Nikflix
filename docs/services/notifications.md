@@ -78,11 +78,14 @@ one) matches its title. Personal notifications from n8n name their stream
 (`my-tickets`, `my-requests`).
 
 Each admin group has its own Gotify application (`groups` in
-`streams.json`). In the iPhone app (iGotify) every message is pushed,
-whatever its priority: the iGotify Notification Assistant forwards every
-message and has no priority filter. On iPhone, quiet a group by muting its
-application in iGotify, or set the stream to **Off**. Silent and Low work
-as described below on the Gotify Android app.
+`streams.json`). On iPhone, the iGotify Notification Assistant (server
+side) pushes every message, whatever its priority: it has no filter. The
+iGotify app has per-application settings instead: *Apps* → the
+application → *Notification Settings* (*Show Notification*, *At
+Priority*). Use them, or set the stream to **Off**, to quiet an
+application on iPhone; see
+[Troubleshooting](#troubleshooting-no-notifications-on-an-iphone).
+Silent and Low work as described below on the Gotify Android app.
 
 On the setup page (**Choose your notifications**) each user picks a level
 per stream. Users see the *Nikflix* streams; admins also see the lab
@@ -228,9 +231,13 @@ kubectl -n gotify logs deploy/igotify --since=15m | grep -E "Message received|Se
 
 On the phone, in this order:
 
-1. **In iGotify, turn off *Show notifications*** (in the iGotify app's own
-   settings). With it on, pushes that the server sent did not appear on
-   the phone; turning it off fixed it (2026-12-06).
+1. **In iGotify, check each application's notification settings:**
+   *Apps* → the application (*Nikflix*, *Lab: Media*, …) → *Notification
+   Settings*. **Turn off *Show Notification*.** With it on, pushes that
+   the server sent did not appear on the phone; turning it off fixed it
+   (2026-12-06). The same screen has *At Priority* (a priority number,
+   0 by default) and *Show Abbreviation*. These are per application, so
+   set them on every application.
 2. iOS *Settings → Notifications → iGotify*: notifications allowed, with
    banners and sounds. A reinstall or reset of iGotify can turn this off.
 3. No Focus mode or scheduled summary holds iGotify back.
