@@ -20,8 +20,9 @@
 
 controllers:
   main:
-    # 0 until the legacy volumes are copied into the three PVCs.
-    replicas: 0
+    # The three PVCs hold the legacy volumes (copied 2026-12-06,
+    # tar --numeric-owner). Scale to 0 before you restore into them again.
+    replicas: 1
     strategy: Recreate
     containers:
       main:
