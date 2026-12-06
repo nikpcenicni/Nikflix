@@ -93,5 +93,11 @@ which syncs by hand only.
 | App config and databases | `local-path` PVC on the VM's disk | <span class="pill wip">No</span> - see [DR](../operations/disaster-recovery.md) |
 | Media library and downloads | NFS from the NAS | On the NAS only |
 | Prometheus and Loki data | `local-path` | No (rebuildable) |
-| SLA history (400 days of probes) | `local-path` | No - lost if its node's VM disk is lost |
+| SLA history (400 days of probes) | `local-path`, but see the note below | No - lost if its node's VM disk is lost |
 | Declarative config | Git | Yes |
+
+!!! warning "Prometheus data is outside its PVCs today"
+    Both Prometheus instances mount their PVC with a `subPath`, which does
+    not work with `local-path` on Talos. Their data is in the kubelet's
+    filesystem and is lost when the kubelet restarts. See the
+    [Roadmap](../roadmap.md#8-platform-long-term).

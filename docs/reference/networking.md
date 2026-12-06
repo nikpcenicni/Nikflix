@@ -286,6 +286,7 @@ The production design reserves `192.168.10.101`-`.107`. See
 | `192.168.10.240`-`.245` | MetalLB pool for `LoadBalancer` services | `argocd/dev/manifests/metallb-pool/` |
 | `192.168.10.240` | Traefik ingress (every `*.lab.pcenicni.dev` host) | First address MetalLB assigns |
 | `192.168.10.244` | WireGuard VPN (`wg.lab.pcenicni.dev`) | `argocd/dev/values/wireguard-values.yaml` |
+| `192.168.10.241` | Dispatcharr tuner for Jellyfin Live TV (`dispatcharr-tuner`, port 9191, Mac mini only) | `argocd/dev/values/dispatcharr-values.yaml` |
 
 MetalLB answers ARP for its addresses from the node that holds them, so
 UniFi can show `.244` against a Talos worker's MAC address.
