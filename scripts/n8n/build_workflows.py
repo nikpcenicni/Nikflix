@@ -872,8 +872,8 @@ return [{ json: { type, user: u.username } }];
 #      through Seerr); no match means the default server for the media type.
 #   2. Put the request on that server, with the server's root folder and a
 #      quality profile: series always get the server's 1080p profile. Movies
-#      released in the last 10 years (or not released yet), and movies in
-#      CRITERION, get MOVIE_4K_PROFILE (4K preferred, 1080p accepted when
+#      released in the last 10 years (or not released yet), and Criterion
+#      Collection films (Wikipedia's list, see criterionKeys), get MOVIE_4K_PROFILE (4K preferred, 1080p accepted when
 #      there is no 4K release); older movies get the server's 1080p profile.
 #   3. Approve it. Seerr then sends it to Sonarr/Radarr.
 # Triggers: "Notify: Seerr request updates" forwards each MEDIA_PENDING
@@ -900,10 +900,72 @@ const ROUTES = [
 // Seerr (1080p).
 const MOVIE_4K_PROFILE = '2160p Balanced';
 const NEW_MOVIE_YEARS = 10;
-// TMDB movie ids of Criterion Collection films that get MOVIE_4K_PROFILE
-// even when they are older. TMDB has no reliable Criterion marker, so the
-// list is kept here.
+// Criterion Collection films get MOVIE_4K_PROFILE even when they are older.
+// TMDB has no reliable Criterion marker, so the list comes from Wikipedia's
+// "List of films in the Criterion Collection": one request a day at most,
+// cached in the workflow's static data. A film matches on its title or
+// original title plus the release year (+/- 1). CRITERION adds TMDB movie
+// ids by hand, for films that the title match misses.
 const CRITERION = new Set([]);
+const CRITERION_URL = 'https://en.wikipedia.org/w/api.php?action=parse'
+  + '&page=List_of_films_in_the_Criterion_Collection&prop=wikitext&format=json&formatversion=2';
+const normTitle = (t) => String(t || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/\s*\([^)]*\bfilm\)\s*$/, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim()
+  .replace(/^(the|a|an) /, '');
+// One key per title and year ("seven samurai|1954"). Some rows have no spine
+// cell (rowspan), so the film is the first italic cell followed by a year.
+const parseCriterion = (wikitext) => {
+  const keys = new Set();
+  for (const block of wikitext.split('\n|-').slice(1)) {
+    const cells = block.split('\n')
+      .filter((l) => l.startsWith('|') && !l.startsWith('|-') && !l.startsWith('|}'))
+      .map((l) => l.slice(1).replace(/^\s*(?:rowspan|colspan|style)="[^"]*"\s*\|/, '').trim());
+    const i = cells.findIndex((c, j) => c.includes("''") && /^\d{4}/.test(cells[j + 1] || ''));
+    if (i < 0) continue;
+    const year = cells[i + 1].slice(0, 4);
+    const film = cells[i];
+    const names = [];
+    const link = film.match(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/);
+    if (link) names.push(link[1], link[2] || link[1]);
+    const sort = film.match(/\{\{sortname\|([^|}]*)\|([^|}]*)(?:\|([^|}]*))?/i);
+    if (sort) names.push(`${sort[1]} ${sort[2]}`, sort[3] || '');
+    if (!names.length) names.push(film.replace(/\{\{[^}]*\}\}|''|<[^>]*>/g, ''));
+    for (const n of names) { const k = normTitle(n); if (k) keys.add(`${k}|${year}`); }
+  }
+  return keys;
+};
+const cache = $getWorkflowStaticData('global');
+const DAY = 24 * 3600 * 1000;
+const criterionKeys = async () => {
+  if (!cache.criterion || Date.now() - (cache.criterionAt || 0) > DAY) {
+    try {
+      const r = await this.helpers.httpRequest({ url: CRITERION_URL, json: true,
+        headers: { 'User-Agent': 'criterion-list-sync/1.0 (personal media server; one request a day)' } });
+      const keys = [...parseCriterion(r.parse.wikitext)];
+      if (keys.length < 1000) throw new Error(`only ${keys.length} films parsed`);
+      cache.criterion = keys;
+      cache.criterionAt = Date.now();
+    } catch (e) {
+      // Keep the old list (if any) and try again in an hour.
+      cache.criterionAt = Date.now() - DAY + 3600 * 1000;
+      if (!cache.criterionWarned) {
+        cache.criterionWarned = true;
+        await notifyAdmins({ title: 'Criterion list not updated', priority: 2,
+          message: `Wikipedia: ${e.message}. Older movies are matched with the last list (${(cache.criterion || []).length} entries).` });
+      }
+      return new Set(cache.criterion || []);
+    }
+    cache.criterionWarned = false;
+  }
+  return new Set(cache.criterion);
+};
+const isCriterion = async (d) => {
+  if (CRITERION.has(Number(d.id))) return true;
+  const y = Number(String(d.releaseDate || '').slice(0, 4));
+  if (!y) return false;
+  const keys = await criterionKeys();
+  return [d.title, d.originalTitle].some((t) => [y - 1, y, y + 1].some((yy) => keys.has(`${normTitle(t)}|${yy}`)));
+};
 const seerr = (method, path, body) => this.helpers.httpRequest({
   method, url: `${$env.SEERR_URL}/api/v1/${path}`, body, json: true,
   headers: { 'X-Api-Key': $env.SEERR_API_KEY },
@@ -961,14 +1023,14 @@ for (const id of ids) {
     cutoff.setFullYear(cutoff.getFullYear() - NEW_MOVIE_YEARS);
     const released = details.releaseDate ? new Date(details.releaseDate) : null;
     const isNew = !released || released >= cutoff;
-    const isCriterion = CRITERION.has(Number(details.id));
-    if (isNew || isCriterion) {
+    const criterion = !isNew && await isCriterion(details);
+    if (isNew || criterion) {
       const svc = await seerr('GET', `service/radarr/${server.id}`);
       const p = (svc.profiles || []).find((x) => x.name === MOVIE_4K_PROFILE);
       if (!p) throw new Error(`${server.name} has no profile "${MOVIE_4K_PROFILE}"`);
       profileId = p.id;
       profileName = p.name;
-      why = isCriterion ? 'Criterion' : 'new movie';
+      why = criterion ? 'Criterion' : 'new movie';
     }
   }
   if (req.serverId !== server.id || req.rootFolder !== server.activeDirectory || req.profileId !== profileId) {
