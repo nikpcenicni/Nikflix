@@ -980,9 +980,9 @@ additionalObjects:
           # https://auth.nikflix.ca/application/o/bookorbit/ and
           # auto-provision on, so accounts are created at first sign-in.
           # Redirect URIs: the web app (<APP_URL>/oauth2-callback) and the
-          # BookOrbit iPhone app (bookorbit://oauth2-callback). The profile
-          # scope carries the groups claim; BookOrbit's group mappings make
-          # authentik Admins and Lab Admins admins. No policy binding, like
+          # BookOrbit iPhone app (bookorbit://oauth2-callback). BookOrbit
+          # admins are set by hand in BookOrbit (docs/services/books.md),
+          # not from groups. No policy binding, like
           # Helpdesk and Gotify: every user may sign in, on both logins.
           - model: authentik_providers_oauth2.oauth2provider
             id: provider-bookorbit
