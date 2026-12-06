@@ -82,5 +82,6 @@ Jellyfin runs on the Mac Mini, outside the cluster.
 | gotify | `gotify` | Push notifications for alerts, approvals and users, the gotify-bridge setup page, and iGotify for iPhones | `gotify.`, public `notify.nikflix.ca`, `inotify.nikflix.ca` | OIDC |
 | helpdesk | `helpdesk` | Frappe Helpdesk (chart `erpnext` + `ghcr.io/frappe/helpdesk`), own MariaDB + Valkey | `helpdesk.`, public `help.nikflix.ca` | OIDC only |
 | helpdesk-directory-sync | `helpdesk` | CronJob: copies authentik accounts and family groups into the Help Desk request forms | - | - |
+| listmonk | `listmonk` | Email announcements to users; own PostgreSQL. CronJob `listmonk-sync` copies authentik accounts and family groups into its lists | public `news.nikflix.ca` | OIDC (Lab Admins) |
 | n8n | `n8n` | Carries out approved Help Desk requests, and sends ticket and request updates to Gotify | `n8n.` | forward-auth + own login |
 | opengym | `opengym` | Workout tracker | `gym.` | Passkeys |

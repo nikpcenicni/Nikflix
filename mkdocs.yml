@@ -127,6 +127,7 @@ nav:
       - Help Desk: services/help-desk.md
       - Help Desk requests: services/help-desk-requests.md
       - Notifications (Gotify): services/notifications.md
+      - Newsletter (listmonk): services/newsletter.md
       - Media stack deployment: services/media-stack-deployment.md
       - Media stack settings: services/media-stack.md
       - Homepage: services/homepage.md

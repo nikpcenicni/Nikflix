@@ -1,0 +1,36 @@
+# news.nikflix.ca - public, through Nginx Proxy Manager, the same path as
+# the other public names (../ingress-apps/public-nikflix-ca.yaml): NPM
+# terminates TLS, so this Ingress listens only on `web` and has no tls
+# section. It must be public: the unsubscribe and preference links in every
+# email point here (app.root_url in settings.sql).
+#
+# The admin UI (/admin) is on the same name, because listmonk's OIDC
+# callback is <root_url>/auth/oidc. listmonk asks for a login there:
+# "Login with Nikflix" (authentik, Lab Admins only) or the bootstrap admin
+# (LISTMONK_ADMIN_PASSWORD in the listmonk Secret).
+#
+# Outside this repo (by hand), as for the other public names: an NPM proxy
+# host for news.nikflix.ca -> http://192.168.10.240:80 (Force SSL, HSTS,
+# Let's Encrypt), and a Pi-hole local record -> 192.168.60.20. The wildcard
+# *.nikflix.ca CNAME in Cloudflare already covers the DNS name.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: listmonk-public
+  labels:
+    app.kubernetes.io/name: listmonk
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: news.nikflix.ca
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: listmonk
+                port:
+                  name: http

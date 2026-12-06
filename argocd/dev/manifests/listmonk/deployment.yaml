@@ -1,0 +1,169 @@
+# listmonk (https://listmonk.app) sends announcements to Nikflix users, for
+# example about upcoming changes. Subscribers and lists come from authentik
+# (cronjob.yaml, sync.py); settings that git owns are in settings.sql.
+#
+# Start order, in init containers:
+#   1. install  - `listmonk --install --idempotent` creates the schema and
+#                 the bootstrap admin on an empty database (does nothing
+#                 after that), then `--upgrade` runs any migrations.
+#   2. settings - psql applies settings.sql: root URL, SMTP, OIDC, rates,
+#                 privacy, and the API user of the sync.
+#
+# The image's entrypoint creates a user with su-exec, which needs root, so
+# the containers call ./listmonk directly and run as UID 1000.
+# `--config ''` reads no config file: the LISTMONK_* env vars below are the
+# whole config file part (address and database).
+#
+# After a change to the listmonk Secret (../secrets/listmonk.yaml), restart
+# the Deployment: settings.sql runs again and copies the new values in.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: listmonk
+  labels:
+    app.kubernetes.io/name: listmonk
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate  # uploads volume is ReadWriteOnce
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: listmonk
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: listmonk
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: install
+          image: docker.io/listmonk/listmonk:v6.2.0
+          workingDir: /listmonk
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              ./listmonk --install --idempotent --yes --config ''
+              ./listmonk --upgrade --yes --config ''
+          env: &env
+            - name: TZ
+              value: Etc/UTC
+            - name: LISTMONK_app__address
+              value: "0.0.0.0:9000"
+            - name: LISTMONK_db__host
+              value: listmonk-postgres
+            - name: LISTMONK_db__port
+              value: "5432"
+            - name: LISTMONK_db__user
+              value: listmonk
+            - name: LISTMONK_db__database
+              value: listmonk
+            - name: LISTMONK_db__ssl_mode
+              value: disable
+            - name: LISTMONK_db__password
+              valueFrom: {secretKeyRef: {name: listmonk, key: POSTGRES_PASSWORD}}
+            # Bootstrap admin, created only by the first --install. Keep it
+            # as a break-glass login; day-to-day use "Login with Nikflix".
+            - name: LISTMONK_ADMIN_USER
+              value: admin
+            - name: LISTMONK_ADMIN_PASSWORD
+              valueFrom: {secretKeyRef: {name: listmonk, key: LISTMONK_ADMIN_PASSWORD}}
+          resources: &resources
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 512Mi
+          securityContext: &containerSecurity
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+        - name: settings
+          image: docker.io/library/postgres:17.7-alpine
+          command:
+            - /bin/sh
+            - -c
+            - |
+              exec psql -X -q -h listmonk-postgres -U listmonk -d listmonk \
+                -v root_url="$ROOT_URL" \
+                -v from_email="$FROM_EMAIL" \
+                -v oidc_provider_url="$OIDC_PROVIDER_URL" \
+                -v oidc_client_id="$OIDC_CLIENT_ID" \
+                -v oidc_client_secret="$OIDC_CLIENT_SECRET" \
+                -v smtp_username="$SMTP_USERNAME" \
+                -v smtp_password="$SMTP_PASSWORD" \
+                -v api_user="$API_USER" \
+                -v api_token="$API_TOKEN" \
+                -f /settings/settings.sql
+          env:
+            - name: ROOT_URL
+              value: https://news.nikflix.ca
+            - name: FROM_EMAIL
+              value: "Nikflix <noreply@nikflix.ca>"
+            - name: OIDC_PROVIDER_URL
+              value: https://auth.lab.pcenicni.dev/application/o/listmonk/
+            - name: API_USER
+              value: authentik-sync
+            - name: PGPASSWORD
+              valueFrom: {secretKeyRef: {name: listmonk, key: POSTGRES_PASSWORD}}
+            - name: OIDC_CLIENT_ID
+              valueFrom: {secretKeyRef: {name: listmonk, key: OIDC_CLIENT_ID}}
+            - name: OIDC_CLIENT_SECRET
+              valueFrom: {secretKeyRef: {name: listmonk, key: OIDC_CLIENT_SECRET}}
+            - name: SMTP_USERNAME
+              valueFrom: {secretKeyRef: {name: listmonk, key: SMTP_USERNAME}}
+            - name: SMTP_PASSWORD
+              valueFrom: {secretKeyRef: {name: listmonk, key: SMTP_PASSWORD}}
+            - name: API_TOKEN
+              valueFrom: {secretKeyRef: {name: listmonk, key: LISTMONK_API_TOKEN}}
+          volumeMounts:
+            - name: settings
+              mountPath: /settings
+              readOnly: true
+          resources: *resources
+          securityContext: *containerSecurity
+      containers:
+        - name: listmonk
+          image: docker.io/listmonk/listmonk:v6.2.0
+          workingDir: /listmonk
+          command: ["./listmonk", "--config", ""]
+          env: *env
+          ports:
+            - name: http
+              containerPort: 9000
+          volumeMounts:
+            - name: uploads
+              mountPath: /listmonk/uploads
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 512Mi
+          securityContext: *containerSecurity
+      volumes:
+        - name: uploads
+          persistentVolumeClaim:
+            claimName: listmonk-uploads
+        - name: settings
+          configMap:
+            name: listmonk-settings

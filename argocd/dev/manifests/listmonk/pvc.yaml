@@ -1,0 +1,13 @@
+# Images and files uploaded in the campaign editor (listmonk's "Media").
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: listmonk-uploads
+  labels:
+    app.kubernetes.io/name: listmonk
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 2Gi
