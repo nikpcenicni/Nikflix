@@ -1,0 +1,81 @@
+---
+# Nikflix status page (Gatus + Caddy) on the RackNerd VPS. Files in
+# ../../vps/status/; see docs/services/status.md.
+#
+#   cd ansible
+#   SOPS_AGE_KEY_FILE=$HOME/.config/sops/age/keys.txt ansible-playbook playbooks/status_vps.yml
+#
+# Copies the Compose project to /opt/status, writes .env from the
+# sops-encrypted gatus.sops.env (decrypted here, on the admin Mac), and runs
+# `docker compose up -d`. A changed config.yaml or Caddyfile restarts only
+# that container.
+- name: Status page on the VPS
+  hosts: vps
+  gather_facts: false
+  vars:
+    status_src: "{{ playbook_dir }}/../../vps/status"
+    status_dir: /opt/status
+  tasks:
+    - name: Docker Compose is installed
+      ansible.builtin.command: docker compose version
+      changed_when: false
+
+    - name: Project folder
+      ansible.builtin.file:
+        path: "{{ status_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+
+    - name: Compose file, Caddyfile and Gatus config
+      ansible.builtin.copy:
+        src: "{{ status_src }}/{{ item }}"
+        dest: "{{ status_dir }}/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      loop: [docker-compose.yml, Caddyfile, config.yaml]
+      register: status_files
+
+    - name: Secrets (.env) from gatus.sops.env
+      ansible.builtin.copy:
+        content: "{{ lookup('ansible.builtin.pipe', 'sops -d ' ~ (status_src ~ '/gatus.sops.env') | quote) }}\n"
+        dest: "{{ status_dir }}/.env"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+      register: status_env
+
+    - name: Start or update the containers
+      ansible.builtin.command: docker compose up -d --remove-orphans
+      args:
+        chdir: "{{ status_dir }}"
+      register: status_up
+      changed_when: "'Started' in status_up.stderr or 'Recreated' in status_up.stderr or 'Created' in status_up.stderr"
+
+    - name: Restart Gatus after a config or secret change
+      ansible.builtin.command: docker compose restart gatus
+      args:
+        chdir: "{{ status_dir }}"
+      when: >-
+        status_env.changed or
+        (status_files.results | selectattr('item', 'equalto', 'config.yaml') | map(attribute='changed') | first)
+
+    - name: Reload Caddy after a Caddyfile change
+      ansible.builtin.command: docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+      args:
+        chdir: "{{ status_dir }}"
+      when: status_files.results | selectattr('item', 'equalto', 'Caddyfile') | map(attribute='changed') | first
+
+    - name: Containers
+      ansible.builtin.command: docker compose ps --format "{{ '{{' }}.Name{{ '}}' }} {{ '{{' }}.Status{{ '}}' }}"
+      args:
+        chdir: "{{ status_dir }}"
+      changed_when: false
+      register: status_ps
+
+    - name: Show containers
+      ansible.builtin.debug:
+        var: status_ps.stdout_lines

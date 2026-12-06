@@ -1,0 +1,15 @@
+# Let's Encrypt certificate for status.nikflix.ca (Cloudflare record: DNS
+# only, A -> this VPS). Caddy renews it.
+{
+	email noreply@nikflix.ca
+}
+
+status.nikflix.ca {
+	encode zstd gzip
+	reverse_proxy gatus:8080
+}
+
+# The VPS IP or any other name: nothing here.
+:80, :443 {
+	respond 404
+}

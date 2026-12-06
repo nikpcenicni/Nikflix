@@ -8,3 +8,7 @@ creation_rules:
   - path_regex: argocd/.*/manifests/secrets/.*\.yaml$
     encrypted_regex: ^(data|stringData)$
     age: age123a34n040z2zmwr35yst0ykf3ejnv7f6up6r9kqg9vafsd8rdv6s79cyap
+  # Secrets for hosts outside the cluster (vps/), whole-file encrypted
+  # dotenv files, decrypted by the Ansible playbook that deploys them.
+  - path_regex: vps/.*\.sops\.env$
+    age: age123a34n040z2zmwr35yst0ykf3ejnv7f6up6r9kqg9vafsd8rdv6s79cyap

@@ -1,0 +1,90 @@
+# Status page (Gatus)
+
+<p class="lead">The public Nikflix status page at
+<code>status.nikflix.ca</code>: Gatus on a small VPS outside the home
+network, configured from git. For admins.</p>
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph VPS ["RackNerd VPS 104.129.28.176"]
+    C["Caddy :443<br/>Let's Encrypt"] --> G["Gatus"]
+  end
+  G -->|"every 60 s, HTTPS"| PUB["public nikflix.ca names<br/>(NPM -> Traefik -> apps)"]
+  G -->|"down / resolved"| GO["Gotify (notify.nikflix.ca)<br/>lab app 'Status'"]
+  GO --> LA["admins' Lab alerts"]
+  U["Users"] --> C
+```
+
+- **Where:** a RackNerd VPS (`104.129.28.176`, Debian 12, 1 vCPU,
+  2 GB). It is outside the home network, so it sees an outage the way
+  users do, and the page stays up when home is down.
+- **What:** Docker Compose project `/opt/status`: Gatus
+  (`ghcr.io/twin/gatus`) behind Caddy, which gets and renews the
+  certificate for `status.nikflix.ca`. Other names and the bare IP get 404.
+- **Config:** `vps/status/` in this repository. There is no admin UI.
+  Gatus keeps only its check history (SQLite, Docker volume `gatus-data`).
+- **Old name:** `status.pcenicni.ca` is an NPM redirection host (302) to
+  `https://status.nikflix.ca`.
+
+## Checks
+
+Each check runs every 60 seconds against the public address, through the
+same path as users. A check fails on a wrong status code, a wrong health
+body, or a certificate that expires in less than 7 days.
+
+| Group | Service | URL |
+|---|---|---|
+| Watch | Nikflix (Jellyfin) | `https://nikflix.ca/health` (body `Healthy`) |
+| Watch | Requests | `https://request.nikflix.ca/api/v1/status` |
+| Watch | Rewind | `https://rewind.nikflix.ca/` |
+| Read | Books | `https://books.nikflix.ca/api/v1/health` (`status` = `ok`) |
+| Account and help | Nikflix account (sign-in) | `https://auth.nikflix.ca/-/health/live/` |
+| Account and help | Help Desk | `https://help.nikflix.ca/api/method/ping` |
+| Account and help | Notifications | `https://notify.nikflix.ca/health` (`health` = `green`) |
+| Account and help | Newsletter | `https://news.nikflix.ca/health` |
+
+Admin-only and LAN services are not on the page. The cluster's Grafana
+**Uptime & SLA** dashboard covers those.
+
+## Alerts
+
+After 3 failed checks in a row, Gatus sends an alert (priority 8) to the
+Gotify application **Status** of the user `lab`. The gotify-bridge forwards
+it to every admin's **Lab alerts**. After 2 good checks, it sends
+"resolved". The token is `GOTIFY_TOKEN` in `vps/status/gatus.sops.env`.
+
+If the whole home network is down, Gotify is down too, and no alert
+arrives. Then the status page is the signal.
+
+## Change the checks
+
+1. Edit `vps/status/config.yaml` (see the
+   [Gatus configuration](https://github.com/TwiN/gatus#configuration)).
+2. Merge the change, then run:
+
+    ```bash
+    cd ansible
+    SOPS_AGE_KEY_FILE=$HOME/.config/sops/age/keys.txt \
+      ansible-playbook playbooks/status_vps.yml
+    ```
+
+The playbook copies the files, writes `.env` from the sops file, and
+restarts only what changed. SSH: `root@104.129.28.176` with
+`~/.ssh/id_ed25519` (inventory group `vps`).
+
+## Set up again
+
+On a new VPS with Docker: add the host to the `vps` group in
+`ansible/inventory/hosts.yml`, point the `status.nikflix.ca` record at it,
+and run the playbook. To make a new Gotify token, create the application
+**Status** for the user `lab` (password `GOTIFY_DEFAULTUSER_PASS` in
+`argocd/dev/manifests/secrets/gotify.yaml`) and put its token in
+`gatus.sops.env` (`sops vps/status/gatus.sops.env`).
+
+## DNS
+
+`status.nikflix.ca`: Cloudflare `A` record to `104.129.28.176`, **DNS
+only**, set by hand. It overrides the `*.nikflix.ca` wildcard, which points
+at the home WAN.

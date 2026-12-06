@@ -1,0 +1,28 @@
+# Nikflix status page (Gatus) on the RackNerd VPS, outside the home network,
+# so it sees outages the way users do. Deployed by
+# ansible/playbooks/status_vps.yml; see docs/services/status.md.
+name: status
+services:
+  gatus:
+    image: ghcr.io/twin/gatus:v5.38.0
+    restart: unless-stopped
+    env_file: .env            # GOTIFY_TOKEN, from gatus.sops.env
+    environment:
+      GATUS_CONFIG_PATH: /config/config.yaml
+    volumes:
+      - ./config.yaml:/config/config.yaml:ro
+      - gatus-data:/data
+    expose: ["8080"]
+  caddy:
+    image: docker.io/library/caddy:2.11.9
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [gatus]
+volumes:
+  gatus-data:
+  caddy-data:
+  caddy-config:

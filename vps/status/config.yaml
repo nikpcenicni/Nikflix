@@ -1,0 +1,107 @@
+# Gatus (https://gatus.io) - the public Nikflix status page,
+# https://status.nikflix.ca. Every check goes to the public address, through
+# the same path as users (Cloudflare DNS -> WAN -> Nginx Proxy Manager ->
+# Traefik -> app). Change this file and run ansible/playbooks/status_vps.yml.
+storage:
+  type: sqlite
+  path: /data/data.db
+
+ui:
+  title: Nikflix status
+  header: Nikflix status
+  description: Is Nikflix up? Checked every minute from outside the home network.
+  link: https://nikflix.ca
+  logo: https://auth.nikflix.ca/static/dist/assets/nikflix/email-logo.png
+  dark-mode: true
+
+# Down alerts go to the "Status" application of the Gotify user `lab`; the
+# gotify-bridge forwards them to every admin's "Lab alerts". If the whole
+# home network is down, Gotify is down too: then the page is the signal.
+alerting:
+  gotify:
+    server-url: https://notify.nikflix.ca
+    token: "${GOTIFY_TOKEN}"
+    priority: 8
+    title: Nikflix status
+    default-alert:
+      enabled: true
+      failure-threshold: 3
+      success-threshold: 2
+      send-on-resolved: true
+
+endpoints:
+  - name: Nikflix (Jellyfin)
+    group: Watch
+    url: https://nikflix.ca/health
+    interval: 60s
+    alerts:
+      - type: gotify
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY] == Healthy"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+  - name: Requests
+    group: Watch
+    url: https://request.nikflix.ca/api/v1/status
+    interval: 60s
+    alerts:
+      - type: gotify
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+  - name: Rewind
+    group: Watch
+    url: https://rewind.nikflix.ca/
+    interval: 60s
+    alerts:
+      - type: gotify
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+  - name: Books
+    group: Read
+    url: https://books.nikflix.ca/api/v1/health
+    interval: 60s
+    alerts:
+      - type: gotify
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY].status == ok"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+  - name: Nikflix account (sign-in)
+    group: Account and help
+    url: https://auth.nikflix.ca/-/health/live/
+    interval: 60s
+    alerts:
+      - type: gotify
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+  - name: Help Desk
+    group: Account and help
+    url: https://help.nikflix.ca/api/method/ping
+    interval: 60s
+    alerts:
+      - type: gotify
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+  - name: Notifications
+    group: Account and help
+    url: https://notify.nikflix.ca/health
+    interval: 60s
+    alerts:
+      - type: gotify
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY].health == green"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+  - name: Newsletter
+    group: Account and help
+    url: https://news.nikflix.ca/health
+    interval: 60s
+    alerts:
+      - type: gotify
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
