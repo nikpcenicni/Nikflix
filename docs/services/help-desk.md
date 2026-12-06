@@ -44,7 +44,7 @@ at the top of `argocd/dev/values/helpdesk-values.yaml`.
 | Username and password login off | System Settings | By hand |
 | Email Account *Nikflix Help Desk* | Frappe database | By hand, with a new Fastmail app password |
 | Branding (name, logo, favicon, email footer) | HD Settings, Website Settings, Email Account | By hand |
-| Request templates, `nf_` fields, pickers | Frappe database | [`scripts/helpdesk/request_templates.py`](https://github.com/nikpcenicni/Nikflix/blob/main/scripts/helpdesk/request_templates.py) |
+| Request templates, `nf_` fields, pickers, new-ticket form script | Frappe database | [`scripts/helpdesk/request_templates.py`](https://github.com/nikpcenicni/Nikflix/blob/main/scripts/helpdesk/request_templates.py) |
 | n8n webhooks and agent | Frappe database | The `helpdesk-directory-sync` CronJob puts them back |
 | Agents | Frappe database | By hand |
 | **Knowledge base articles** | Frappe database | **From the latest export only.** See below |
@@ -110,8 +110,8 @@ kubectl -n helpdesk exec deploy/helpdesk-gunicorn -- cat /tmp/kb.json > helpdesk
 
 ## Related pages
 
-- [Help Desk requests](help-desk-requests.md): the invite and family
-  group forms, approvals, and n8n.
+- [Help Desk requests](help-desk-requests.md): the self-service request
+  forms, approvals, and n8n.
 - [Notifications](notifications.md): ticket updates on users' phones.
 - [Public cluster apps on nikflix.ca](../reference/networking.md#public-cluster-apps-on-nikflixca):
   how `help.nikflix.ca` is published.

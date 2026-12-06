@@ -16,6 +16,9 @@ configMapGenerator:
     files:
       - workflows/helpdesk-invite-user.json
       - workflows/helpdesk-family-group.json
+      - workflows/helpdesk-app-access.json
+      - workflows/helpdesk-sign-in-help.json
+      - workflows/helpdesk-account-change.json
       - workflows/alert-workflow-failed.json
       - workflows/notify-ticket-updates.json
       - workflows/notify-seerr-requests.json

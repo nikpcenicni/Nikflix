@@ -1,17 +1,23 @@
 # Request templates for Nikflix Help Desk (Frappe Helpdesk).
 #
 # Creates or updates, every time it runs:
-#   - two lookup lists for the pickers, filled from authentik every 15
+#   - three lookup lists for the pickers, filled from authentik every 15
 #     minutes by the helpdesk-directory-sync CronJob
 #     (argocd/dev/manifests/helpdesk-directory-sync/):
 #       NF Account       people, by display name
 #       NF Family Group  authentik groups named "Family - <name>"
-#     Requesters can read only the names. Username, email, family groups,
-#     contact and members are permission level 1: agents only.
+#       NF App           apps people can ask access to: authentik groups
+#                        with the attribute `self_service_app`
+#     Requesters can read only the names (and an app's description).
+#     Username, email, family groups, contact, members and an app's group
+#     are permission level 1: agents only.
 #   - the custom HD Ticket fields the templates use (all named nf_*),
-#   - the "Invite a new user" and "Family group change" ticket templates,
-#   - the Default template: an "Account request" picker and, under it, the
-#     fields of both requests, shown only for the request picked.
+#   - one ticket template per request (REQUESTS below), for agents,
+#   - the Default template: a "What do you need?" picker and, under it, the
+#     fields of every request, shown only for the request picked,
+#   - the form script "Nikflix: new ticket form" (NEW_TICKET_JS): on the
+#     Default form it hides Subject and Description until a request is
+#     picked, and makes both optional (it fills them in on submit).
 #
 # Why the Default template carries the request fields: the customer portal
 # (/help) has one new-ticket page, /help/my-tickets/new, and it always
@@ -39,15 +45,31 @@ import json
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
+# The "What do you need?" choices. The names are also the ticket template
+# names, and n8n and the Helpdesk webhooks match them: keep them in step
+# with scripts/n8n/build_workflows.py and
+# argocd/dev/manifests/helpdesk-directory-sync/n8n_link.py.
+GENERAL = "A question or a problem"
+APP = "Access to an app"
+SIGNIN = "Sign-in help"
+ACCOUNT = "Change or close an account"
 INVITE = "Invite a new user"
 FAMILY = "Family group change"
+REQUESTS = [APP, SIGNIN, ACCOUNT, INVITE, FAMILY]  # each has an n8n workflow
+FOR_SOMEONE = [APP, SIGNIN, ACCOUNT]  # these ask "Which account?"
+
+SIGNIN_RESEND = "Send my invitation email again"
+SIGNIN_2FA = "Remove my two-factor sign-in (lost phone or key)"
+ACCOUNT_NAME = "Change the name"
+ACCOUNT_EMAIL = "Change the email address"
+ACCOUNT_CLOSE = "Close the account"
 
 AGENTS_ONLY = 1  # permlevel that only agents (and System Managers) can read
 
 
 def shown_for(*types):
     """depends_on (JavaScript, in the browser): show a request field
-    - on the Default form, when the Account request picker has that type,
+    - on the Default form, when the "What do you need?" picker has that type,
     - on a ticket, when nf_request_type or its template is that type,
     - on a named template's form: it has no picker, so the value is
       undefined there (the Default form sets '').
@@ -106,16 +128,52 @@ DOCTYPES = {
                  permlevel=AGENTS_ONLY),
         ],
     ),
+    "NF App": dict(
+        autoname="field:app_name",
+        title_field="app_name",
+        sort_field="app_name",
+        fields=[
+            dict(fieldname="app_name", fieldtype="Data", label="App",
+                 reqd=1, in_list_view=1),
+            dict(fieldname="description", fieldtype="Small Text", label="Description",
+                 description="From the authentik group attribute `self_service_description`."),
+            dict(fieldname="group_name", fieldtype="Data", label="authentik group",
+                 permlevel=AGENTS_ONLY, in_list_view=1,
+                 description="Members of this group may use the app."),
+        ],
+    ),
 }
 
 CUSTOM_FIELDS = [
     dict(fieldname="nf_request_section", fieldtype="Section Break",
          label="Request details", insert_after="template", collapsible=1),
-    dict(fieldname="nf_request_type", fieldtype="Select", label="Account request",
-         options=f"\n{INVITE}\n{FAMILY}", insert_after="nf_request_section",
-         description="Leave empty for anything else."),
+    dict(fieldname="nf_request_type", fieldtype="Select", label="What do you need?",
+         options="\n" + "\n".join([GENERAL, *REQUESTS]), insert_after="nf_request_section"),
+    dict(fieldname="nf_account", fieldtype="Link", options="NF Account",
+         label="Which account?", insert_after="nf_request_type",
+         description="Leave empty for your own account.",
+         depends_on=shown_for(*FOR_SOMEONE)),
+    dict(fieldname="nf_app", fieldtype="Link", options="NF App", label="App",
+         insert_after="nf_account",
+         depends_on=shown_for(APP), mandatory_depends_on=required_for(APP)),
+    dict(fieldname="nf_signin_help", fieldtype="Select", label="Help with",
+         options="\n" + "\n".join([SIGNIN_RESEND, SIGNIN_2FA]), insert_after="nf_app",
+         depends_on=shown_for(SIGNIN), mandatory_depends_on=required_for(SIGNIN)),
+    dict(fieldname="nf_account_change", fieldtype="Select", label="Change",
+         options="\n" + "\n".join([ACCOUNT_NAME, ACCOUNT_EMAIL, ACCOUNT_CLOSE]),
+         insert_after="nf_signin_help",
+         depends_on=shown_for(ACCOUNT), mandatory_depends_on=required_for(ACCOUNT)),
+    dict(fieldname="nf_new_name", fieldtype="Data", label="New name",
+         insert_after="nf_account_change",
+         depends_on=f"eval:doc.nf_account_change=={ACCOUNT_NAME!r}",
+         mandatory_depends_on=f"eval:doc.nf_account_change=={ACCOUNT_NAME!r}"),
+    dict(fieldname="nf_new_email", fieldtype="Data", options="Email",
+         label="New email address", insert_after="nf_new_name",
+         description="Their sign-in changes to this address.",
+         depends_on=f"eval:doc.nf_account_change=={ACCOUNT_EMAIL!r}",
+         mandatory_depends_on=f"eval:doc.nf_account_change=={ACCOUNT_EMAIL!r}"),
     dict(fieldname="nf_person_name", fieldtype="Data", label="Their full name",
-         insert_after="nf_request_type",
+         insert_after="nf_new_email",
          depends_on=shown_for(INVITE), mandatory_depends_on=required_for(INVITE)),
     dict(fieldname="nf_person_email", fieldtype="Data", options="Email",
          label="Their email address", insert_after="nf_person_name",
@@ -155,12 +213,69 @@ CUSTOM_FIELDS = [
     dict(fieldname="nf_authentik_username", fieldtype="Data",
          label="authentik username", insert_after="nf_members",
          description="Filled in by the agent who creates or changes the account.",
-         depends_on=shown_for(INVITE, FAMILY)),
+         depends_on=shown_for(*REQUESTS)),
 ]
 
 ABOUT_STYLE = "margin:0 0 .5rem"
 
+SHARED_NOTE = (
+    "<p>Leave <em>Which account?</em> empty for your own account. You can "
+    "also ask for somebody else, for example someone in your family: an "
+    "admin checks every request before anything changes.</p>"
+)
+
 TEMPLATES = {
+    APP: dict(
+        about=(
+            f'<p style="{ABOUT_STYLE}"><strong>Get access to an app.</strong> '
+            "Pick the app. When we approve the request, the account can sign "
+            "in to it with the usual Nikflix sign-in.</p>" + SHARED_NOTE
+        ),
+        fields=[
+            dict(fieldname="nf_app", required=1),
+            dict(fieldname="nf_account", placeholder="Me"),
+            dict(fieldname="nf_authentik_username", visible_to="Agents",
+                 editable_after_creation=1),
+        ],
+    ),
+    SIGNIN: dict(
+        about=(
+            f'<p style="{ABOUT_STYLE}"><strong>Help to sign in.</strong> '
+            "A forgotten password does not need a ticket: click "
+            "<em>Forgot password</em> on the sign-in page.</p><ul>"
+            f"<li><strong>{SIGNIN_RESEND}</strong>: for an account that was "
+            "never used. We send a new link to set the password. It works for "
+            "7 days.</li>"
+            f"<li><strong>{SIGNIN_2FA}</strong>: we remove every sign-in app, "
+            "passkey and security key from the account. Then it signs in with "
+            "the password only, until you set up two-factor again in your "
+            "account settings.</li></ul>"
+            "<p>If you cannot sign in, ask someone in your family to open this "
+            "request for you and pick your account under <em>Which account?</em>.</p>"
+        ),
+        fields=[
+            dict(fieldname="nf_signin_help", required=1),
+            dict(fieldname="nf_account", placeholder="Me"),
+            dict(fieldname="nf_authentik_username", visible_to="Agents",
+                 editable_after_creation=1),
+        ],
+    ),
+    ACCOUNT: dict(
+        about=(
+            f'<p style="{ABOUT_STYLE}"><strong>Change or close an account.</strong> '
+            "Change the name or the email address of an account, or close an "
+            "account that nobody uses any more. A closed account cannot sign "
+            "in to anything. We can open it again if you ask.</p>" + SHARED_NOTE
+        ),
+        fields=[
+            dict(fieldname="nf_account_change", required=1),
+            dict(fieldname="nf_account", placeholder="Me"),
+            dict(fieldname="nf_new_name", placeholder="Jane Smith"),
+            dict(fieldname="nf_new_email", placeholder="jane@example.com"),
+            dict(fieldname="nf_authentik_username", visible_to="Agents",
+                 editable_after_creation=1),
+        ],
+    ),
     INVITE: dict(
         about=(
             f'<p style="{ABOUT_STYLE}"><strong>Invite someone to Nikflix.</strong> '
@@ -192,7 +307,7 @@ TEMPLATES = {
             "what anyone can watch.</p>"
             "<p>Pick the group and the people from the lists. Somebody who is "
             "not in the list needs an account first: invite them (a new ticket, "
-            f"<em>Account request</em>: {INVITE}), or write them under "
+            f"<em>What do you need?</em>: {INVITE}), or write them under "
             "<em>Anyone else</em>.</p>"
         ),
         description_template=(
@@ -214,23 +329,34 @@ TEMPLATES = {
 }
 
 DEFAULT_ABOUT = (
-    f'<p style="{ABOUT_STYLE}"><strong>Need an account change?</strong> '
-    "Pick it under <em>Account request</em> below:</p><ul>"
-    f"<li><strong>{INVITE}</strong>: ask for an account for someone you know. "
-    "When we approve it, they get an email to set up their account.</li>"
-    f"<li><strong>{FAMILY}</strong>: add or remove people, start a family "
-    "group, or change who we contact about a family's accounts. It does not "
-    "change what anyone can watch.</li></ul>"
-    "<p>Otherwise, leave it empty and tell us what you need.</p>"
+    f'<p style="{ABOUT_STYLE}"><strong>What do you need?</strong> '
+    "Pick it from the list below:</p><ul>"
+    f"<li><strong>{GENERAL}</strong>: anything else. Tell us what happened.</li>"
+    f"<li><strong>{APP}</strong>: use another Nikflix app, for example Jellyfin.</li>"
+    f"<li><strong>{SIGNIN}</strong>: send an invitation email again, or remove "
+    "two-factor sign-in after you lost your phone or key. A forgotten password "
+    "does not need a ticket: click <em>Forgot password</em> on the sign-in page.</li>"
+    f"<li><strong>{ACCOUNT}</strong>: a new name or email address, or close an "
+    "account.</li>"
+    f"<li><strong>{INVITE}</strong>: an account for someone you know.</li>"
+    f"<li><strong>{FAMILY}</strong>: add or remove people, start a family group, "
+    "or change who we contact about a family's accounts.</li></ul>"
+    "<p>Subject and description are optional for these requests.</p>"
 )
 
 # The Default form (the only one the customer portal shows): the picker,
-# then the fields of both requests. shown_for() hides those that do not
+# then the fields of every request. shown_for() hides those that do not
 # belong to the request picked.
 DEFAULT = dict(
     about=DEFAULT_ABOUT,
     fields=[
-        dict(fieldname="nf_request_type", placeholder="Something else"),
+        dict(fieldname="nf_request_type", placeholder="Choose one"),
+        dict(fieldname="nf_app"),
+        dict(fieldname="nf_signin_help"),
+        dict(fieldname="nf_account_change"),
+        dict(fieldname="nf_account", placeholder="Me"),
+        dict(fieldname="nf_new_name", placeholder="Jane Smith"),
+        dict(fieldname="nf_new_email", placeholder="jane@example.com"),
         dict(fieldname="nf_person_name", placeholder="Jane Smith"),
         dict(fieldname="nf_person_email", placeholder="jane@example.com"),
         dict(fieldname="nf_group_change"),
@@ -243,6 +369,103 @@ DEFAULT = dict(
              editable_after_creation=1),
     ],
 )
+
+# Form script for the new-ticket form (portal /help/my-tickets/new and the
+# agent desk). Helpdesk's form always asks for Subject and Description, and
+# a template cannot change that: both are built into the page, outside the
+# template's fields. So this script works on the page itself:
+#   - until "What do you need?" has a value, it hides Subject, Description
+#     and Attachments, and blocks Create ticket with a message;
+#   - after that, it shows them marked "(optional)", and on Create ticket
+#     fills an empty Subject from the request and an empty Description
+#     with NO_DESCRIPTION, before the form checks them.
+# It finds the fields by their markup: Subject is the input with
+# maxlength 140, Description the Tiptap editor (.ProseMirror, whose DOM
+# node holds the editor as .editor). Check it after a Helpdesk upgrade.
+# Named templates (agent desk) have no picker: the script does nothing.
+NO_DESCRIPTION = "No description given."
+FORM_SCRIPT_NAME = "Nikflix: new ticket form"
+NEW_TICKET_JS = r"""// Built by scripts/helpdesk/request_templates.py: change it there.
+function setupForm({ doc, toast }) {
+  if (!("nf_request_type" in doc)) return {};
+  const C = __CONSTANTS__;
+  if (!document.getElementById("nf-new-ticket-style")) {
+    const style = document.createElement("style");
+    style.id = "nf-new-ticket-style";
+    style.textContent =
+      "[data-nf-optional] label [aria-hidden=true], [data-nf-optional] label .sr-only { display: none }" +
+      " [data-nf-optional] label::after, [data-nf-optional] > span:first-child::after" +
+      " { content: ' (optional)'; opacity: .7 }";
+    document.head.appendChild(style);
+  }
+  const join = (parts, sep) => parts.filter(Boolean).join(sep);
+  const subjectFor = (type, editor) => {
+    const forWhom = doc.nf_account ? ` for ${doc.nf_account}` : "";
+    const detail = {
+      [C.APP]: () => join([doc.nf_app], "") + forWhom,
+      [C.SIGNIN]: () => join([doc.nf_signin_help], "") + forWhom,
+      [C.ACCOUNT]: () => join([doc.nf_account_change], "") + forWhom,
+      [C.INVITE]: () => doc.nf_person_name,
+      [C.FAMILY]: () => join([doc.nf_group_change, doc.nf_family_group || doc.nf_new_family_group], ": "),
+    }[type];
+    if (detail) return join([type, detail()], ": ");
+    const text = editor ? editor.getText().trim().replace(/\s+/g, " ") : "";
+    return text ? (text.length > 80 ? text.slice(0, 79) + "…" : text) : type;
+  };
+  const bind = (root, pm) => {
+    root.dataset.nfBound = "1";
+    const grid = root.firstElementChild;
+    const subject = root.querySelector('input[maxlength="140"]');
+    const blocks = [...grid.children];
+    const subjectBlock = blocks.find((b) => subject && b.contains(subject));
+    const descBlock = blocks.find((b) => b.contains(pm));
+    if (!subjectBlock || !descBlock) return;
+    const attachBlock = blocks.find((b) => b !== descBlock && b.querySelector('input[type="file"]'));
+    subjectBlock.dataset.nfOptional = "";
+    descBlock.dataset.nfOptional = "";
+    subject.removeAttribute("required");
+    const show = () => {
+      if (!root.isConnected) return clearInterval(timer);
+      const on = !!doc.nf_request_type;
+      for (const b of [subjectBlock, descBlock, attachBlock]) if (b) b.style.display = on ? "" : "none";
+    };
+    const timer = setInterval(show, 150);
+    show();
+    // Capture phase: runs before the button's own click handler.
+    root.addEventListener("click", (e) => {
+      const button = e.target.closest("button");
+      if (!button || grid.contains(button)) return;
+      const type = doc.nf_request_type;
+      if (!type) {
+        e.stopPropagation();
+        e.preventDefault();
+        toast.error(C.CHOOSE_FIRST);
+        return;
+      }
+      const editor = pm.editor;
+      if (!subject.value.trim()) {
+        subject.value = subjectFor(type, editor).slice(0, 140);
+        subject.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      if (editor && editor.isEmpty) {
+        editor.commands.setContent(`<p><em>${C.NO_DESCRIPTION}</em></p>`, { emitUpdate: true });
+      }
+    }, true);
+  };
+  let tries = 0;
+  const find = () => {
+    const pm = [...document.querySelectorAll(".portal-reveal .ProseMirror")]
+      .find((el) => !el.closest("[data-nf-bound]"));
+    if (pm) bind(pm.closest(".portal-reveal"), pm);
+    else if (tries++ < 100) setTimeout(find, 100);
+  };
+  find();
+  return {};
+}
+""".replace("__CONSTANTS__", json.dumps(dict(
+    APP=APP, SIGNIN=SIGNIN, ACCOUNT=ACCOUNT, INVITE=INVITE, FAMILY=FAMILY,
+    NO_DESCRIPTION=NO_DESCRIPTION, CHOOSE_FIRST="Choose what you need first.",
+)))
 
 
 def nf_upsert_template(name, spec):
@@ -265,6 +488,24 @@ def nf_upsert_template(name, spec):
         ))
     doc.save(ignore_permissions=True)
     return [r.fieldname for r in doc.fields]
+
+
+def nf_upsert_form_script():
+    """The new-ticket form script (NEW_TICKET_JS). apply_on_new_page with
+    apply_to_customer_portal 0: Helpdesk loads those scripts for the
+    new-ticket form on both the portal and the agent desk."""
+    name = FORM_SCRIPT_NAME
+    exists = frappe.db.exists("HD Form Script", name)
+    doc = frappe.get_doc("HD Form Script", name) if exists else frappe.new_doc("HD Form Script")
+    doc.update(dict(dt="HD Ticket", apply_to="Form", enabled=1, apply_on_new_page=1,
+                    apply_to_customer_portal=0, apply_to_knowledge_base=0,
+                    script=NEW_TICKET_JS))
+    if exists:
+        doc.save(ignore_permissions=True)
+    else:
+        doc.name = name
+        doc.insert(ignore_permissions=True, set_name=name)
+    return doc.name
 
 
 def nf_upsert_doctype(name, spec):
@@ -295,6 +536,7 @@ def nf_main():
     create_custom_fields({"HD Ticket": CUSTOM_FIELDS}, update=True)
     summary = {n: nf_upsert_template(n, s) for n, s in TEMPLATES.items()}
     summary["Default"] = nf_upsert_template("Default", DEFAULT)
+    summary["form_script"] = nf_upsert_form_script()
     frappe.db.commit()
     summary["doctypes"] = {n: frappe.db.count(n) for n in DOCTYPES}
     summary["custom_fields"] = frappe.get_all(
