@@ -25,11 +25,11 @@ settings are not in git, and the knowledge base.</p>
   See [Help Desk requests](help-desk-requests.md).
 
 Ticket types: *Question*, *Incident*, *Bug* (and Frappe's *Unspecified*).
+Agents set them. The new-ticket form does not ask for a type: users pick
+a request in *What do you need?* (see [Help Desk requests](help-desk-requests.md)).
 There are no teams: Frappe's sample teams *Product Experts* and *Billing*
 were deleted on 2026-12-05, with their assignment rules. Only the
 *Support Rotation* rule is left.
-The Help Desk article *Getting help: opening a ticket* tells users which
-one to choose.
 
 ## Settings that are not in git
 
@@ -84,7 +84,8 @@ The knowledge base holds every guide for users. Rules:
 | Watching with Jellyfin | Recommended Jellyfin apps | Apps for each device |
 | Watching with Jellyfin | Your watch stats and Rewind | `rewind.nikflix.ca`, sign-in, sharing |
 | Requesting shows and movies | Requesting a show or movie | Seerr, approval, language rules, problems with a title |
-| Getting help | Getting help: opening a ticket | Ticket types, what to include, no sign-in |
+| Getting help | Getting help: opening a ticket | *What do you need?*, what to include, no sign-in |
+| Getting help | Account requests: app access, sign-in help and changes | The *Access to an app*, *Sign-in help* and *Change or close an account* requests |
 | Getting help | Inviting someone to Nikflix | The *Invite a new user* request, what the new user gets |
 | Getting help | Family groups | What a family group is, the *Family group change* request |
 
