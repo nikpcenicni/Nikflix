@@ -611,16 +611,33 @@ finish.
 
 Maintainerr updates the lists with its rule handler every 8 hours. The
 Jellyfin home screen shows the three collections as rows (*Leaving Soon:
-Movies*, *Shows*, *Anime*), after My Media. The Home Screen Sections plugin
-(3.0.4) with its Collection Sections add-on (2.3.11) shows them. Each
-collection has one section, at order 25, 26 and 27. The plugin is on for
-all users, and users can change their own sections.
+Movies*, *Shows*, *Anime*). The Home Screen Sections plugin (3.0.4) with
+its Collection Sections add-on (2.3.11) shows them, one section for each
+collection. The plugin is on for all users.
+
+The plugin settings give the order of the home screen rows. The order
+numbers go up in steps of 10:
+
+| Order | Rows |
+|---|---|
+| 10-30 | My Media, Continue Watching, Next Up |
+| 40-60 | Leaving Soon: Movies, Shows, Anime |
+| 70-100 | Recently Added and Latest movies and shows |
+| 110-150 | My List, Because You Watched, Watch Again, Hidden Gems, Finish These Collections |
+| 160-210 | Genre, Decade, Directed By, Starring, Studio, Collections |
+| 220 | Live TV |
+| 230-280 | My Requests, Discover, Upcoming Shows and Movies |
+| 290-310 | Music |
+| 410 and up | Disabled sections (books, audiobooks, music videos and others) |
+
+Users can turn rows on and off in their own settings. The three Leaving
+Soon rows are locked on (*Allow user override* is off), so every user
+sees them, also users who saved their own list before these rows existed.
 
 !!! warning "Do not give a section the order 0"
     Home Screen Sections 3.0.4 returns no sections when a section has
     the order 0 and the next order is not 1. The home screen then shows
-    only "Nothing here". My Media has the order 1 for this reason (changed
-    from 0 on 2026-12-06).
+    only "Nothing here". The first row (My Media) has the order 10.
 
 ### Leaving Soon cleanup
 
