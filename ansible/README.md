@@ -3,29 +3,35 @@
 This project holds Ansible playbooks for the three Proxmox Virtual
 Environment (PVE) nodes in the `noble` cluster: `helium`, `neon`, and
 `argon`. The playbooks patch, harden, configure the network of, and
-cluster these nodes. See
+cluster these nodes. One more playbook deploys the public status page on
+a VPS outside the home network (see [Status page](#status-page-vps)). See
 [docs/reference/architecture/proxmox.md](../docs/reference/architecture/proxmox.md) for the
 network topology, cluster membership, and the planned seven-node layout.
 
 All tasks use `ansible.builtin` modules. This project needs no extra
 Ansible collections.
 
-Each node has two NICs: `nic0` (1GbE, Flex A, VLAN 100) for corosync,
-and `nic1`/`vmbr0` (2.5GbE, Flex B, VLAN 10) for everything else.
+Each node has three NICs, each with one native (untagged) VLAN:
 
-| Host | Management IP (`nic1` / `vmbr0`) | Corosync IP (`nic0`) |
-|---|---|---|
-| helium | 192.168.10.10 | 10.10.100.10 |
-| neon | 192.168.10.20 | 10.10.100.20 |
-| argon | 192.168.10.30 | 10.10.100.30 |
+- `nic0` (1GbE, gateway ports 1-3, VLAN 100) for corosync.
+- `nic1`/`vmbr0` (2.5GbE, `r1-mgmt` ports 1-3, VLAN 10) for management,
+  the VMs, and corosync `link1`.
+- `nic2` (USB 2.5GbE, `r1-storage` ports 1-3, VLAN 110) for storage
+  traffic between the hosts.
+
+| Host | Management IP (`nic1` / `vmbr0`) | Corosync IP (`nic0`) | Storage IP (`nic2`) |
+|---|---|---|---|
+| helium | 192.168.10.10 | 10.10.100.10 | 10.10.110.10 |
+| neon | 192.168.10.20 | 10.10.100.20 | 10.10.110.20 |
+| argon | 192.168.10.30 | 10.10.100.30 | 10.10.110.30 |
 
 ## Inventory structure
 
 | File | Purpose |
 |---|---|
-| `inventory/hosts.yml` | Defines the `noble` group and its three hosts, each host's management IP (`ansible_host`), and the connection settings shared by all three: `ansible_user` (`root`), `ansible_port` (`22`), `ansible_ssh_private_key_file` (`~/.ssh/id_ed25519_proxmox`), and `ansible_python_interpreter`. |
-| `inventory/group_vars/all.yml` | Default variables for every role: `common` (packages, repository management, reboot behavior), `hardening` (SSH, sysctl, fail2ban, auditd settings), `network` (corosync VLAN ID, and an example of `pve_nic_mac_overrides`), and `cluster` (`pve_cluster_name` and link settings). |
-| `inventory/host_vars/<host>.yml` | Per-node values: `pve_corosync_ip` for every host. Optionally `pve_nic_mac_overrides` to pin NIC names to MACs (see [Roles](#roles)). |
+| `inventory/hosts.yml` | Defines the `noble` group and its three hosts, each host's management IP (`ansible_host`), and the connection settings shared by all three: `ansible_user` (`root`), `ansible_port` (`22`), `ansible_ssh_private_key_file` (`~/.ssh/id_ed25519_proxmox`), and `ansible_python_interpreter`. Also defines the `vps` group (host `status`, the RackNerd VPS, key `~/.ssh/id_ed25519`). Only `status_vps.yml` targets the `vps` group. |
+| `inventory/group_vars/all.yml` | Default variables for every role: `common` (packages, repository management, reboot behavior), `hardening` (SSH, sysctl, fail2ban, auditd settings), `network` (corosync and storage VLAN IDs and prefixes, and an example of `pve_nic_mac_overrides`), and `cluster` (`pve_cluster_name` and link settings). |
+| `inventory/host_vars/<host>.yml` | Per-node values: `pve_corosync_ip` and `pve_storage_ip` for every host, and `pve_nic_mac_overrides`, which pins `nic2` to the MAC of the USB adapter (see [Roles](#roles)). |
 
 `ansible.cfg` sets the inventory path to `inventory/hosts.yml`, the remote
 user to `root`, and `become` to `False`. Playbooks connect as `root`
@@ -43,6 +49,7 @@ directly. They do not use privilege escalation.
 | `notifications.yml` | `notifications` | Sends Proxmox VE notifications to Gotify (lab application `Proxmox`, forwarded to every admin): a Gotify target `gotify` and a matcher `gotify-all` for every notification. Removes the old ntfy webhook and matcher. | After Gotify is set up. Pass the token in `GOTIFY_PROXMOX_TOKEN` (from the `gotify-lab-tokens` Secret, key `PROXMOX`). |
 | `cluster.yml` | `cluster` | Sets up SSH trust between all three nodes, then forms or joins the `noble` PVE cluster, one node at a time. | Run after `network.yml`. The corosync network must already be live and reachable. |
 | `uncluster.yml` | `cluster` | Dissolves the `noble` cluster and returns every node to a standalone install. This playbook does not change local VM and container configuration. | Run only when you must remove cluster membership. Requires `-e uncluster_confirm=true`. |
+| `status_vps.yml` | none (inline tasks) | Copies `vps/status/` to `/opt/status` on the VPS, writes `.env` from `gatus.sops.env` (decrypted on your computer with `sops`), and runs `docker compose up -d`. | After a change in `vps/status/`. Needs `sops` and your age key (`SOPS_AGE_KEY_FILE`). Targets the `vps` group only. |
 | `bootstrap.yml` | `ssh_bootstrap.yml`, `common`, `hardening`, `network`, `cluster` (chained with `import_playbook`) | Runs `ssh_bootstrap.yml`, `update.yml`, `harden.yml`, `network.yml`, and `cluster.yml` in order. | Run for the full setup of a brand-new node, from first SSH access through cluster membership. |
 
 NOTE: `bootstrap.yml` tags each stage with its playbook name
@@ -71,6 +78,8 @@ the password prompt on a node that already has key-based SSH access.
 - **`cluster`** (used by `cluster.yml` and `uncluster.yml`) — sets up SSH
   trust between nodes, forms or joins the cluster, and dissolves the
   cluster.
+- **`notifications`** (used by `notifications.yml`) — sets the Proxmox
+  notification target and matcher for Gotify.
 
 ## Prerequisites
 
@@ -78,8 +87,9 @@ the password prompt on a node that already has key-based SSH access.
    script password-based SSH the first time it installs your key
    (`brew install hudochenkov/sshpass/sshpass` on macOS, `apt install
    sshpass` on Debian/Ubuntu).
-2. Before you run `network.yml`, set native VLAN 100 on the Flex A ports
-   for `nic0` and native VLAN 10 on the Flex B ports for `nic1` (see
+2. Before you run `network.yml`, set native VLAN 100 on the gateway
+   ports for `nic0`, native VLAN 10 on the `r1-mgmt` ports for `nic1`,
+   and native VLAN 110 on the `r1-storage` ports for `nic2` (see
    [the port map](../docs/reference/port-map.md)). Ansible configures
    only the Proxmox side of this network.
 
@@ -105,5 +115,19 @@ NOTE: Every playbook that touches the `noble` hosts runs with `serial: 1`
 (one node at a time), so a failure on one node stops before it reaches the
 rest.
 
-All tunables live in `inventory/group_vars/all.yml`. Per-node corosync IP
-addresses live in `inventory/host_vars/`.
+All tunables live in `inventory/group_vars/all.yml`. Per-node corosync
+and storage IP addresses live in `inventory/host_vars/`.
+
+## Status page (VPS)
+
+`playbooks/status_vps.yml` deploys the public status page
+(`status.nikflix.ca`) to the `vps` group:
+
+```sh
+cd ansible
+SOPS_AGE_KEY_FILE=$HOME/.config/sops/age/keys.txt \
+  ansible-playbook playbooks/status_vps.yml
+```
+
+See [Status page](../docs/services/status.md) for the checks and how to
+set up a new VPS.

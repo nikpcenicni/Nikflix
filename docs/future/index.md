@@ -12,11 +12,11 @@ The full production design is in
 |---|---|---|
 | Proxmox nodes | 3 (helium, neon, argon) | 7 (+ krypton, xenon, radon, oganesson). Odd count, so no QDevice |
 | Kubernetes | `dev-noble`: 6 small VMs, 2 per node | Production: 3 control plane on old nodes, 4 workers on new nodes |
-| Persistent storage | `local-path` (node-local, not replicated) | Longhorn on a dedicated SSD per node, replicated over VLAN 10 (2.5GbE) |
+| Persistent storage | `local-path` (node-local, not replicated) | Longhorn on a dedicated SSD per node, replicated over the storage network (VLAN 110, 2.5GbE `nic2`) |
 | Backups | App exports by hand | Longhorn snapshots to S3 (Garage or SeaweedFS) on the NAS |
 | NAS | Interim OMV on VLAN 50 | Target NAS (MS-03, Rack 2) on VLAN 10 (NFS for Talos, SMB for the Mac Mini) |
 | DNS automation | Pi-hole wildcard by hand | external-dns, scoped to externally exposed apps |
-| External access | Jellyfin at `nikflix.ca`; `auth`, `help`, `request`, `rewind`, `notify` and `inotify.nikflix.ca` through Nginx Proxy Manager in the DMZ, set by hand; WireGuard for the lab | The reverse proxy on the k3s DMZ cluster, with external-dns for the public names only |
+| External access | Jellyfin at `nikflix.ca`; `auth`, `help`, `request`, `rewind`, `books`, `dash`, `news`, `notify` and `inotify.nikflix.ca` through Nginx Proxy Manager in the DMZ, set by hand; `status.nikflix.ca` on a VPS; WireGuard for the lab | The reverse proxy on the k3s DMZ cluster, with external-dns for the public names only |
 | Kyverno | 1 policy enforced, 2 audit | All policies enforced |
 
 ## Roadmap
@@ -87,8 +87,9 @@ app data.
 <div class="step wip" markdown>
 ### External access <span class="pill wip">In progress</span> { data-toc-label="External access" }
 Done 2026-12-05: Jellyfin at `nikflix.ca`, and `auth`, `help`, `request`,
-`rewind`, `notify` and `inotify.nikflix.ca`, through Nginx Proxy Manager in
-the DMZ. Next: move
+`rewind`, `books`, `dash`, `news`, `notify` and `inotify.nikflix.ca`,
+through Nginx Proxy Manager in the DMZ, and the status page on a VPS.
+Next: move
 the reverse proxy to a planned k3s cluster of four Raspberry Pis in Rack 1
 (see [Inbound from the internet](../reference/networking.md#inbound-from-the-internet)),
 and bring back external-dns scoped to the public apps only.

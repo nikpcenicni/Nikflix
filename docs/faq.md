@@ -49,10 +49,12 @@ that are still open.</p>
 
 ??? question "How do I get into an app from outside the house?"
     Users reach the public services on `nikflix.ca` (Jellyfin, Requests,
-    Rewind, Help Desk, notifications, and the account page). See
+    Rewind, Books, the dashboard, Help Desk, notifications, the
+    newsletter pages, and the account page). See
     [Services](services/index.md). For the admin apps on
-    `*.lab.pcenicni.dev`, connect to the WireGuard VPN
-    (`wg.lab.pcenicni.dev` makes peer configs).
+    `*.lab.pcenicni.dev`, use a VPN: UniFi Teleport, or WireGuard
+    (`wg.lab.pcenicni.dev` makes peer configs). See
+    [Remote access (VPN)](reference/networking.md#remote-access-vpn).
 
 ??? question "A Renovate update broke an app. What now?"
     Revert the merge commit on `main`. ArgoCD rolls the app back within

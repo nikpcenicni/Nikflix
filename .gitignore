@@ -6,3 +6,7 @@
 site/
 docs/explore/stack.json
 __pycache__/
+
+# SOPS age private key - never commit. Keep it in a password manager
+# (docs/operations/disaster-recovery.md).
+age-key.txt

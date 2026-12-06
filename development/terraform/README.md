@@ -19,20 +19,25 @@ The configuration creates six VMs, two on each of the three Proxmox nodes:
 one control plane VM and one worker VM per node. Each VM boots from a Talos
 installer image in ISO format. The configuration downloads this image once
 per node. The table below lists each VM's node, ID, virtual CPU (vCPU)
-count, memory, disk sizes, and planned IP addresses.
+count, memory, disk sizes, and IP addresses. The values come from
+`locals.tf`.
 
-| VM name | Node | Role | VM ID | vCPU | Memory | Boot disk | Storage disk | Management IP |
-|---|---|---|---|---|---|---|---|---|
-| talos-dev-cp-helium | helium | controlplane | 201 | 2 | 2 GiB | 20 GB | 20 GB | 192.168.10.121 |
-| talos-dev-worker-helium | helium | worker | 202 | 2 | 2 GiB | 20 GB | 20 GB | 192.168.10.122 |
-| talos-dev-cp-neon | neon | controlplane | 203 | 2 | 2 GiB | 20 GB | 20 GB | 192.168.10.123 |
-| talos-dev-worker-neon | neon | worker | 204 | 2 | 2 GiB | 20 GB | 20 GB | 192.168.10.124 |
-| talos-dev-cp-argon | argon | controlplane | 205 | 2 | 2 GiB | 20 GB | 20 GB | 192.168.10.125 |
-| talos-dev-worker-argon | argon | worker | 206 | 2 | 2 GiB | 20 GB | 20 GB | 192.168.10.126 |
+| VM name | Node | Role | VM ID | vCPU | Memory | Boot disk | Storage disk | `mgmt_ip` in `locals.tf` | Real IP (DHCP reservation) |
+|---|---|---|---|---|---|---|---|---|---|
+| talos-dev-cp-helium | helium | controlplane | 201 | 3 | 4 GiB | 20 GB | 20 GB | 192.168.10.121 | 192.168.10.160 |
+| talos-dev-worker-helium | helium | worker | 202 | 3 | 9 GiB | 40 GB | 20 GB | 192.168.10.122 | 192.168.10.236 |
+| talos-dev-cp-neon | neon | controlplane | 203 | 3 | 4 GiB | 20 GB | 20 GB | 192.168.10.123 | 192.168.10.12 |
+| talos-dev-worker-neon | neon | worker | 204 | 3 | 9 GiB | 40 GB | 20 GB | 192.168.10.124 | 192.168.10.207 |
+| talos-dev-cp-argon | argon | controlplane | 205 | 3 | 4 GiB | 20 GB | 20 GB | 192.168.10.125 | 192.168.10.41 |
+| talos-dev-worker-argon | argon | worker | 206 | 3 | 9 GiB | 40 GB | 20 GB | 192.168.10.126 | 192.168.10.65 |
 
-NOTE: The `mgmt_ip` values above show the intended address for each VM. This Terraform configuration does not apply them.
-Talos ignores cloud-init. You must set the network config for each VM
-later, with `talosctl` (see [../talos/README.md](../talos/README.md)).
+NOTE: This Terraform configuration does not apply the `mgmt_ip` values.
+Talos ignores cloud-init. The VMs get their addresses from UniFi DHCP,
+and each VM has a fixed-IP reservation for its MAC address. Use the
+**Real IP** column with `talosctl`. The reservations are listed in
+[Networking: Talos VMs](../../docs/reference/networking.md#talos-vms-development-cluster).
+The comments in `locals.tf` record why each size changed (the last
+change: control planes 6 to 4 GiB and workers 6 to 9 GiB, 2026-12-05).
 
 Each VM has this shape:
 
@@ -43,8 +48,8 @@ Each VM has this shape:
 - One Network Interface Card (NIC) on the management bridge
   (`var.proxmox_bridge_mgmt`, Virtual Local Area Network (VLAN) 10). This
   NIC carries all VM traffic, storage included. The old optional storage
-  NIC (VLAN 80) is removed: the Proxmox nodes no longer have a storage
-  network.
+  NIC (VLAN 80) is removed. The Proxmox hosts have a storage network on
+  VLAN 110 (`nic2`), but the VMs are not on it yet.
 - A CD-ROM device (`ide2`) that holds the Talos installer ISO. The boot
   order is `scsi0` first, then `ide2`. Talos installs itself onto the
   `scsi0` disk on first boot. The VM boots from that disk on every later
@@ -120,14 +125,15 @@ to sit in plaintext on disk.
 5. Run `terraform init` to download the `bpg/proxmox` provider.
 6. Run `terraform plan` to check the planned changes.
 7. Run `terraform apply` to create the VMs.
-8. Run `terraform output talos_vms` to list each VM's node, VM ID, role,
-   and planned IP addresses.
+8. Run `terraform output talos_vms` to list each VM's node, VM ID, and
+   role. Find each VM's real IP address in the UniFi DHCP leases, then
+   add a fixed-IP reservation for it.
 
 NOTE: Leave the variables not listed in steps 3 and 4 at their defaults,
 unless your setup differs from the defaults described in the table above.
 
-NOTE: Use the values from `terraform output talos_vms` as input when you
-generate the machine config with `talosctl`. See
+NOTE: Use the VM names from `terraform output talos_vms` and the real IP
+addresses from UniFi when you apply the machine config with `talosctl`. See
 [../talos/README.md](../talos/README.md) for that procedure.
 
 ## Design notes carried over from ../../terraform

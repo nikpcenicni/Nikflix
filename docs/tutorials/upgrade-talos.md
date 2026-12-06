@@ -14,7 +14,7 @@ and a recent etcd backup.
 
 ```sh
 cd development/talos
-talosctl --talosconfig talosconfig -n 192.168.10.121 etcd snapshot ./etcd-$(date +%F).db
+talosctl --talosconfig talosconfig -n 192.168.10.160 etcd snapshot ./etcd-$(date +%F).db
 ```
 
 Store the snapshot outside the lab.
@@ -26,8 +26,8 @@ each node to come back `Ready` before you start the next one.
 
 ```sh
 NEW=v1.13.8   # example
-for ip in 192.168.10.121 192.168.10.123 192.168.10.125 \
-          192.168.10.122 192.168.10.124 192.168.10.126; do
+for ip in 192.168.10.160 192.168.10.12 192.168.10.41 \
+          192.168.10.236 192.168.10.207 192.168.10.65; do
   talosctl --talosconfig talosconfig -n "$ip" upgrade \
     --image ghcr.io/siderolabs/installer:$NEW --wait
   kubectl wait --for=condition=Ready node --all --timeout=10m
@@ -36,8 +36,12 @@ done
 
 | VM | IP |
 |---|---|
-| cp-helium, cp-neon, cp-argon | `.121`, `.123`, `.125` |
-| worker-helium, worker-neon, worker-argon | `.122`, `.124`, `.126` |
+| cp-helium, cp-neon, cp-argon | `.160`, `.12`, `.41` |
+| worker-helium, worker-neon, worker-argon | `.236`, `.207`, `.65` |
+
+These are the UniFi DHCP reservations (see
+[Networking: Talos VMs](../reference/networking.md#talos-vms-development-cluster)),
+not the `mgmt_ip` values in Terraform.
 
 ## 3. Update git
 
@@ -54,7 +58,7 @@ the boot ISO). Commit both changes.
 ## 4. Upgrade Kubernetes (optional)
 
 ```sh
-talosctl --talosconfig talosconfig -n 192.168.10.121 upgrade-k8s --to <k8s-version>
+talosctl --talosconfig talosconfig -n 192.168.10.160 upgrade-k8s --to <k8s-version>
 ```
 
 This updates the control-plane components and kubelets on every node.
@@ -62,7 +66,7 @@ This updates the control-plane components and kubelets on every node.
 ## Check
 
 ```sh
-talosctl --talosconfig talosconfig -n 192.168.10.121 version
+talosctl --talosconfig talosconfig -n 192.168.10.160 version
 kubectl get nodes -o wide
 kubectl -n argocd get applications
 ```

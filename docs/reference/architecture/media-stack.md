@@ -3,8 +3,10 @@
 This document describes the application layer on top of
 [talos.md](talos.md): the *arr stack and Jellyfin. Like talos.md, this
 document is a target-state design. The Talos-side apps (Seerr, Sonarr,
-Radarr, Prowlarr, qBittorrent, SABnzbd, Bazarr, and Profilarr) already run
-on the development cluster, with interim storage. See
+Radarr and Bazarr with their anime instances, Prowlarr, qBittorrent,
+SABnzbd, Profilarr, Maintainerr, Tracearr and Rewindarr) already run on
+the development cluster, with interim storage (`local-path` for config,
+the OpenMediaVault NAS on VLAN 50 for media). See
 [Media stack settings](../../services/media-stack.md) for how those apps
 are set up today, and the
 [Media stack deployment](../../services/media-stack-deployment.md)
@@ -36,6 +38,8 @@ manages these workloads through GitOps.
 | Maintainerr | Rule-based library cleanup from Jellyfin watch data, Seerr requests and Sonarr/Radarr | Talos | No |
 | Request approval (n8n) | Workflow that puts each pending Seerr request on the correct Sonarr/Radarr (anime or not) and approves it | Talos | No |
 | Profilarr | Configuration management for Sonarr/Radarr custom formats and quality profiles | Talos | No |
+| Tracearr | Playback monitoring for Jellyfin (streams, history). Admins only | Talos | No |
+| Rewindarr | Each user's watch statistics and yearly Rewind, from Tracearr's data | Talos | No |
 | Jellyfin | Media server — transcodes and streams the finished library to clients | **Mac Mini** | No |
 
 [Homepage](../../services/homepage.md) gives every app in this table
@@ -80,9 +84,9 @@ library; neither side holds a copy. Each side has only a different mount
 path into the same library.
 
 An earlier design put the NAS on a separate storage network (VLAN 80),
-reached through a second NIC on each VM. That network is retired: the
-Proxmox nodes have two NICs, and the 1GbE NIC is reserved for corosync.
-See [Networking](../networking.md#storage-traffic-and-the-nas).
+reached through a second NIC on each VM. That network is deleted. The
+storage network that replaced it (VLAN 110) connects only the Proxmox
+hosts today. See [Networking](../networking.md#storage-traffic-and-the-nas).
 
 ```mermaid
 graph TB
@@ -122,21 +126,20 @@ target in [talos.md](talos.md#backup). The media library is a second,
 unrelated share on the NAS: it holds bulk media files, not Longhorn
 snapshots.
 
-### Import behavior: move, not hardlink
+### Import behavior: copy, not hardlink
 
-The Sonarr and Radarr config moves completed downloads into the library,
-instead of creating a hardlink to them. A hardlink is cheaper: it only
-changes metadata and completes instantly. However, a hardlink
-requires `downloads/` and `library/` to sit on the same filesystem.
-Moving the file avoids that constraint, at the cost of an actual file
-copy across the NAS's own filesystem.
+Sonarr and Radarr copy completed downloads into the library, instead of
+creating a hardlink to them. A hardlink is cheaper: it only changes
+metadata and completes instantly. However, a hardlink requires the
+downloads and the library to be on the same filesystem export. The
+downloads and the library are separate NFS exports on purpose, so the
+import is a full copy.
 
-The qBittorrent config stops seeding and removes the torrent once it
-meets its seeding goal (ratio or time), instead of seeding indefinitely.
-Combined with move-based import, this setting keeps `downloads/` from
-accumulating completed torrents that have already moved into the
-library. Without this setting, a torrent could keep seeding a file that
-no longer needs to exist in `downloads/` at all.
+qBittorrent stops each torrent when it completes (share ratio limit
+`0`), and Sonarr or Radarr removes the download after the import. The
+download folders thus hold only downloads in progress or waiting for
+import. See
+[Media stack settings: Copies, not hardlinks](../../services/media-stack.md#copies-not-hardlinks).
 
 ## Anime
 
@@ -166,7 +169,7 @@ sequenceDiagram
     participant JF as Jellyfin
 
     U->>JS: request a movie/show
-    Note over JS: router moves a pending anime request<br/>to the anime Sonarr/Radarr
+    Note over JS: n8n puts each pending request on the correct<br/>Sonarr/Radarr (anime or not) and approves it
     JS->>Ar: forward approved request
     Ar->>Pr: search indexers
     Pr-->>Ar: results
@@ -184,15 +187,16 @@ instead of reacting to each import.
 ## Networking
 
 Ingress into the *arr stack's web User Interfaces (UIs) reuses the same
-ingress-nginx and cert-manager setup from
-[talos.md](talos.md#core-platform-applications). This covers Seerr,
-Sonarr, Radarr, Prowlarr, Bazarr, qBittorrent, and SABnzbd. This app tier
-has no separate ingress layer.
+Traefik and cert-manager setup as every other app (see
+[talos.md](talos.md#core-platform-applications)). This covers every app in
+[Components](#components) except Jellyfin. This app tier has no separate
+ingress layer.
 
 The Mac Mini running Jellyfin is not part of the Talos or Proxmox network
-design in [proxmox.md](proxmox.md) or [talos.md](talos.md) at all. The
-Mac Mini sits on VLAN 10 (Management), alongside the Talos VMs' own
-management IP addresses.
+design in [proxmox.md](proxmox.md) or [talos.md](talos.md) at all. In the
+target design, the Mac Mini sits on VLAN 10 (Management), alongside the
+Talos VMs' own management IP addresses. Today it is on VLAN 50
+(`192.168.50.155`), like the interim NAS.
 
 **Remote access.** Jellyfin is public at `nikflix.ca`. The Mac Mini stays
 on VLAN 10. A reverse proxy in the DMZ (VLAN 60) takes the internet

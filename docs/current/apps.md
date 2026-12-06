@@ -24,7 +24,7 @@ in front of the app.
 | cert-manager, cluster-issuers | `cert-manager` | `cert-manager` chart + ClusterIssuers (Let's Encrypt, Cloudflare DNS-01) | - | - |
 | traefik | `traefik` | `traefik` chart | - | - |
 | ingress-apps | (per ingress) | Ingress manifests for ArgoCD, authentik, Grafana, Headlamp, and the public `nikflix.ca` names | - | - |
-| cf-ddns | `cf-ddns` | Keeps the Cloudflare records of the WAN IP current (`nikflix.ca`, `vpn.pcenicni.dev`) | - | - |
+| cf-ddns | `cf-ddns` | Keeps the Cloudflare records of the WAN IP current (`nikflix.ca`, `vpn.pcenicni.dev`); web UI | `ddns.` | OIDC (Lab Admins) |
 | media-forward-auth | `media` | Traefik Middleware for forward-auth | - | - |
 | metallb, metallb-pool | `metallb-system` | `metallb` chart + pool `192.168.10.240-245` | - | - |
 | coredns | `kube-system` | ConfigMap patch | - | - |
@@ -84,5 +84,5 @@ Jellyfin runs on the Mac Mini, outside the cluster.
 | dashboard | `dashboard` | Users' dashboard (Homepage): links to every public Nikflix app | public `dash.nikflix.ca` | forward-auth (Nikflix outpost) |
 | bookorbit | `bookorbit` | Books (ebooks, comics, audiobooks); own PostgreSQL; read-only NFS library `media/books` | public `books.nikflix.ca` | OIDC |
 | listmonk | `listmonk` | Email announcements to users; own PostgreSQL. CronJob `listmonk-sync` copies authentik accounts and family groups into its lists | public `news.nikflix.ca` | OIDC (Lab Admins) |
-| n8n | `n8n` | Carries out approved Help Desk requests, and sends ticket and request updates to Gotify | `n8n.` | forward-auth + own login |
+| n8n | `n8n` | Carries out approved Help Desk requests; routes and approves Seerr requests (anime or not, 1080p or 4K); fixes blocked Sonarr/Radarr imports; sends ticket and request updates to Gotify | `n8n.` | forward-auth + own login |
 | opengym | `opengym` | Workout tracker | `gym.` | Passkeys |

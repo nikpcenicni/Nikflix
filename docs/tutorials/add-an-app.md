@@ -135,8 +135,10 @@ git push -u origin add-myapp
 gh pr create --fill
 ```
 
-CI runs, then the PR auto-merges. ArgoCD syncs within about three
-minutes.
+The auto-merge workflow merges the PR at once. It does not wait for CI,
+so check your manifests before you push (for example with `kubectl
+apply --dry-run=server -k` or `helm template`). ArgoCD syncs within
+about three minutes.
 
 ## Check
 

@@ -10,14 +10,14 @@ elevation, switch port maps, patch panels, and cable schedule: see
 
 | Host | Role | Location | CPU / RAM | NICs | Status |
 |---|---|---|---|---|---|
-| helium | Proxmox node 1 (cluster founder) | [Rack 1, U9](../hardware/rack-1-compute.md) | 6 cores / 15.5 GiB | 1GbE onboard (corosync), 2.5GbE M.2 (management) | <span class="pill ok">Running</span> |
-| neon | Proxmox node 3 | [Rack 1, U10](../hardware/rack-1-compute.md) | 6 cores / 15.5 GiB | same | <span class="pill ok">Running</span> |
-| argon | Proxmox node 2 | [Rack 1, U11](../hardware/rack-1-compute.md) | 6 cores / 15.5 GiB | same | <span class="pill ok">Running</span> |
+| helium | Proxmox node 1 (cluster founder) | [Rack 1, U9](../hardware/rack-1-compute.md) | 6 cores / 16 GB (15.5 GiB usable) | 1GbE onboard (corosync), 2.5GbE M.2 (management), USB 2.5GbE (storage) | <span class="pill ok">Running</span> |
+| neon | Proxmox node 2 | [Rack 1, U10](../hardware/rack-1-compute.md) | 6 cores / 16 GB (15.5 GiB usable) | same | <span class="pill ok">Running</span> |
+| argon | Proxmox node 3 | [Rack 1, U11](../hardware/rack-1-compute.md) | 6 cores / 16 GB (15.5 GiB usable) | same | <span class="pill ok">Running</span> |
 | krypton, xenon, radon, oganesson | Future worker nodes | [Rack 1, U12–U15](../hardware/rack-1-compute.md) | - | same layout | <span class="pill plan">Planned</span> |
 | Mac Mini | Jellyfin media server (hardware transcoding) | [Rack 2, U1–U2](../hardware/rack-2-nas.md) | - | 1 | <span class="pill ok">Running</span> |
 
-Node IDs follow join order, not the naming order. helium is node 1, argon
-node 2, and neon node 3.
+Node IDs come from corosync (`pvecm nodes`): helium is node 1, neon
+node 2, and argon node 3 (checked 2026-12-06).
 
 ### Disks
 
@@ -45,8 +45,9 @@ As UniFi shows it (scan of 2026-12-05):
 
 Each node's corosync NIC is on the gateway, and its management NIC on
 its own Flex switch, so a fault or a busy link on the management network
-cannot affect corosync. The storage network (VLAN 80) is retired:
-storage traffic uses VLAN 10. See the
+cannot affect corosync. The old storage network (VLAN 80) is deleted.
+VLAN 110 (`nic2`) carries storage traffic between the Proxmox hosts. The
+Talos VMs' NFS traffic to the NAS uses VLAN 10. See the
 [port map](../reference/port-map.md#proxmox-node-nics) for every port.
 
 ## Storage and services outside the cluster
@@ -55,7 +56,7 @@ storage traffic uses VLAN 10. See the
 |---|---|---|
 | `mercury` (Proxmox host, VLAN 50) | `192.168.50.100` | Runs the servers outside the cluster |
 | NAS (OpenMediaVault VM on `mercury`, interim) | `192.168.50.105` | NFS exports for media, torrents, and Usenet downloads |
-| Legacy authentik (`auth1`, VM on `mercury`) | `192.168.50.190` | Legacy SSO and the LDAPS that Jellyfin uses |
+| Legacy authentik (`auth1`, VM on `mercury`) | `192.168.50.190` | Legacy SSO for the legacy apps (Komodo). Jellyfin uses the cluster authentik since 2026-12-05 |
 | Nginx Proxy Manager (VM on `mercury`, DMZ) | `192.168.60.20` | Public reverse proxy (WAN 80/443) |
 | Mac mini (Jellyfin) | `192.168.50.155` | Media server |
 | Pi-hole (Raspberry Pi 5, 4 GB, PoE) | `192.168.1.127` | LAN DNS, with the `*.lab.pcenicni.dev` wildcard. Two Raspberry Pi 5 (2 GB) secondaries and a four-Pi k3s DMZ cluster are planned. See [Raspberry Pi hosts](../hardware/rack-1-compute.md#raspberry-pi-hosts) |

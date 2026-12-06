@@ -46,9 +46,10 @@ graph TB
 
 The `pvecm` command assigns node IDs in join order, not by the naming
 convention. Helium is node 1 because it is `groups['noble'][0]` in the
-inventory. The inventory marks helium as the founder node. Argon became
-node 2 and neon became node 3. This order depended only on which node's
-`pvecm add` command finished first during the initial cluster formation.
+inventory. The inventory marks helium as the founder node. Today neon is
+node 2 and argon is node 3 (`pvecm nodes`, 2026-12-06). This order
+depended only on which node's `pvecm add` command finished first when the
+cluster was formed.
 The order does not follow alphabetical or periodic table order.
 
 The `votequorum` service sets `expected_votes` and `quorum`

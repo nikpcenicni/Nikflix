@@ -3,7 +3,7 @@
 This directory holds the configuration for the interim development Talos
 cluster. The cluster runs on the three Proxmox nodes that exist today:
 `helium`, `neon`, and `argon`. See
-[docs/architecture/talos.md](../docs/architecture/talos.md) for the
+[docs/reference/architecture/talos.md](../docs/reference/architecture/talos.md) for the
 target-state design. This development cluster is a scaled-down stand-in
 for that target-state design.
 
@@ -27,8 +27,9 @@ apps live under its `dev/` subdirectory.
    itself is not configured yet. See
    [terraform/README.md](terraform/README.md).
 2. Apply `talos/` next. Generate and apply each VM's machine config
-   against the IP addresses from `terraform output talos_vms`. This step
-   produces `talos/kubeconfig`.
+   against the VM's real IP address (its UniFi DHCP reservation, not the
+   planned address in `terraform output talos_vms`). This step produces
+   `talos/kubeconfig`.
    NOTE: `talos/kubeconfig` is gitignored. This file grants full control
    of the cluster. You must never commit it.
 3. Install ArgoCD last, against the running cluster. Install ArgoCD by

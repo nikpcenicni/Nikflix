@@ -54,10 +54,12 @@ list and the firewall rules, see
 ## Admin services
 
 All other web apps are on `*.lab.pcenicni.dev`. They are LAN only (or
-through WireGuard), and most need the **Lab Admins** group. The full
+through a VPN), and most need the **Lab Admins** group. The full
 list, with the sign-in method of each, is in
-[Apps](../current/apps.md). The admin dashboard has its own page:
-[Homepage](homepage.md).
+[Apps](../current/apps.md). Two admin services have their own page:
+[Homepage](homepage.md) (the admin dashboard) and
+[Automation (n8n)](automation.md) (the workflows behind Help Desk
+requests, Seerr requests and personal notifications).
 
 ## Add a user service
 

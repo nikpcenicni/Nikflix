@@ -4,8 +4,9 @@
 Nikflix/
 ├── ansible/                  Proxmox nodes: inventory, playbooks, roles
 │   ├── inventory/            hosts.yml, group_vars/, host_vars/
-│   ├── playbooks/            bootstrap, update, harden, network, cluster, uncluster
-│   └── roles/                common, hardening, network, cluster
+│   ├── playbooks/            bootstrap, update, harden, network, cluster, uncluster,
+│   │                         notifications, status_vps
+│   └── roles/                common, hardening, network, cluster, notifications
 ├── development/
 │   ├── terraform/            dev cluster VMs (applied)
 │   └── talos/patches/        per-VM Talos patches
@@ -16,6 +17,12 @@ Nikflix/
 │   ├── dev/                  apps/ · values/ · manifests/ for dev-noble
 │   └── prod/                 production (empty)
 ├── docs/                     this site (MkDocs Material)
+├── scripts/                  helper scripts: docs stack map (gen_stack.py,
+│                             mkdocs_hooks.py), SLA dashboard, n8n workflows,
+│                             authentik and Help Desk setup, Gotify, Harbor
+│                             image copies, media cleanup analysis
+├── vps/status/               status page (Gatus + Caddy) on the VPS
+├── .claude/                  Claude Code agents and skills for this repo
 ├── .github/workflows/        security scan, auto-merge, docs site
 ├── .sops.yaml                SOPS encryption rules
 └── renovate.json             dependency update config
@@ -32,6 +39,8 @@ Nikflix/
 | Add or remove an app | `argocd/dev/apps/<app>.yaml` |
 | A secret | `sops argocd/dev/manifests/secrets/<file>.yaml` |
 | MetalLB range | `argocd/dev/manifests/metallb-pool/` |
+| n8n workflows | `scripts/n8n/build_workflows.py`, then run it |
+| Status page checks | `vps/status/config.yaml`, then `ansible-playbook playbooks/status_vps.yml` |
 | Docs site | `docs/`, `mkdocs.yml` |
 
 ## Never in git
@@ -54,4 +63,5 @@ Each main folder has its own detailed README on GitHub:
 [development/terraform](https://github.com/nikpcenicni/Nikflix/blob/main/development/terraform/README.md) ·
 [development/talos](https://github.com/nikpcenicni/Nikflix/blob/main/development/talos/README.md) ·
 [terraform](https://github.com/nikpcenicni/Nikflix/blob/main/terraform/README.md) ·
-[argocd](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md)
+[argocd](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/README.md) ·
+[vps/status](https://github.com/nikpcenicni/Nikflix/blob/main/vps/status/README.md)

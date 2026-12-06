@@ -4,8 +4,10 @@
 # the image built from it. To update: change both pins together.
 #
 # Records (DOMAINS below), all DNS only (grey cloud), IPv4:
-#   nikflix.ca          apex - Jellyfin, and the target of the auth, help,
-#                       request and www CNAMEs, which follow it on their own.
+#   nikflix.ca          apex - Jellyfin, and the target of one CNAME per
+#                       public name (auth, help, request, rewind, books,
+#                       dash, news, notify, inotify), which follow it on their
+#                       own. No *.nikflix.ca wildcard (deleted 2026-12-06).
 #   vpn.pcenicni.dev    WireGuard (WG_HOST in ../../values/wireguard-values.yaml).
 #                       Must be DNS only: Cloudflare's proxy does not carry UDP.
 # Not managed, on purpose: the pcenicni.dev apex and www (GitHub Pages), and

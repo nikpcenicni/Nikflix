@@ -27,8 +27,8 @@ file is specific to one VM.
 
 Each file in `patches/` is a small YAML overlay for one VM. You apply a
 patch together with the matching base config at `talosctl apply-config`
-time. A patch does not change the base file on disk. Every patch in this
-directory overrides two fields:
+time. A patch does not change the base file on disk. Every per-node patch
+sets these fields:
 
 - `machine.install.image` - pins the Talos installer image to a specific
   version, for example `ghcr.io/siderolabs/installer:v1.13.7`. The base
@@ -37,12 +37,25 @@ directory overrides two fields:
 - `hostname` (under a `HostnameConfig` document, with `auto: "off"`) -
   sets a static hostname for the VM, for example `talos-dev-cp-helium`.
 
+The control plane patches (`cp-*.yaml`) also set:
+
+- The kube-apiserver `AuthenticationConfiguration` file and its
+  `extraArgs`, so the API server trusts authentik (OIDC) for `kubectl`
+  and Headlamp. The three files have the same content, because each node
+  runs its own kube-apiserver.
+- A `StaticHostConfig` document that maps `auth.lab.pcenicni.dev` to
+  Traefik (`192.168.10.240`), so the API server can reach the OIDC
+  issuer.
+
+The worker patches (`worker-*.yaml`) also set `kubelet.nodeIP.validSubnets`
+to `192.168.10.0/24`.
+
 NOTE: The patches in this directory do not set a static IP address or a
 disk selector. The base config's default install disk (`/dev/sda`) applies
-to every VM unchanged. The management IP addresses in
-`terraform output talos_vms` (the `192.168.10.121`-`192.168.10.126` range)
-show the intended address for each VM only. Check the actual network
-config before you rely on a specific IP address for a node.
+to every VM unchanged. The VMs get their addresses from UniFi DHCP
+reservations, not from Talos. The `192.168.10.121`-`.126` addresses in
+`terraform output talos_vms` are not used. The real addresses are in
+[Networking: Talos VMs](../../docs/reference/networking.md#talos-vms-development-cluster).
 
 ## Patch file names
 
@@ -96,8 +109,8 @@ generate and apply a machine config. Check the exact flags against the
 `talosctl` version installed on your machine before you run these
 commands.
 
-1. In `../terraform`, run `terraform output talos_vms` to list each VM's
-   node, VM ID, role, and planned management IP address.
+1. Find each VM's management IP address: its DHCP reservation in UniFi
+   (see [Networking: Talos VMs](../../docs/reference/networking.md#talos-vms-development-cluster)).
 2. If `controlplane.yaml`, `worker.yaml`, and `talosconfig` do not already
    exist in this directory, generate them:
    `talosctl gen config dev-noble https://192.168.10.160:6443 --output-dir .`

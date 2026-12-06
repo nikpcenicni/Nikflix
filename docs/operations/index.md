@@ -27,16 +27,17 @@ Desk, notifications) are under [Services](../services/index.md).
     ---
 
     One-time changes that are finished, kept as a record and to do
-    again if needed: the [authentik user migration](authentik-user-migration.md)
-    (2026-12-05) and the [Cilium migration](cilium-migration.md)
-    (2026-12-04).
+    again if needed: the [legacy stack migration](legacy-migration.md)
+    (every service moved from the legacy hosts, 2026-12-05 and 06), the
+    [authentik user migration](authentik-user-migration.md) (2026-12-05)
+    and the [Cilium migration](cilium-migration.md) (2026-12-04).
 
 </div>
 
 ## Quick health check
 
 ```sh
-ssh root@192.168.10.10 pvecm status | grep -E 'Quorate|Nodes'
+ssh -i ~/.ssh/id_ed25519_proxmox root@192.168.10.10 pvecm status | grep -E 'Quorate|Nodes'
 kubectl get nodes
 kubectl -n argocd get applications | grep -v 'Synced.*Healthy'
 kubectl get certificates -A | grep -v True
