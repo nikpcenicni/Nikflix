@@ -80,9 +80,13 @@ other stack cannot change.
 
 ### Current state and target
 
+Steps 1 to 4 were done on 2026-12-06: the NAS has the `media` group
+(GID `1004`), the media folders belong to `media:media`, and this cluster
+runs as `1004:1004`. Step 5 is still open.
+
 | | User | Group |
 |---|---|---|
-| This cluster (today) | `1004` (`media`) | `100` (`users`) |
+| This cluster (since 2026-12-06) | `1004` (`media`) | `1004` (`media`) |
 | Legacy stack (today) | `1000`, and `1001` on some files | `100` (`users`) |
 | **Target, both stacks** | **`1004` (`media`)** | **`1004` (`media`)** |
 

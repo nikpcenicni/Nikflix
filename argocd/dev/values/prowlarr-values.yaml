@@ -16,7 +16,7 @@ controllers:
           tag: latest
         env:
           PUID: "1004"
-          PGID: "100"
+          PGID: "1004"
           # Adjust to your local timezone.
           TZ: "Etc/UTC"
           # authentik (forward-auth on the Ingress) is the only login.

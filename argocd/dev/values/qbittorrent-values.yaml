@@ -11,8 +11,8 @@
 # filesystem path directly (/srv/mergerfs/Pool/Data/torrents) - confirm
 # against `cat /etc/exports` on the NAS if this ever looks wrong.
 #
-# PUID/PGID match the NAS's `media` system account (uid=1004, gid=100 -
-# the shared `users` group other data on this NAS already uses). UMASK=002
+# PUID/PGID match the NAS's `media` system account (uid=1004, gid=1004 -
+# the dedicated `media` group that owns the media folders). UMASK=002
 # keeps newly-created files/dirs group-writable, matching the setgid bit
 # set on this export (chmod g+s, alongside the g+w fix this share needed -
 # see docs/services/media-stack-deployment.md).
@@ -80,7 +80,7 @@ controllers:
           tag: 5.3.1_v2.1.3-ls491
         env:
           PUID: "1004"
-          PGID: "100"
+          PGID: "1004"
           UMASK: "002"
           # Adjust to your local timezone.
           TZ: "Etc/UTC"

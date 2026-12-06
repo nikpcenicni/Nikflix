@@ -125,8 +125,8 @@ that access.
 
 | Item | Needs | Details |
 |---|---|---|
-| Create the `media` user and group on the NAS, and move both stacks to it | NAS | [Open items](services/media-stack.md#open-items) |
-| Then add the Radarr (anime) root folder, and add *Radarr (anime)* to Seerr | Repo (after the NAS step) | [Open items](services/media-stack.md#open-items) |
+| Move the legacy stack to the `media` user and group, or stop it (the NAS group, folder owners, share permissions and this cluster were done 2026-12-06; the legacy stack cannot write to the media folders until then) | Legacy stack | [Open items](services/media-stack.md#open-items) |
+| Add the Radarr (anime) root folder, and add *Radarr (anime)* to Seerr | Repo (after the NAS step) | [Open items](services/media-stack.md#open-items) |
 | Add indexers to Prowlarr | Indexer accounts | [Open items](services/media-stack.md#open-items) |
 | Add a Usenet provider to SABnzbd | Provider account | [Open items](services/media-stack.md#open-items) |
 | One NAS export for the parent of `torrents`, `usenet` and `media`, so imports are hardlinks | NAS | [Open items](services/media-stack.md#open-items) |
