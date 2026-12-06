@@ -368,13 +368,27 @@ def unsign(value):
         return None
 
 
-def ensure_app(client_token, name, description):
+def ensure_app(client_token, name, description, known_token=None):
+    """The token of the user's application `name`, created if it is missing.
+
+    Gotify returns an application's token only when it is created (its
+    application list has no `token`). So for an existing application the
+    bridge uses the token it stored at the first setup. If it has none (it
+    was cleared after a 401), the application is made again: the old one is
+    deleted, with its messages, because its token cannot be read.
+    """
     status, apps = as_client(client_token, "GET", "/application")
     if status != 200:
         raise RuntimeError(f"GET /application HTTP {status}")
-    for a in apps:
-        if a["name"] == name:
-            return a["token"]
+    existing = [a for a in apps if a["name"] == name]
+    if existing:
+        if existing[0].get("token"):
+            return existing[0]["token"]
+        if known_token:
+            return known_token
+        for a in existing:
+            st, _ = as_client(client_token, "DELETE", f"/application/{a['id']}")
+            log.warning("%s: token unknown; deleted application %s to make it again: HTTP %s", name, a["id"], st)
     status, app = as_client(client_token, "POST", "/application", {"name": name, "description": description})
     if status != 200:
         raise RuntimeError(f"create {name}: HTTP {status}")
@@ -382,10 +396,13 @@ def ensure_app(client_token, name, description):
 
 
 def set_up_user(client_token, user):
-    user_token = ensure_app(client_token, USER_APP, "Your Nikflix notifications: tickets, requests, announcements")
+    known = STORE.registration(user["name"]) or {}
+    user_token = ensure_app(client_token, USER_APP, "Your Nikflix notifications: tickets, requests, announcements",
+                            known.get("user_token"))
     admin_token = None
     if user.get("admin"):
-        admin_token = ensure_app(client_token, ADMIN_APP, "Lab alerts for admins (Grafana, ArgoCD, ...)")
+        admin_token = ensure_app(client_token, ADMIN_APP, "Lab alerts for admins (Grafana, ArgoCD, ...)",
+                                 known.get("admin_token"))
     STORE.register(user["name"], user.get("id"), bool(user.get("admin")), user_token, admin_token)
     # The client the flow created is not needed any more.
     status, clients = as_client(client_token, "GET", "/client")
