@@ -151,11 +151,10 @@ CUSTOM_FIELDS = [
          options="\n" + "\n".join([GENERAL, *REQUESTS]), insert_after="nf_request_section"),
     dict(fieldname="nf_account", fieldtype="Link", options="NF Account",
          label="Which account?", insert_after="nf_request_type",
-         description="Leave empty for your own account.",
+         description="Leave empty for your own account. Or pick someone in your family group.",
          depends_on=shown_for(*FOR_SOMEONE)),
     dict(fieldname="nf_app", fieldtype="Link", options="NF App", label="App",
          insert_after="nf_account",
-         description="For your own account, or for someone in your family group.",
          depends_on=shown_for(APP), mandatory_depends_on=required_for(APP)),
     dict(fieldname="nf_signin_help", fieldtype="Select", label="Help with",
          options="\n" + "\n".join([SIGNIN_RESEND, SIGNIN_2FA]), insert_after="nf_app",
@@ -221,8 +220,9 @@ ABOUT_STYLE = "margin:0 0 .5rem"
 
 SHARED_NOTE = (
     "<p>Leave <em>Which account?</em> empty for your own account. You can "
-    "also ask for somebody else, for example someone in your family: an "
-    "admin checks every request before anything changes.</p>"
+    "also ask for someone in your family group. Requests for anyone else "
+    "are turned down. An admin checks every request before anything "
+    "changes.</p>"
 )
 
 TEMPLATES = {

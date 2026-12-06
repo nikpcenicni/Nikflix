@@ -29,7 +29,7 @@ member who cannot sign in. The approval push shows how the requester is
 related to the account, and shows ⚠ when it is not their own account and
 not someone in their family group.
 
-For **Access to an app**, that case is not allowed: unless the requester
+For these three requests, that case is not allowed: unless the requester
 is an admin (a superuser, or in a group named `... Admins`), n8n turns
 the request down at once. It replies, closes the ticket and does not send
 an approval push. A requester may ask for their own account, or for
