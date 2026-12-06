@@ -71,6 +71,30 @@ folder tree stays the same.
 Naming and media management follow the TRaSH Guides. The anime
 instances use copies of the main instances' settings.
 
+### Blocked imports
+
+Sonarr and Radarr do not import a download automatically when they found
+the release by series or movie ID but its name does not match the title.
+For example, `Happiness.S02E01...` is not imported into *Happiness (2025)*.
+The queue then shows "release was matched to series by ID. Automatic
+import is not possible".
+
+The n8n workflow **Media: fix blocked imports** checks the queues of all
+four Sonarr and Radarr instances every 15 minutes and fixes these items
+(only these: other blocked imports are left alone). For each download it
+lists every file in the download folder through the arr's own API, then:
+
+| Files in the download | Action | Gotify (application Media) |
+|---|---|---|
+| A dangerous type (`exe`, `lnk`, `scr`, `bat`, `msi`, `iso`, ...), also hidden as `name.exe.mkv` | Remove from the download client and blocklist: the arr searches for another release. Nothing is imported. | *Unsafe download removed*, priority 8 |
+| A type that is not on the safe list (for example `zip`, `rar`) | Nothing. | *Import needs a look*, priority 5, once per download |
+| Only video (`mkv`, `mp4`, `avi`, ...) and safe extras (`srt`, `nfo`, `txt`, `jpg`, ...) | Manual import of the video files, without samples. Each file must match an episode that was grabbed for this download; when one episode has two files, the larger one is imported. Radarr: exactly one video. | *Blocked import fixed*, priority 2 |
+
+The workflow and the extension lists are in
+`scripts/n8n/build_workflows.py` (`IMPORT_FIX_JS`). It uses the arrs' API
+keys from the `n8n` secret, so when you rebuild an arr, put its new API
+key in `argocd/dev/manifests/secrets/n8n.yaml` too.
+
 ## NAS user and group
 
 The NAS is OpenMediaVault (OMV), at `192.168.50.105`. Both media stacks
@@ -629,6 +653,8 @@ in this order:
    new API key in the `seerr-request-router` secret.
 7. **Maintainerr:** set the [connections](#maintainerr) and rules.
 8. **Homepage:** put each new API key in its secret.
+9. **n8n:** put each new Sonarr/Radarr API key in the `n8n` secret (see
+   [Blocked imports](#blocked-imports)).
 
 ## Open items
 

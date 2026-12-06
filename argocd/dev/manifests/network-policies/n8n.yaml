@@ -2,7 +2,8 @@
 #   in:  Traefik (editor and approval forms, behind forward-auth),
 #        Helpdesk (ticket webhooks), Seerr in media (request webhooks)
 #   out: Traefik (authentik API at auth.lab.pcenicni.dev), Helpdesk's
-#        nginx (Frappe API), Gotify and gotify-bridge (notifications), Seerr's API (5055)
+#        nginx (Frappe API), Gotify and gotify-bridge (notifications), Seerr's API (5055),
+#        the Sonarr/Radarr APIs (8989/7878, "Media: fix blocked imports")
 # No internet: telemetry, templates and version checks are off.
 ---
 apiVersion: networking.k8s.io/v1
@@ -90,4 +91,18 @@ spec:
               app.kubernetes.io/name: seerr
       ports:
         - port: 5055
+          protocol: TCP
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: media
+          podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [sonarr, sonarr-anime, radarr, radarr-anime]
+      ports:
+        - port: 8989
+          protocol: TCP
+        - port: 7878
           protocol: TCP
