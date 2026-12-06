@@ -4,7 +4,8 @@
 #   out: Traefik (authentik API at auth.lab.pcenicni.dev), Helpdesk's
 #        nginx (Frappe API), Gotify and gotify-bridge (notifications), Seerr's API (5055),
 #        the Sonarr/Radarr APIs (8989/7878, "Media: fix blocked imports")
-# No internet: telemetry, templates and version checks are off.
+#        and en.wikipedia.org (443, Cilium FQDN rule: the Criterion list)
+# No other internet: telemetry, templates and version checks are off.
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -106,3 +107,33 @@ spec:
           protocol: TCP
         - port: 7878
           protocol: TCP
+---
+# HTTPS to en.wikipedia.org only (a Cilium FQDN rule, so no other internet
+# host): "Media: route and approve requests" reads Wikipedia's list of
+# Criterion Collection films once a day. The DNS rule lets Cilium see the
+# lookups for the FQDN rule; it allows every name, like allow-dns-egress.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-wikipedia-egress
+  namespace: n8n
+spec:
+  endpointSelector: {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+          rules:
+            dns:
+              - matchPattern: "*"
+    - toFQDNs:
+        - matchName: en.wikipedia.org
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

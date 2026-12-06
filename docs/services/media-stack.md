@@ -490,11 +490,19 @@ For each pending request, the workflow:
    |---|---|
    | Series (all) | The server's profile in [Servers](#servers) (1080p) |
    | Movie released in the last 10 years, or not released yet | **2160p Balanced** (4K preferred; 1080p when there is no 4K release) |
-   | Movie in the Criterion list (`CRITERION`) | **2160p Balanced** |
+   | Movie in the Criterion Collection | **2160p Balanced** |
    | Older movie | The server's profile in [Servers](#servers) (1080p) |
 
-   TMDB has no reliable marker for Criterion films, so the workflow
-   uses its own list of TMDB ids (`CRITERION` in the workflow code).
+   TMDB has no reliable marker for Criterion films. The workflow reads
+   Wikipedia's [List of films in the Criterion Collection](https://en.wikipedia.org/wiki/List_of_films_in_the_Criterion_Collection)
+   once a day at most (one API request, kept in the workflow's static
+   data). A movie matches when its title or original title and its
+   release year (+/- 1 year) are in the list. If the title match misses a
+   film, add its TMDB id to `CRITERION` in the workflow code. If
+   Wikipedia cannot be read, the workflow uses the last list and sends one
+   Gotify push (*Criterion list not updated*). n8n can reach only
+   `en.wikipedia.org` on the internet (a Cilium FQDN rule in
+   `network-policies/n8n.yaml`).
 4. Approves the request. Seerr sends it to Sonarr or Radarr, and those
    send the download to qBittorrent or SABnzbd with their own category
    (`tv`, `tv-anime`, `movies`, `movies-anime`).
