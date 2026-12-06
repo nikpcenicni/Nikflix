@@ -9,8 +9,8 @@
 #
 # Look: custom.css ("late show" theme) and custom.js, which runs in the
 # viewer's browser: seasonal effects and greeting, the planned-maintenance
-# panel and the footer link to the repo. To announce maintenance, edit
-# NIKFLIX_MAINTENANCE at the top of custom.js below.
+# panel and the footer link to the repo. The maintenance list is
+# maintenance.yaml at the repository root (also shown on status.nikflix.ca).
 #
 # Sign-in: authentik forward-auth, Middleware nikflix-forward-auth below ->
 # the Nikflix outpost. Every Nikflix user may open it (application
@@ -365,21 +365,9 @@ configMaps:
            Runs in the viewer's browser (the pod has no egress). See
            docs/services/dashboard.md.
 
-           PLANNED MAINTENANCE - edit this list, open a PR, ArgoCD deploys it.
-           - start / end: "YYYY-MM-DD" (all day, the viewer's own calendar, end day
-             included) or a full time with offset, "2027-02-14T22:00:00-05:00".
-           - A window disappears by itself after its end. Remove old ones when you
-             next edit the list. */
-        var NIKFLIX_MAINTENANCE = [
-          {
-            title: "Server move and new sign-in",
-            start: "2026-12-31",
-            end: "2027-01-02",
-            details: "All Nikflix apps are offline while everything moves to new servers. Afterwards some addresses change and passkeys must be added again.",
-            link: "https://help.nikflix.ca/helpdesk",
-            linkText: "What changes for you"
-          }
-        ];
+           Planned maintenance comes from maintenance.yaml at the repository
+           root (a second values file of the Argo app); Helm writes it here. */
+        var NIKFLIX_MAINTENANCE = {{ .Values.maintenance | default list | toJson }};
 
         (function () {
           "use strict";

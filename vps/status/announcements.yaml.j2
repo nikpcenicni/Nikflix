@@ -1,0 +1,27 @@
+{#- Gatus announcements from ../../maintenance.yaml, rendered by
+    ansible/playbooks/status_vps.yml on the admin Mac. A window not ended
+    yet: at the top of the page ("information" before it starts, "warning"
+    while it runs). A window that has ended: "Past announcements". -#}
+{%- set today = now().strftime('%Y-%m-%d') -%}
+{%- macro when(s) -%}
+{%- if s | length == 10 -%}
+{{ (s | to_datetime('%Y-%m-%d')).strftime('%a %b %-d, %Y') }}
+{%- else -%}
+{{ (s | to_datetime('%Y-%m-%dT%H:%M:%S%z')).strftime('%a %b %-d, %Y %-I:%M %p (UTC%z)') }}
+{%- endif -%}
+{%- endmacro -%}
+{%- set items = [] -%}
+{%- for w in maintenance_windows -%}
+{%- set ended = w.end[:10] < today -%}
+{%- set running = (not ended) and w.start[:10] <= today -%}
+{%- set dates = when(w.start) if w.start == w.end else when(w.start) ~ ' to ' ~ when(w.end) -%}
+{%- set link = (' [' ~ (w.linkText | default('Details')) ~ '](' ~ w.link ~ ')') if w.link is defined else '' -%}
+{%- set _ = items.append({
+      'timestamp': (w.announced ~ 'T12:00:00Z') if w.announced | length == 10 else w.announced,
+      'type': 'operational' if ended else ('warning' if running else 'information'),
+      'message': '**Planned maintenance: ' ~ w.title ~ '** (' ~ dates ~ '). ' ~ (w.details | default('') | trim) ~ link,
+      'archived': ended
+    }) -%}
+{%- endfor -%}
+# Generated from maintenance.yaml by ansible/playbooks/status_vps.yml. Do not edit.
+{{ {'announcements': items} | to_nice_yaml(width=1000, sort_keys=false) }}

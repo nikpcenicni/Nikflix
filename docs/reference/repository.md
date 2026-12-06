@@ -22,6 +22,7 @@ Nikflix/
 │                             authentik and Help Desk setup, Gotify, Harbor
 │                             image copies, media cleanup analysis
 ├── vps/status/               status page (Gatus + Caddy) on the VPS
+├── maintenance.yaml          planned maintenance for users (dashboard, status page)
 ├── .claude/                  Claude Code agents and skills for this repo
 ├── .github/workflows/        security scan, auto-merge, docs site
 ├── .sops.yaml                SOPS encryption rules
@@ -41,6 +42,7 @@ Nikflix/
 | MetalLB range | `argocd/dev/manifests/metallb-pool/` |
 | n8n workflows | `scripts/n8n/build_workflows.py`, then run it |
 | Status page checks | `vps/status/config.yaml`, then `ansible-playbook playbooks/status_vps.yml` |
+| Planned maintenance (dashboard and status page) | `maintenance.yaml`, then `ansible-playbook playbooks/status_vps.yml` |
 | Docs site | `docs/`, `mkdocs.yml` |
 
 ## Never in git

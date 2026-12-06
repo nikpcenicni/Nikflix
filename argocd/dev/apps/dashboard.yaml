@@ -17,6 +17,8 @@ spec:
       helm:
         valueFiles:
           - $values/argocd/dev/values/dashboard-values.yaml
+          # Planned maintenance, shared with the status page.
+          - $values/maintenance.yaml
     - repoURL: https://github.com/nikpcenicni/Nikflix.git
       targetRevision: main
       ref: values

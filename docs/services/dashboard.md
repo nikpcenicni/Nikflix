@@ -46,24 +46,33 @@ ended. Before the start it shows "In N days". During the window it shows
 "In progress". After the end, the window is not shown. With no window, the
 panel shows "No maintenance planned".
 
-To announce a window, edit the list `NIKFLIX_MAINTENANCE` at the top of
-`custom.js` in the values file, then merge the PR:
+The list is `maintenance.yaml` at the repository root. The same list
+shows on the [status page](status.md#planned-maintenance), so users see
+the same windows in the two places. To announce a window:
 
-```js
-{
-  title: "Server move and new sign-in",
-  start: "2026-12-31",          // all day, in the calendar of the user
-  end: "2027-01-02",            // the last day, included
-  details: "What is offline and what changes.",
-  link: "https://help.nikflix.ca/helpdesk",
-  linkText: "What changes for you"
-}
-```
+1. Add it to `maintenance.yaml`:
 
-For a window with times, use a full time with the offset, for example
-`"2027-02-14T22:00:00-05:00"`. Remove old windows when you next edit the
-list. Also tell users with a listmonk campaign: the panel is not a
-notification.
+    ```yaml
+    maintenance:
+      - title: Server move and new sign-in
+        announced: "2026-12-06"   # the day you add it
+        start: "2026-12-31"       # all day, in the calendar of the user
+        end: "2027-01-02"         # the last day, included
+        details: What is offline and what changes.
+        link: https://help.nikflix.ca/helpdesk
+        linkText: What changes for you
+    ```
+
+2. Merge the PR. ArgoCD updates the dashboard: the Argo app `dashboard`
+   reads `maintenance.yaml` as a second values file, and Helm writes the
+   list into `custom.js`.
+3. Run `ansible-playbook playbooks/status_vps.yml` to update the status
+   page.
+
+Put quotes around every date. For a window with times, use a full time
+with the offset, for example `"2027-02-14T22:00:00-05:00"`. Remove old
+windows when you next edit the list. Also tell users with a listmonk
+campaign: the panel is not a notification.
 
 ## Seasonal effects
 

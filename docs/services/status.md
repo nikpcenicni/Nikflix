@@ -51,6 +51,24 @@ body, or a certificate that expires in less than 7 days.
 Admin-only and LAN services are not on the page. The cluster's Grafana
 **Uptime & SLA** dashboard covers those.
 
+## Planned maintenance
+
+The planned maintenance windows show as announcements at the top of the
+page. The list is `maintenance.yaml` at the repository root, the same list
+as the [dashboard panel](dashboard.md#planned-maintenance).
+
+- The playbook renders `vps/status/announcements.yaml.j2` into
+  `/opt/status/config/announcements.yaml`. Gatus reads every file in
+  `/opt/status/config` (`GATUS_CONFIG_PATH=/config`) and merges them.
+- Before a window starts, its announcement is blue (*information*).
+  During the window, it is yellow (*warning*). After the end, it moves to
+  *Past announcements*.
+- The playbook sets these states when it runs. Run it after you change the
+  list, and again after a window ends.
+- Gatus `maintenance` (repeated daily or weekly windows that stop alerts)
+  is not used: it cannot hold one date range. During a window, expect
+  down alerts in Lab alerts.
+
 ## Alerts
 
 After 3 failed checks in a row, Gatus sends an alert (priority 8) to the
