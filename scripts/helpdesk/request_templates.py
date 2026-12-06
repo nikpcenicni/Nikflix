@@ -80,6 +80,22 @@ def shown_for(*types):
             f" || {names}.includes(doc.template)")
 
 
+def shown_unless_new_family(*types):
+    """shown_for(), but hidden on an invite that starts a new family group."""
+    return f"eval:({shown_for(*types)[5:]}) && !doc.nf_invite_new_family"
+
+
+def shown_for_new_family_name():
+    """New family group name: on Family group change, and on an invite that
+    starts a new family group."""
+    # A named template's form has no picker (nf_request_type undefined):
+    # only the Invite form has the checkbox, so its absence means Family.
+    family = json.dumps([FAMILY])
+    return ("eval:(doc.nf_request_type===undefined ? doc.nf_invite_new_family===undefined"
+            f" : ({family}.includes(doc.nf_request_type) || {family}.includes(doc.template)))"
+            f" || (({shown_for(INVITE)[5:]}) && !!doc.nf_invite_new_family)")
+
+
 def required_for(request):
     """mandatory_depends_on: also checked on the server, in Python, so keep
     it an expression that is valid in both languages."""
@@ -186,16 +202,21 @@ CUSTOM_FIELDS = [
                  "\nChange the family contact",
          insert_after="nf_person_email",
          depends_on=shown_for(FAMILY), mandatory_depends_on=required_for(FAMILY)),
+    dict(fieldname="nf_invite_new_family", fieldtype="Check",
+         label="Start a new family group for them", insert_after="nf_group_change",
+         description="They become its family contact: the person we talk to "
+                     "about the family's accounts.",
+         depends_on=shown_for(INVITE)),
     dict(fieldname="nf_family_group", fieldtype="Link", options="NF Family Group",
-         label="Family group", insert_after="nf_group_change",
+         label="Family group", insert_after="nf_invite_new_family",
          description="Pick their family, if it has a group already. "
                      "Leave empty for a new group.",
-         depends_on=shown_for(INVITE, FAMILY)),
+         depends_on=shown_unless_new_family(INVITE, FAMILY)),
     dict(fieldname="nf_new_family_group", fieldtype="Data", label="New family group name",
          insert_after="nf_family_group",
          description="If the family has no group yet. For example: Smith. "
                      "Leave empty and we name it after the family contact.",
-         depends_on=shown_for(FAMILY)),
+         depends_on=shown_for_new_family_name()),
     dict(fieldname="nf_family_contact", fieldtype="Link", options="NF Account",
          label="Family contact", insert_after="nf_new_family_group",
          description="Who we contact about this family's accounts.",
@@ -288,7 +309,9 @@ TEMPLATES = {
             "requests and open tickets here.</p>"
             "<p>Invite only people you know. Each person needs their own email "
             "address. If they belong to a family that already has a group, pick "
-            "it, so we know who to contact about their account.</p>"
+            "it, so we know who to contact about their account. If their family "
+            "has no group yet, you can start one for them: they become its "
+            "family contact.</p>"
         ),
         description_template=(
             "<p><strong>How do you know them?</strong></p><p></p>"
@@ -298,7 +321,9 @@ TEMPLATES = {
         fields=[
             dict(fieldname="nf_person_name", required=1, placeholder="Jane Smith"),
             dict(fieldname="nf_person_email", required=1, placeholder="jane@example.com"),
+            dict(fieldname="nf_invite_new_family"),
             dict(fieldname="nf_family_group"),
+            dict(fieldname="nf_new_family_group", placeholder="Smith"),
             dict(fieldname="nf_authentik_username", visible_to="Agents",
                  editable_after_creation=1),
         ],
@@ -342,7 +367,8 @@ DEFAULT_ABOUT = (
     "does not need a ticket: click <em>Forgot password</em> on the sign-in page.</li>"
     f"<li><strong>{ACCOUNT}</strong>: a new name or email address, or close an "
     "account.</li>"
-    f"<li><strong>{INVITE}</strong>: an account for someone you know.</li>"
+    f"<li><strong>{INVITE}</strong>: an account for someone you know, and if "
+    "you want, a new family group with them as its family contact.</li>"
     f"<li><strong>{FAMILY}</strong>: add or remove people, start a family group, "
     "or change who we contact about a family's accounts.</li></ul>"
     "<p>Subject and description are optional for these requests.</p>"
@@ -364,6 +390,7 @@ DEFAULT = dict(
         dict(fieldname="nf_person_name", placeholder="Jane Smith"),
         dict(fieldname="nf_person_email", placeholder="jane@example.com"),
         dict(fieldname="nf_group_change"),
+        dict(fieldname="nf_invite_new_family"),
         dict(fieldname="nf_family_group"),
         dict(fieldname="nf_new_family_group", placeholder="Smith"),
         dict(fieldname="nf_family_contact"),

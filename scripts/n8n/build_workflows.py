@@ -319,7 +319,23 @@ if (!base) base = email.split('@')[0].replace(/[^a-z0-9._-]+/g, '');
 let username = base;
 for (let i = 2; i < 50 && (await akUser(username)); i++) username = `${base}${i}`;
 
-const family = t.nf_family_group || '';
+// "Start a new family group for them": the invitee becomes its family
+// contact. The picked family group (if any) is then ignored.
+const newFamily = !!Number(t.nf_invite_new_family || 0);
+const asFamily = (raw) => {
+  const n = String(raw || '').trim().replace(/^family\s*-\s*/i, '').trim();
+  return n ? `Family - ${n}` : '';
+};
+let newFamilyName = '';
+if (newFamily) {
+  newFamilyName = asFamily(t.nf_new_family_group) || asFamily(name.split(/\s+/).pop());
+  if (!newFamilyName) problems.push('No name for the new family group.');
+  else if (!t.nf_new_family_group) problems.push(`No family group name given: ${newFamilyName} is a suggestion. Change it in the form if needed.`);
+  if (newFamilyName && (await akGroup(newFamilyName))) {
+    problems.push(`${newFamilyName} already exists: type another name in the form, or they are only added to it (not made its contact).`);
+  }
+}
+const family = newFamily ? '' : t.nf_family_group || '';
 const familyGroup = await akGroup(family);
 if (family && !familyGroup) problems.push(`Family group not found in authentik: ${family}`);
 const jellyfin = await akGroup('Jellyfin Users');
@@ -327,7 +343,7 @@ if (!jellyfin) problems.push('Group "Jellyfin Users" not found in authentik.');
 
 return [{ json: {
   ticket: t.name, subject: t.subject, requester: t.raised_by, description: ticketNote(t.description),
-  name, email, username, family, familyPk: familyGroup ? familyGroup.pk : null,
+  name, email, username, family, familyPk: familyGroup ? familyGroup.pk : null, newFamily, newFamilyName,
   jellyfinPk: jellyfin ? jellyfin.pk : null, problems,
 } }];
 """
@@ -339,6 +355,7 @@ const lines = [
   `${r.name} <${r.email}>`,
   `Asked by: ${r.requester}`,
   r.family ? `Family group: ${r.family}` : null,
+  r.newFamily ? `New family group: ${r.newFamilyName || '?'}, with them as the family contact` : null,
   `Username: ${r.username}`,
   ...r.problems.map((p) => `⚠ ${p}`),
 ].filter(Boolean);
@@ -354,10 +371,12 @@ return [{ json: r }];
 INVITE_DESCRIPTION = (
     "={{ [`Ticket ${$json.ticket}: ${$json.subject}`, `Asked by: ${$json.requester}`, '',"
     " `Name: ${$json.name}`, `Email: ${$json.email}`,"
-    " `Family group: ${$json.family || '(none)'}`, `Suggested username: ${$json.username}`, '',"
+    " $json.newFamily ? `New family group: ${$json.newFamilyName || '?'}, with them as the family contact`"
+    " : `Family group: ${$json.family || '(none)'}`, `Suggested username: ${$json.username}`, '',"
     " ...$json.problems.map(p => '⚠ ' + p), $json.description ? `Note: ${$json.description}` : '',"
     " '', 'Approve creates the account, adds it to Jellyfin Users (and the family group),"
-    " and emails a set-password link that works for 7 days.'].join('\\n') }}"
+    " and emails a set-password link that works for 7 days.',"
+    " $json.newFamily ? 'It also creates the new family group, with the new account as its only member and family contact.' : ''].join('\\n') }}"
 )
 
 INVITE_DO = r"""
@@ -384,6 +403,26 @@ try {
       done.push(`added to ${r.family}`);
     } catch (e) { issues.push(`Not added to ${r.family}: ${akError(e)}`); }
   }
+  if (r.newFamily) {
+    // The admin may change the name in the form: "Smith" or "Family - Smith".
+    const typed = String(f['Family group name'] || '').trim().replace(/^family\s*-\s*/i, '').trim();
+    const groupName = typed ? `Family - ${typed}` : r.newFamilyName;
+    try {
+      if (!groupName) throw new Error('no name for the new family group');
+      const existing = await akGroup(groupName);
+      if (existing) {
+        // Never take over somebody else's family group: only add them.
+        await ak('POST', `core/groups/${existing.pk}/add_user/`, { pk: user.pk });
+        done.push(`added to ${groupName}`);
+        issues.push(`${groupName} already existed: ${username} was added, but not made its family contact. Change the contact by hand if needed.`);
+      } else {
+        const g = await ak('POST', 'core/groups/', { name: groupName, attributes: { contact: username } });
+        done.push(`created ${groupName} with ${username} as its family contact`);
+        await ak('POST', `core/groups/${g.pk}/add_user/`, { pk: user.pk });
+        done.push(`added to ${groupName}`);
+      }
+    } catch (e) { issues.push(`New family group ${groupName || ''}: ${akError(e)}`); }
+  }
   const stage = (await ak('GET', 'stages/email/?name=nikflix-recovery-email')).results[0];
   if (!stage) throw new Error('Email stage nikflix-recovery-email not found (or no permission to see it)');
   await ak('POST', `core/users/${user.pk}/recovery_email/`, { email_stage: stage.pk, token_duration: 'days=7' });
@@ -395,8 +434,11 @@ try {
 }
 await setTicket(r.ticket, { nf_authentik_username: username });
 await comment(r.ticket, `<p>Approved: ${esc(done.join(', '))}.</p>` + issues.map((i) => `<p>⚠ ${esc(i)}</p>`).join(''));
+const startedFamily = done.find((d) => d.startsWith('created Family - '));
 await reply(r.ticket, `<p>${esc(r.name)} now has a Nikflix account. We sent an email to ${esc(r.email)}`
-  + ' with a link to set a password. The link works for 7 days.</p>' + (note ? `<p>${esc(note)}</p>` : ''));
+  + ' with a link to set a password. The link works for 7 days.</p>'
+  + (startedFamily ? `<p>We also started the family group ${esc(startedFamily.replace(/^created /, '').replace(/ with .*$/, ''))}, with ${esc(r.name)} as its family contact.</p>` : '')
+  + (note ? `<p>${esc(note)}</p>` : ''));
 await setTicket(r.ticket, { status: issues.length ? 'Open' : 'Resolved' });
 await notifyAdmins({ title: `Done: ${username}`, message: [done.join(', '), ...issues.map((i) => `⚠ ${i}`)].join('\n'),
   tags: ['white_check_mark'], click: ticketUrl(r.ticket) });
@@ -838,7 +880,9 @@ def main():
         code("Check the request", INVITE_CHECK, 220),
         code("Ask an admin", INVITE_ASK, 440),
         wait_form("=Invite {{ $json.name }}?", INVITE_DESCRIPTION,
-                  "7c1d3a52-0e8b-4d4f-9a61-5b2f0c9e1a02", [username_field]),
+                  "7c1d3a52-0e8b-4d4f-9a61-5b2f0c9e1a02",
+                  [username_field, {"fieldLabel": "Family group name",
+                                    "placeholder": "Only for a new family group. Leave empty to use the name above"}]),
         code("Carry out", INVITE_DO, 880),
     ])
     group_field = {"fieldLabel": "Family group name",
