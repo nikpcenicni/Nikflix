@@ -129,6 +129,27 @@ Not copied: legacy SABnzbd `permissions = 777` (this stack uses
 `UMASK=002`), its 1 GB article cache (the pod limit is 1 GiB), and the
 legacy Transmission client (disabled in every legacy arr app).
 
+### Prowlarr indexers
+
+Copied from the legacy Prowlarr on 2026-12-06 (its database, through the
+new Prowlarr's API). Credentials are only in Prowlarr's own database.
+All use the *Standard* app profile and priority 25, and Prowlarr syncs
+them to the four Sonarr and Radarr instances by category.
+
+| Type | Indexers |
+|---|---|
+| Usenet (API key) | NZBgeek, NzbPlanet |
+| Torrent (public) | Bangumi Moe, Internet Archive, Knaben, LimeTorrents, Nyaa.si, Shana Project, SubsPlease, The Pirate Bay, Tokyo Toshokan, TorrentDownload, YTS |
+
+The torrent indexers were disabled on the legacy stack. Here they are
+enabled, because torrents are the fallback when Usenet has no release
+(see the delay profiles in [Download client settings](#download-client-settings)).
+
+Not copied (they failed on 2026-12-06 and were disabled on legacy too):
+BitSearch and Isohunt2 (definitions no longer in Prowlarr), Torrent
+Downloads (CloudFlare - needs FlareSolverr), kickasstorrents.ws (404),
+AniSource (connection failure).
+
 qBittorrent skips its WebUI login for the pod network
 (`[WebUI] AuthSubnetWhitelist=10.244.0.0/16` in `qBittorrent.conf`), so
 Sonarr, Radarr and Prowlarr connect without a password - the same
@@ -164,10 +185,10 @@ APIs. That Job did not work well, so this repository removed it.
 Configure each app by hand, once, through its own web UI, after the
 app's Application is healthy:
 
-Status on 2026-12-06: everything below is done except indexers (add them
-in Prowlarr - they sync to Sonarr and Radarr). The download clients were
-set up from the legacy stack on 2026-12-06 (see
-[Download client settings](#download-client-settings)).
+Status on 2026-12-06: everything below is done. The download clients and
+the Prowlarr indexers were copied from the legacy stack on 2026-12-06 (see
+[Download client settings](#download-client-settings) and
+[Prowlarr indexers](#prowlarr-indexers)).
 
 - **Sonarr** - root folder `/data/media/tv`; download clients qBittorrent
   and SABnzbd (category `tv`).
