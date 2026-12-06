@@ -609,10 +609,18 @@ Plays count for all users. The last condition ("Last play date
 (including unfinished)") keeps a title that someone started but did not
 finish.
 
-Maintainerr updates the lists with its rule handler every 8 hours. To
-show the collections on the Jellyfin home screen, use the Home Screen
-Sections plugin with its Collection Sections add-on (one section for each
-collection).
+Maintainerr updates the lists with its rule handler every 8 hours. The
+Jellyfin home screen shows the three collections as rows (*Leaving Soon:
+Movies*, *Shows*, *Anime*), after My Media. The Home Screen Sections plugin
+(3.0.4) with its Collection Sections add-on (2.3.11) shows them. Each
+collection has one section, at order 25, 26 and 27. The plugin is on for
+all users, and users can change their own sections.
+
+!!! warning "Do not give a section the order 0"
+    Home Screen Sections 3.0.4 returns no sections when a section has
+    the order 0 and the next order is not 1. The home screen then shows
+    only "Nothing here". My Media has the order 1 for this reason (changed
+    from 0 on 2026-12-06).
 
 ### Leaving Soon cleanup
 
