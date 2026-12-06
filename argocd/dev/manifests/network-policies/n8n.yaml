@@ -4,6 +4,7 @@
 #   out: Traefik (authentik API at auth.lab.pcenicni.dev), Helpdesk's
 #        nginx (Frappe API), Gotify and gotify-bridge (notifications), Seerr's API (5055),
 #        the Sonarr/Radarr APIs (8989/7878, "Media: fix blocked imports")
+#        Maintainerr's API (6246, "Media: Leaving Soon cleanup")
 #        and en.wikipedia.org (443, Cilium FQDN rule: the Criterion list)
 # No other internet: telemetry, templates and version checks are off.
 ---
@@ -106,6 +107,16 @@ spec:
         - port: 8989
           protocol: TCP
         - port: 7878
+          protocol: TCP
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: media
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: maintainerr
+      ports:
+        - port: 6246
           protocol: TCP
 ---
 # HTTPS to en.wikipedia.org only (a Cilium FQDN rule, so no other internet

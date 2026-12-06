@@ -127,6 +127,9 @@ spec:
               value: http://radarr.media.svc.cluster.local:7878
             - name: RADARR_ANIME_URL
               value: http://radarr-anime.media.svc.cluster.local:7878
+            # "Media: Leaving Soon cleanup" (Maintainerr's API, no key in-cluster)
+            - name: MAINTAINERR_URL
+              value: http://maintainerr.media.svc.cluster.local:6246
             - name: N8N_ENCRYPTION_KEY
               valueFrom: {secretKeyRef: {name: n8n, key: N8N_ENCRYPTION_KEY}}
             - name: N8N_WEBHOOK_SECRET

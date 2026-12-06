@@ -594,19 +594,44 @@ own database.
 |---|---|
 | Media server | Jellyfin "Nikflix" (`https://nikflix.ca`, port 443, SSL; external URL `https://nikflix.ca`). Changed from `jellyfin.pcenicni.ca` on 2026-12-05 |
 | Seerr | This cluster's: `http://seerr.media.svc.cluster.local:5055` |
-| Sonarr / Radarr | This cluster's main instances, by in-cluster Service URL |
+| Sonarr / Radarr | This cluster's instances, by in-cluster Service URL: Radarr, Sonarr, and Sonarr (anime) for the anime rule |
 | Tracearr | This cluster's: `http://tracearr.media.svc.cluster.local:3000` (same API key and server ID as before) |
 
-Its three rules only review. Their action is *Do nothing*, and they use
-only Jellyfin conditions:
+It has three rules. Each fills a Jellyfin collection with the same name:
 
-- *Movies not watched in a year*
-- *Shows not watched in 6 months*
-- *Anime not watched in 6 months*
+| Rule and collection | Library | Lists | Deletes through |
+|---|---|---|---|
+| *Leaving Soon: Movies* | Movies | Not played for a year, or added a year ago and never played | Radarr |
+| *Leaving Soon: Shows* | Shows | No episode played for 6 months, or added 6 months ago and never played | Sonarr |
+| *Leaving Soon: Anime* | Anime | Same as Shows | Sonarr (anime) |
 
-To start deleting, change a rule's action. Deletes go through Sonarr and
-Radarr, so those must be the instances that own the files. The anime rule
-still points at the main Sonarr.
+Maintainerr updates the lists with its rule handler every 8 hours. To
+show the collections on the Jellyfin home screen, use the Home Screen
+Sections plugin with its Collection Sections add-on (one section for each
+collection).
+
+### Leaving Soon cleanup
+
+The cleanup deletes on fixed days only: 2026-12-31, then every 90 days
+(2027-03-31, 2027-06-29, 2027-09-27, ...). The n8n workflow *Media: Leaving
+Soon cleanup* (`scripts/n8n/build_workflows.py`) controls it:
+
+1. Between cleanup days, the three rules have the action *Do nothing*. The
+   lists change, but Maintainerr deletes nothing. If the workflow finds
+   another action, it sets *Do nothing* again and alerts the admins.
+2. 3 days before a cleanup day, the admins get a Gotify message with the
+   size of each list.
+3. On the cleanup day, after Maintainerr's 08:00 UTC rule run, the workflow
+   sets the action to *Delete* and starts Maintainerr's collection handler.
+4. When the handler stops, the workflow sets *Do nothing* again and sends
+   the admins the number of deleted items.
+
+Only items that are on a list for 14 days or more (the rules' "take
+action after days") are deleted. Newer items wait for the next cleanup
+day, so each item shows as Leaving Soon for 14 days or more before it goes.
+To keep an item, exclude it in Maintainerr. To change the days, edit
+`START`, `EVERY_DAYS` and `GRACE_DAYS` in the workflow source. Do not change
+a rule's action in Maintainerr: the workflow sets it back.
 
 ### Find unwatched media
 
@@ -849,7 +874,6 @@ These need someone at the NAS, or an account:
 |---|---|
 | Delete the [legacy folders](#legacy-folders) on the NAS shares | The legacy download clients are turned off, so nothing uses them. |
 | Subtitle providers in both Bazarr instances | Bazarr downloads nothing without them (no provider is enabled on 2026-12-06). |
-| Decide when Maintainerr's anime rule moves to Sonarr (anime) | The rule still points at the main Sonarr, which has no anime. |
 
 Done on 2026-12-06: the Radarr (anime) root folder and its Seerr server,
 the anime series import into Sonarr (anime), the Prowlarr indexers, and
