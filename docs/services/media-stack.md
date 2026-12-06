@@ -483,8 +483,18 @@ For each pending request, the workflow:
    | Movie | The same as anime series | Radarr (anime) | `/data/media/movies-anime` |
    | Movie | All other movies | Radarr | `/data/media/movies` |
 
-3. Puts the request on that server, with the server's profile and root
-   folder from the table in [Servers](#servers).
+3. Puts the request on that server, with the server's root folder from
+   the table in [Servers](#servers) and this quality profile:
+
+   | Request | Profile |
+   |---|---|
+   | Series (all) | The server's profile in [Servers](#servers) (1080p) |
+   | Movie released in the last 10 years, or not released yet | **2160p Balanced** (4K preferred; 1080p when there is no 4K release) |
+   | Movie in the Criterion list (`CRITERION`) | **2160p Balanced** |
+   | Older movie | The server's profile in [Servers](#servers) (1080p) |
+
+   TMDB has no reliable marker for Criterion films, so the workflow
+   uses its own list of TMDB ids (`CRITERION` in the workflow code).
 4. Approves the request. Seerr sends it to Sonarr or Radarr, and those
    send the download to qBittorrent or SABnzbd with their own category
    (`tv`, `tv-anime`, `movies`, `movies-anime`).
@@ -510,7 +520,8 @@ Limits:
 - When a server is missing in Seerr, the request stays pending and the
   admins get a Gotify push (application *Approvals*).
 
-To change the rules, edit `REQUEST_APPROVE_JS` (`ROUTES`) in
+To change the rules, edit `REQUEST_APPROVE_JS` (`ROUTES`, `MOVIE_4K_PROFILE`,
+`NEW_MOVIE_YEARS`, `CRITERION`) in
 `scripts/n8n/build_workflows.py`, run the script, and merge. The workflow
 uses Seerr's API key from the `n8n` secret. If you reset Seerr's API key,
 update that secret.
