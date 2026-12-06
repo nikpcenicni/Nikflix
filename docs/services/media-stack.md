@@ -432,6 +432,18 @@ with Jellyfin.
 | Radarr | Radarr | Yes | `/data/media/movies` | 1080p Balanced |
 | Radarr | Radarr (anime) | No | `/data/media/movies-anime` | HD-1080p |
 
+Jellyfin (on the Mac Mini) has one library per folder: *Movies*,
+*Anime Movies* (`movies-anime`), *Shows*, *Anime* and *Music*. All of
+them are enabled in Seerr (*Settings > Jellyfin > Libraries*), so Seerr
+sees what is available. Add a new library there too.
+
+On 2026-12-06, the 18 anime movies in the main Radarr (genre Animation,
+original language Japanese, the same rule as
+[Request approval](#request-approval)) were moved to Radarr (anime):
+removed from Radarr without their files, their folders moved to
+`movies-anime`, and added to Radarr (anime) with the profiles from the
+request rules.
+
 ### Email
 
 Seerr sends request and issue emails through Fastmail. The settings are
