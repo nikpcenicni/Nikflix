@@ -217,7 +217,7 @@ the Prowlarr indexers were copied from the legacy stack on 2026-12-06 (see
     `radarr-anime.media.svc.cluster.local:7878`.
   - Seerr has *Sonarr (anime)* and *Radarr (anime)* as second servers
     (not the default; root folders `/data/media/anime` and
-    `/data/media/movies-anime`, profile HD-1080p).
+    `/data/media/movies-anime`, profile 1080p Balanced).
   - The n8n workflow *Media: route and approve requests* puts each
     pending request on the correct server and approves it. See
     [Media stack settings: Request approval](media-stack.md#request-approval).
