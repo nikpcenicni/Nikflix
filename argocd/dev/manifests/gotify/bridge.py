@@ -15,15 +15,21 @@ service fills the gaps:
 2. Forwarder. Lab senders (Grafana, ArgoCD, authentik, the media apps,
    Proxmox, n8n approvals) post to applications of the service user `lab`
    (Gotify's built-in admin). Every POLL_SECONDS the bridge reads lab's new
-   messages and sends each one:
-     - from the application ANNOUNCE_APP ("Announcements"): to every set-up
-       user's "Nikflix" application;
-     - from any other lab application: to every set-up admin's "Lab
-       alerts" application, with "[<application>]" before the title.
+   messages, puts each one in a stream (streams.json: lab application plus
+   an optional title pattern, for example Media + "downloaded" = "Downloads
+   and imports") and sends it:
+     - a "user" stream (Announcements): to every set-up user's "Nikflix"
+       application;
+     - an "admin" stream: to every set-up admin's "Lab alerts" application,
+       with "[<stream tag>]" before the title.
+   Each user chooses a level per stream on the setup page (off, silent,
+   low, normal, urgent, the sender's priority); it sets the Gotify
+   priority, which decides how the phone alerts.
 
 3. API for n8n (API_PORT, not on the Ingress): POST /api/notify with
-   {"username", "title", "message", "priority", "click"} sends a personal
-   notification to that user's "Nikflix" application.
+   {"username", "title", "message", "priority", "click", "stream"} sends a
+   personal notification to that user's "Nikflix" application, at the level
+   the user chose for that stream ("my-tickets", "my-requests").
 
 Only the Python standard library. Data (application tokens, the last
 forwarded message) is in an SQLite file on the data volume. See
@@ -64,7 +70,53 @@ LAB_APPS = [a.strip() for a in ENV.get("LAB_APPS", "").split(",") if a.strip()]
 ANNOUNCE_APP = ENV.get("ANNOUNCE_APP", "Announcements")
 USER_APP = ENV.get("USER_APP", "Nikflix")
 ADMIN_APP = ENV.get("ADMIN_APP", "Lab alerts")
+STREAMS_PATH = ENV.get("STREAMS_PATH", "/app/streams.json")
 SESSION_SECONDS = 3600
+
+# Levels a user can choose per stream, and the Gotify priority each one
+# sends with. Gotify apps alert by priority: 0 shows in the app without an
+# alert, 1-3 without sound, 4-7 normally, 8+ as urgent. "sender" keeps the
+# priority the sender gave.
+LEVELS = {"off": None, "silent": 0, "low": 2, "normal": 5, "high": 8, "sender": "sender"}
+LEVEL_LABELS = [("off", "Off"), ("silent", "Silent: in the app, no alert"), ("low", "Low: no sound"),
+                ("normal", "Normal"), ("high", "Urgent"), ("sender", "Sender's priority")]
+
+
+def load_streams(path):
+    """streams.json -> list of streams; title regexes compiled (case-insensitive)."""
+    import re
+    with open(path, encoding="utf-8") as f:
+        streams = json.load(f)["streams"]
+    ids = set()
+    for s in streams:
+        if s["id"] in ids or s.get("default") not in LEVELS or s.get("who") not in ("user", "admin"):
+            raise ValueError(f"streams.json: bad stream {s.get('id')}")
+        ids.add(s["id"])
+        s["title_re"] = re.compile(s["title"], re.I) if s.get("title") else None
+    return streams
+
+
+STREAMS = load_streams(STREAMS_PATH)
+STREAM_BY_ID = {s["id"]: s for s in STREAMS}
+
+
+def classify(app_name, title):
+    """The first non-API stream matching a lab message (app, then optional title regex)."""
+    for s in STREAMS:
+        if s.get("api") or s.get("app") not in (app_name, "*"):
+            continue
+        if s["title_re"] is None or s["title_re"].search(title or ""):
+            return s
+    return None
+
+
+def priority_for(stream, prefs, sent_priority):
+    """The priority to send with for this user, or None if they turned the stream off."""
+    level = (prefs or {}).get(stream["id"]) or stream["default"]
+    value = LEVELS.get(level, LEVELS[stream["default"]])
+    if value == "sender":
+        return int(sent_priority if sent_priority is not None else 5)
+    return value
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("gotify-bridge")
@@ -122,6 +174,9 @@ class Store:
                 username text primary key, user_id integer, admin integer not null default 0,
                 user_token text, admin_token text, updated_at real)""")
             self.db.execute("create table if not exists state (key text primary key, value text)")
+            self.db.execute("""create table if not exists prefs (
+                username text not null, stream text not null, level text not null,
+                primary key (username, stream))""")
 
     def get(self, key, default=None):
         with self.lock:
@@ -156,6 +211,29 @@ class Store:
     def delete(self, username):
         with self.lock, self.db:
             self.db.execute("delete from registrations where username=?", (username,))
+            self.db.execute("delete from prefs where username=?", (username,))
+
+    def prefs(self, username):
+        """{stream id: level} that the user chose; streams not in it use the default."""
+        with self.lock:
+            rows = self.db.execute("select stream, level from prefs where username=?", (username,)).fetchall()
+        return dict(rows)
+
+    def all_prefs(self):
+        with self.lock:
+            rows = self.db.execute("select username, stream, level from prefs").fetchall()
+        out = {}
+        for user, stream, level in rows:
+            out.setdefault(user, {})[stream] = level
+        return out
+
+    def set_prefs(self, username, levels):
+        """Store only the levels that differ from the stream default."""
+        with self.lock, self.db:
+            self.db.execute("delete from prefs where username=?", (username,))
+            self.db.executemany("insert into prefs values (?, ?, ?)",
+                                [(username, k, v) for k, v in levels.items()
+                                 if k in STREAM_BY_ID and v in LEVELS and v != STREAM_BY_ID[k]["default"]])
 
 
 STORE = Store(DB_PATH)
@@ -199,15 +277,25 @@ def new_lab_messages(last_id):
 def forward(msg, app_name):
     regs = STORE.all()
     extras = msg.get("extras")
-    if app_name == ANNOUNCE_APP:
+    stream = classify(app_name, msg.get("title"))
+    if stream is None:
+        log.info("message %s from %s matches no stream; not forwarded", msg["id"], app_name)
+        return
+    if stream["who"] == "user":
         targets = [(r, "user_token") for r in regs if r["user_token"]]
         title = msg.get("title") or "Nikflix"
     else:
         targets = [(r, "admin_token") for r in regs if r["admin"] and r["admin_token"]]
-        title = f"[{app_name}] {msg.get('title') or ''}".strip()
-    sent = 0
+        tag = stream.get("tag") or app_name
+        title = f"[{tag}] {msg.get('title') or ''}".strip()
+    prefs = STORE.all_prefs()
+    sent = muted = 0
     for reg, field in targets:
-        status = send(reg[field], title, msg.get("message"), msg.get("priority", 5), extras)
+        priority = priority_for(stream, prefs.get(reg["username"]), msg.get("priority"))
+        if priority is None:
+            muted += 1
+            continue
+        status = send(reg[field], title, msg.get("message"), priority, extras)
         if status == 200:
             sent += 1
         elif status == 401:
@@ -216,7 +304,8 @@ def forward(msg, app_name):
             STORE.update(reg["username"], **{field: None})
         else:
             log.warning("%s: send failed HTTP %s", reg["username"], status)
-    log.info("forwarded message %s from %s to %d of %d", msg["id"], app_name, sent, len(targets))
+    log.info("forwarded message %s from %s (stream %s) to %d of %d (%d turned it off)",
+             msg["id"], app_name, stream["id"], sent, len(targets), muted)
 
 
 def refresh_users():
@@ -317,6 +406,11 @@ code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:#f2f2f2;
 button,a.btn{font:inherit;padding:.55rem 1rem;border-radius:8px;border:0;background:#2563eb;color:#fff;cursor:pointer;
  text-decoration:none;display:inline-block}
 .ok{color:#15803d}
+table.prefs{width:100%;border-collapse:collapse}table.prefs td{padding:.5rem 0;vertical-align:top;
+ border-top:1px solid #eee}table.prefs td+td{padding-left:.75rem;text-align:right}
+th.grp{text-align:left;padding:1rem 0 .25rem;font-size:1.05rem}
+select{font:inherit;padding:.35rem;border-radius:6px;max-width:14rem}
+button.secondary{background:#6b7280}
 @media (prefers-color-scheme:dark){body{background:#111;color:#eee}.card{background:#1b1b1b;border-color:#333}
  code{background:#2a2a2a}.muted{color:#aaa}}
 """
@@ -348,11 +442,13 @@ def home_page(session, notice=""):
                   f"<button>Send me a test notification</button></form>")
     ios = (f"<li>Notification assistant (the app asks for it): <code>{e(IGOTIFY_PUBLIC_URL)}</code></li>"
            if IGOTIFY_PUBLIC_URL else "")
+    choices = settings_card(session, reg) if reg and reg["user_token"] else ""
     body = f"""
 <h1>Nikflix notifications</h1>
 <p class=muted>Signed in as {e(session['user'])} &middot; <a href='{BASE}/logout'>sign out</a></p>
 {f"<div class=card>{e(notice)}</div>" if notice else ""}
 <div class=card><h2>1. Your account</h2>{status}</div>
+{choices}
 <div class=card><h2>2. Get the app</h2>
 <p><strong>Android:</strong> install <em>Gotify</em> (Google Play or F-Droid). Server <code>{server}</code>,
 then <em>Login with Nikflix</em>.</p>
@@ -361,6 +457,38 @@ then <em>Login with Nikflix</em>.</p>
 <p><strong>Computer:</strong> open <a href='{server}'>{server}</a> and sign in with Nikflix.</p></div>
 """
     return page("Nikflix notifications", body)
+
+
+def visible_streams(reg):
+    """The streams this user can choose: everyone's, plus the lab streams for admins."""
+    admin = bool(reg["admin"] and reg["admin_token"])
+    return [s for s in STREAMS if s["who"] == "user" or admin]
+
+
+def settings_card(session, reg):
+    e = html.escape
+    prefs = STORE.prefs(session["user"])
+    rows, group = [], None
+    for s in visible_streams(reg):
+        if s["group"] != group:
+            group = s["group"]
+            rows.append(f"<tr><th colspan=2 class=grp>{e(group)}</th></tr>")
+        current = prefs.get(s["id"], s["default"])
+        opts = "".join(f"<option value={k}{' selected' if k == current else ''}>"
+                       f"{e(label)}{' (default)' if k == s['default'] else ''}</option>"
+                       for k, label in LEVEL_LABELS)
+        rows.append(f"<tr><td><label for='s-{e(s['id'])}'><strong>{e(s['label'])}</strong></label>"
+                    f"<br><span class=muted>{e(s.get('description', ''))}</span></td>"
+                    f"<td><select id='s-{e(s['id'])}' name='s-{e(s['id'])}'>{opts}</select></td></tr>")
+    return f"""
+<div class=card><h2>Choose your notifications</h2>
+<p class=muted><strong>Silent</strong> keeps the message in the app without alerting you.
+<strong>Low</strong> shows it without a sound. <strong>Off</strong> does not send it at all.
+On iPhone, how each level alerts depends on iGotify.</p>
+<form method=post action='{BASE}/prefs'><input type=hidden name=csrf value='{csrf(session)}'>
+<table class=prefs>{''.join(rows)}</table>
+<p><button name=action value=save>Save</button>
+<button name=action value=reset class=secondary>Reset to defaults</button></p></form></div>"""
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -418,8 +546,14 @@ class Handler(BaseHTTPRequestHandler):
         reg = STORE.registration(str(b.get("username", "")))
         if not reg or not reg["user_token"]:
             return self.send(404, '{"sent":false,"error":"user not set up"}', "application/json")
+        priority = b.get("priority", 5)
+        stream = STREAM_BY_ID.get(str(b.get("stream", "")))
+        if stream and stream.get("api") and stream["who"] == "user":
+            priority = priority_for(stream, STORE.prefs(reg["username"]), priority)
+            if priority is None:
+                return self.send(200, json.dumps({"sent": False, "muted": True}), "application/json")
         status = send(reg["user_token"], str(b.get("title", ""))[:250], str(b.get("message", ""))[:4000],
-                      b.get("priority", 5), click_extras(b.get("click")))
+                      priority, click_extras(b.get("click")))
         if status == 401:
             STORE.update(reg["username"], user_token=None)
         return self.send(200 if status == 200 else 502, json.dumps({"sent": status == 200}), "application/json")
@@ -431,15 +565,27 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.is_api():
             return self.handle_api()
-        if self.route() != "/test":
+        route = self.route()
+        if route not in ("/test", "/prefs"):
             return self.send(404, page("Not found", "<h1>Not found</h1>"))
         s = unsign(self.cookie("gbsession"))
         if not s:
             return self.send(302, headers={"Location": f"{BASE}/"})
-        form = urllib.parse.parse_qs(self.read_body().decode())
+        form = urllib.parse.parse_qs(self.read_body(65536).decode())
         if not hmac.compare_digest((form.get("csrf") or [""])[0], csrf(s)):
             return self.send(400, page("Expired", f"<h1>This page expired</h1><p><a href='{BASE}/'>Start again</a></p>"))
         reg = STORE.registration(s["user"])
+        if route == "/prefs":
+            if not reg or not reg["user_token"]:
+                return self.send(200, home_page(s, "Set up first, then choose your notifications."))
+            if (form.get("action") or [""])[0] == "reset":
+                STORE.set_prefs(s["user"], {})
+                return self.send(200, home_page(s, "Back to the default notifications."))
+            levels = {st["id"]: (form.get(f"s-{st['id']}") or [""])[0] for st in visible_streams(reg)}
+            # Keep the admin streams' choices of someone who is no longer an admin out of it.
+            STORE.set_prefs(s["user"], {k: v for k, v in levels.items() if v in LEVELS})
+            log.info("%s saved notification choices", s["user"])
+            return self.send(200, home_page(s, "Saved. New notifications use your choices."))
         ok = reg and reg["user_token"] and send(reg["user_token"], "Test notification",
                                                 "Notifications work. You can delete this message.", 5) == 200
         return self.send(200, home_page(s, "Test sent: it should appear on your phone in a few seconds." if ok

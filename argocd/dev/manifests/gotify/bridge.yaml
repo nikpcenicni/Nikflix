@@ -53,7 +53,11 @@ spec:
               value: https://notify.nikflix.ca/setup
             # Lab sender applications (owned by `lab`); forwarded to admins.
             - name: LAB_APPS
-              value: Grafana,ArgoCD,authentik,Media,Subtitles,Requests,Proxmox,Approvals
+              value: Grafana,ArgoCD,authentik,Media,Subtitles,Requests,Proxmox,Approvals,Status
+            # Notification streams and their default levels (users choose
+            # their own on the setup page). Part of the ConfigMap.
+            - name: STREAMS_PATH
+              value: /app/streams.json
             - name: ANNOUNCE_APP
               value: Announcements
             - name: DB_PATH
