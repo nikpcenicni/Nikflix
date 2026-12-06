@@ -123,10 +123,12 @@ stay on the TRaSH layout above, not the legacy paths.
 | SABnzbd servers | `news.newsdemon.com` and `news.eweka.nl`, port 563, SSL, 50 connections each, priority 0. The account credentials are only in SABnzbd's config. |
 | SABnzbd switches | direct unpack on, flat unpack on, duplicate and smart-duplicate detection *Tag job* (`4`), safe filenames on, SFV check off, NZB backup folder `nzb-backup`, the legacy unwanted-extensions list (action: none) |
 | qBittorrent | upload limit 1 MiB/s including overhead, seeding stops at ratio 0, category paths in manual mode, removing a torrent deletes its files |
+| SABnzbd host whitelist | `sabnzbd.lab.pcenicni.dev`, `sabnzbd.media.svc.cluster.local`, `sabnzbd.media.svc`, `sabnzbd.media`, `sabnzbd` (Config > Special). SABnzbd rejects every other Host header with "Hostname verification failed". Add a name before you add a new ingress host. |
+| SABnzbd article cache | `256M`. The default (~957M) with 100 connections got SABnzbd OOM-killed at its old 1 GiB limit; the limit is now 2 GiB. |
 | qBittorrent VPN | PIA region `CA Toronto` (`SERVER_REGIONS` in `qbittorrent-values.yaml`) |
 
 Not copied: legacy SABnzbd `permissions = 777` (this stack uses
-`UMASK=002`), its 1 GB article cache (the pod limit is 1 GiB), and the
+`UMASK=002`), its 1 GB article cache (see the 256M row above), and the
 legacy Transmission client (disabled in every legacy arr app).
 
 ### Prowlarr indexers
