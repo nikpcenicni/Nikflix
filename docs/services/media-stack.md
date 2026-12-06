@@ -638,7 +638,6 @@ These need someone at the NAS, or an account:
 |---|---|
 | Move both stacks to the `media` user and group | See [NAS user and group](#nas-user-and-group). This also fixes `media/movies-anime`, which belongs to root, so Radarr (anime) cannot use it yet. After the fix, add the root folder, then add *Radarr (anime)* to Seerr. |
 | Indexers in Prowlarr | Nothing searches or downloads until Prowlarr has indexers. The 39 imported requests and all monitored series are searched when indexers are added. |
-| Usenet provider in SABnzbd | SABnzbd has no servers. |
 | One NAS export for the parent of `torrents`, `usenet` and `media` | The three shares are separate exports, so an import is a copy, not a hardlink. |
 | Import the anime series into Sonarr (anime) | Use Library Import with series type *Anime*. |
 | Subtitle providers in both Bazarr instances | Bazarr downloads nothing without them. |

@@ -112,6 +112,23 @@ in git:
 | Sonarr / Radarr media management | rename on, import extra files (`srt`), propers/repacks *Do not prefer* (custom formats decide), hardlinks preferred (copies until the single `/data` export exists) |
 | Anime roots | Sonarr `/data/media/anime`. Radarr `/data/media/movies-anime` is **not added yet**: the NAS folder is `root:root 755`. Fixed by the [NAS user and group](media-stack.md#nas-user-and-group) steps; then add the root folder |
 
+### Download client settings
+
+Copied from the legacy stack (arrs VM) on 2026-12-06, through each app's
+API. They are stored on each app's PVC, not in git. Paths and categories
+stay on the TRaSH layout above, not the legacy paths.
+
+| App | Setting |
+|---|---|
+| SABnzbd servers | `news.newsdemon.com` and `news.eweka.nl`, port 563, SSL, 50 connections each, priority 0. The account credentials are only in SABnzbd's config. |
+| SABnzbd switches | direct unpack on, flat unpack on, duplicate and smart-duplicate detection *Tag job* (`4`), safe filenames on, SFV check off, NZB backup folder `nzb-backup`, the legacy unwanted-extensions list (action: none) |
+| qBittorrent | upload limit 1 MiB/s including overhead, seeding stops at ratio 0, category paths in manual mode, removing a torrent deletes its files |
+| qBittorrent VPN | PIA region `CA Toronto` (`SERVER_REGIONS` in `qbittorrent-values.yaml`) |
+
+Not copied: legacy SABnzbd `permissions = 777` (this stack uses
+`UMASK=002`), its 1 GB article cache (the pod limit is 1 GiB), and the
+legacy Transmission client (disabled in every legacy arr app).
+
 qBittorrent skips its WebUI login for the pod network
 (`[WebUI] AuthSubnetWhitelist=10.244.0.0/16` in `qBittorrent.conf`), so
 Sonarr, Radarr and Prowlarr connect without a password - the same
@@ -147,9 +164,10 @@ APIs. That Job did not work well, so this repository removed it.
 Configure each app by hand, once, through its own web UI, after the
 app's Application is healthy:
 
-Status on 2026-12-04: everything below is done except indexers (add them
-in Prowlarr - they sync to Sonarr and Radarr) and a usenet provider in
-SABnzbd (Config > Servers).
+Status on 2026-12-06: everything below is done except indexers (add them
+in Prowlarr - they sync to Sonarr and Radarr). The download clients were
+set up from the legacy stack on 2026-12-06 (see
+[Download client settings](#download-client-settings)).
 
 - **Sonarr** - root folder `/data/media/tv`; download clients qBittorrent
   and SABnzbd (category `tv`).

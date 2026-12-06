@@ -49,8 +49,10 @@ controllers:
         env:
           VPN_SERVICE_PROVIDER: "private internet access"
           VPN_TYPE: "openvpn"
-          # Adjust to the PIA region you want to exit from.
-          SERVER_REGIONS: "US East"
+          # PIA exit region. Same as the legacy stack's qBittorrent
+          # (PIA_REGION=ca_toronto). Names: /gluetun/servers/"private
+          # internet access.json" in the gluetun container.
+          SERVER_REGIONS: "CA Toronto"
           # Opens the WebUI port on the VPN tunnel (tun0) side.
           FIREWALL_VPN_INPUT_PORTS: "8080"
           # Opens the WebUI/API port on the pod's own interface (eth0).
