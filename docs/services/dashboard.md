@@ -3,6 +3,9 @@
 <p class="lead">The users' dashboard at <code>dash.nikflix.ca</code>: one
 page with every public Nikflix app. For admins.</p>
 
+Users' guide: the Help Desk article *Welcome: what you can use* and *Signing in to your account* (Help Desk knowledge base, signed-in users only).
+
+
 ## How it works
 
 ```mermaid

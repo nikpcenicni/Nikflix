@@ -4,6 +4,9 @@
 library, the authentik sign-in, and the first-time setup that is done in
 BookOrbit's own UI. For admins.</p>
 
+Users' guide: the Help Desk article *Reading books and listening to audiobooks* (Help Desk knowledge base, signed-in users only).
+
+
 ## Architecture
 
 ```mermaid

@@ -126,3 +126,19 @@ The Cloudflare wildcard `*.nikflix.ca` already covers the DNS name.
 - **Settings did not apply:** `kubectl -n listmonk logs deploy/listmonk -c settings`.
 - **Login with Nikflix fails:** check that the user is in **Lab Admins**,
   and that the authentik blueprint applied the *listmonk* provider.
+
+## Campaigns for the move
+
+Two draft campaigns to **Everyone** announce the move of 2026-12-31 to
+2027-01-02:
+
+- *Server move and new sign-in (Dec 31 - Jan 2)*: the downtime, old and
+  new addresses (Watch, Requests, Books, Rewind, the new dashboard and
+  status page, sign-in), the new sign-in, and that Books has already
+  moved (accounts and reading progress kept).
+- *Nikflix is back (Jan 2)*: the new addresses (dashboard first), getting
+  back in (Jellyfin apps, passwords, passkeys, Books and e-readers), and
+  "check the status page, then open a ticket".
+
+Both link to the Help Desk articles for details. Update them when an
+address or a service changes before they are sent.
