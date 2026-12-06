@@ -16,8 +16,9 @@
 
 controllers:
   main:
-    # 0 until the legacy volumes are copied into the PVC.
-    replicas: 0
+    # The PVC holds the three legacy volumes (copied 2026-12-06). Scale to 0
+    # before you restore into it again.
+    replicas: 1
     strategy: Recreate
     containers:
       main:

@@ -17,9 +17,10 @@
 
 controllers:
   main:
-    # 0 until the legacy /data is copied into the PVC: on an empty volume
-    # Dispatcharr would create a new, empty database.
-    replicas: 0
+    # The PVC holds the legacy /data (copied 2026-12-06, tar --numeric-owner,
+    # 3,087 files). On an empty volume Dispatcharr would create a new, empty
+    # database: scale to 0 before you restore into it again.
+    replicas: 1
     strategy: Recreate
     containers:
       main:
