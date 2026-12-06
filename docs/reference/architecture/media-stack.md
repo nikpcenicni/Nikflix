@@ -34,7 +34,7 @@ manages these workloads through GitOps.
 | SABnzbd | Usenet download client | Talos | No — provider-based, not peer-to-peer, no swarm IP exposure |
 | Bazarr | Subtitle automation — watches the Sonarr/Radarr libraries, fetches matching subtitles. A second Bazarr serves the anime instances, because one Bazarr connects to only one Sonarr and one Radarr | Talos | No |
 | Maintainerr | Rule-based library cleanup from Jellyfin watch data, Seerr requests and Sonarr/Radarr | Talos | No |
-| Seerr request router | CronJob that moves pending anime requests in Seerr to the anime instances | Talos | No |
+| Request approval (n8n) | Workflow that puts each pending Seerr request on the correct Sonarr/Radarr (anime or not) and approves it | Talos | No |
 | Profilarr | Configuration management for Sonarr/Radarr custom formats and quality profiles | Talos | No |
 | Jellyfin | Media server — transcodes and streams the finished library to clients | **Mac Mini** | No |
 
@@ -148,10 +148,10 @@ share the NAS mounts and download clients with the main instances, but
 use their own library folders and download categories.
 
 Seerr can send a request only to its default server, or to a server the
-requester picks. Its override rules cannot change the server. So a
-small router moves each pending anime request to the anime server before
-an admin approves it. See
-[Media stack settings: Request router](../../services/media-stack.md#request-router).
+requester picks. Its override rules cannot change the server. So an n8n
+workflow moves each pending request to the correct server and approves
+it. See
+[Media stack settings: Request approval](../../services/media-stack.md#request-approval).
 
 ## Request → playback flow
 

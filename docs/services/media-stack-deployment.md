@@ -215,22 +215,12 @@ the Prowlarr indexers were copied from the legacy stack on 2026-12-06 (see
     (`bazarr-anime.lab.pcenicni.dev`), connected to
     `sonarr-anime.media.svc.cluster.local:8989` and
     `radarr-anime.media.svc.cluster.local:7878`.
-  - Seerr has *Sonarr (anime)* as a second Sonarr server (not the
-    default; series type Anime, root folder `/data/media/anime`, profile
-    HD-1080p). Add *Radarr (anime)* the same way once it has a root
-    folder.
-  - Seerr's own override rules can change a request's profile, root
-    folder and tags, but never its server. The `seerr-request-router`
-    CronJob does the routing: every 2 minutes it reads the *pending*
-    requests and moves each one that matches a rule in
-    `argocd/dev/manifests/seerr-request-router/rules.json` to that rule's
-    server. Today: TMDB keyword *anime* (210024), or genre Animation with
-    original language Japanese, goes to *Sonarr (anime)* (series) or
-    *Radarr (anime)* (movies, skipped until that server exists in Seerr).
-    The request stays pending; approving it sends it to the new server.
-  - Requests that are approved at once (admins, users with auto-approve)
-    go to the default server unless the requester picks the anime server
-    in the request window. Only pending requests can be moved.
+  - Seerr has *Sonarr (anime)* and *Radarr (anime)* as second servers
+    (not the default; root folders `/data/media/anime` and
+    `/data/media/movies-anime`, profile HD-1080p).
+  - The n8n workflow *Media: route and approve requests* puts each
+    pending request on the correct server and approves it. See
+    [Media stack settings: Request approval](media-stack.md#request-approval).
 - **Languages** - set 2026-12-05 in each app's own database, not in git:
   - Audio, in all four Sonarr/Radarr instances: two custom formats, scored
     in every quality profile.

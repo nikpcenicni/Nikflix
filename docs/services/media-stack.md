@@ -430,8 +430,7 @@ with Jellyfin.
 | Sonarr | Sonarr | Yes | `/data/media/tv` | 1080p Balanced |
 | Sonarr | Sonarr (anime) | No | `/data/media/anime` (series type Anime) | HD-1080p |
 | Radarr | Radarr | Yes | `/data/media/movies` | 1080p Balanced |
-
-Add *Radarr (anime)* the same way when it has a root folder.
+| Radarr | Radarr (anime) | No | `/data/media/movies-anime` | HD-1080p |
 
 ### Email
 
@@ -465,54 +464,56 @@ Branding:
 - After a Seerr update that changes its templates, copy the new
   `/app/dist/templates/email/*/html.pug` files and make the same changes.
 
-### Request router
+### Request approval
 
 Seerr sends each request to its default server. Seerr's own override
 rules can change a request's profile, root folder and tags, but not its
-server. The `seerr-request-router` CronJob does the routing.
+server. The n8n workflow **Media: route and approve requests** does the
+routing and approves every request.
 
-Every 2 minutes, the router:
+For each pending request, the workflow:
 
-1. Reads the **pending** requests from Seerr.
-2. Looks up each title on TMDB, through Seerr.
-3. Finds the first rule in
-   [`rules.json`](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/dev/manifests/seerr-request-router/rules.json)
-   that matches.
-4. Moves the request to that rule's server, with the server's default
-   profile and root folder.
+1. Looks up the title on TMDB, through Seerr.
+2. Finds the server:
 
-The request stays pending. When an admin approves it, Seerr sends it to
-the new server.
+   | Media | Matches | Server | Root folder |
+   |---|---|---|---|
+   | Series | TMDB keyword *anime* (210024), or genre Animation (16) with original language Japanese | Sonarr (anime) | `/data/media/anime` |
+   | Series | All other series | Sonarr | `/data/media/tv` |
+   | Movie | The same as anime series | Radarr (anime) | `/data/media/movies-anime` |
+   | Movie | All other movies | Radarr | `/data/media/movies` |
 
-Current rules:
+3. Puts the request on that server, with the server's profile and root
+   folder from the table in [Servers](#servers).
+4. Approves the request. Seerr sends it to Sonarr or Radarr, and those
+   send the download to qBittorrent or SABnzbd with their own category
+   (`tv`, `tv-anime`, `movies`, `movies-anime`).
 
-| Rule | Media | Matches | Server |
-|---|---|---|---|
-| Anime series | TV | TMDB keyword *anime* (210024), or genre Animation (16) with original language Japanese | Sonarr (anime) |
-| Anime movies | Movies | The same | Radarr (anime) (skipped until it exists in Seerr) |
+The workflow starts when Seerr reports a pending request (the
+`MEDIA_PENDING` webhook goes to *Notify: Seerr request updates*, which
+passes it on). It also runs every 15 minutes for all pending requests,
+for example after n8n was down. Requesters get the usual "Request
+received" and "Request approved" updates.
+
+For this to work, requests must be **pending** when they are made. So
+users do not have the *Auto-Approve* permissions in Seerr: on 2026-12-06
+they were removed from the 10 users that had them (copied from the legacy
+stack). New users get only *Request* (Seerr's default permissions). Do
+not give users *Auto-Approve*: their requests then go to the default
+server, also for anime.
 
 Limits:
 
-- Only pending requests can move. Requests that are approved at once
-  (admins and users with auto-approve) go to the default server. These
-  users choose the anime server in the request window instead.
-- A request that is approved within 2 minutes goes to the default
-  server.
+- Admin requests are approved at once, so they skip the workflow. Admins
+  choose the server in the request window.
+- 4K requests are left pending: there are no 4K servers.
+- When a server is missing in Seerr, the request stays pending and the
+  admins get a Gotify push (application *Approvals*).
 
-To change the rules, edit `rules.json` and merge the change. The file
-describes the rule format in
-[`router.py`](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/dev/manifests/seerr-request-router/router.py).
-
-To run the router now, and see what it did:
-
-```sh
-kubectl -n media create job --from=cronjob/seerr-request-router router-now
-kubectl -n media logs -f job/router-now
-kubectl -n media delete job router-now
-```
-
-The router uses Seerr's API key from the `seerr-request-router`
-SopsSecret. If you reset Seerr's API key, update that secret.
+To change the rules, edit `REQUEST_APPROVE_JS` (`ROUTES`) in
+`scripts/n8n/build_workflows.py`, run the script, and merge. The workflow
+uses Seerr's API key from the `n8n` secret. If you reset Seerr's API key,
+update that secret.
 
 ### Request history
 
@@ -717,7 +718,7 @@ in this order:
 5. **Bazarr (both):** connect to the matching Sonarr and Radarr, create
    the *English + French* language profile, and set it as the default.
 6. **Seerr:** connect to Jellyfin, add the [servers](#servers), and put the
-   new API key in the `seerr-request-router` secret.
+   new API key in the `n8n` secret (`SEERR_API_KEY`).
 7. **Maintainerr:** set the [connections](#maintainerr) and rules.
 8. **Homepage:** put each new API key in its secret.
 9. **n8n:** put each new Sonarr/Radarr API key in the `n8n` secret (see
