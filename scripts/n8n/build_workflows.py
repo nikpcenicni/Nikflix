@@ -188,6 +188,18 @@ const relation = async (by, target) => {
   if (shared.length) return { text: `Asked by a member of ${shared[0].name}.`, warn: false };
   return { text: `Asked by ${by.username}, who is not in a family group with ${target.username}.`, warn: true };
 };
+// Only admins may make a request about an account that is not their own
+// and not in one of their family groups. Anyone else is turned down at
+// once: a reply, the ticket Closed, no approval push. Returns the result
+// item when it turned the request down, else null.
+const refuseUnlessAllowed = async (t, by, target, rel, what) => {
+  if (!target || !rel.warn || isAdminAccount(by)) return null;
+  await comment(t.name, `<p>Turned down by n8n: ${esc(rel.text)} Only admins may ask for ${esc(what)} for other people.</p>`);
+  await reply(t.name, `<p>You can ask for ${esc(what)} only for your own account, or for someone in your family group. `
+    + 'For anyone else, the person can open the request themselves, or ask their family contact.</p>');
+  await setTicket(t.name, { status: 'Closed' });
+  return [{ json: { ticket: t.name, result: 'refused', reason: rel.text } }];
+};
 // The "Ask an admin" step of the newer request workflows: r.title, r.summary
 // (lines) and r.problems come from "Check the request".
 const askAdmin = async (r) => {
@@ -558,16 +570,8 @@ const already = !!(target && group && (target.groups_obj || []).some((g) => g.pk
 if (already) problems.push(`${target.username} can already use ${t.nf_app}.`);
 if (target && !target.is_active) problems.push(`${target.username} is closed (inactive).`);
 const rel = await relation(by, target);
-// Only admins may ask for an account that is not their own and not in one
-// of their family groups. Anyone else is turned down here, without asking
-// an admin.
-if (target && rel.warn && !isAdminAccount(by)) {
-  await comment(t.name, `<p>Turned down by n8n: ${esc(rel.text)} Only admins may ask for app access for other people.</p>`);
-  await reply(t.name, '<p>You can ask for app access only for your own account, or for someone in your family group. '
-    + 'For anyone else, the person can open the request themselves, or ask their family contact.</p>');
-  await setTicket(t.name, { status: 'Closed' });
-  return [{ json: { ticket: t.name, result: 'refused', reason: rel.text } }];
-}
+const refused = await refuseUnlessAllowed(t, by, target, rel, 'app access');
+if (refused) return refused;
 if (rel.warn) problems.push(rel.text);
 const who = target ? `${target.name} (${target.username})` : t.nf_account || '?';
 return [{ json: {
@@ -620,6 +624,8 @@ if (target && help === RESEND && target.last_login) {
   problems.push(`${target.username} signed in before (${String(target.last_login).slice(0, 10)}): they can use "Forgot password" instead.`);
 }
 const rel = await relation(by, target);
+const refused = await refuseUnlessAllowed(t, by, target, rel, 'sign-in help');
+if (refused) return refused;
 if (rel.warn) problems.push(rel.text);
 const who = target ? `${target.name} (${target.username})` : t.nf_account || '?';
 return [{ json: {
@@ -689,6 +695,8 @@ if (change === EMAIL) {
 }
 if (change === CLOSE && target && !target.is_active) problems.push(`${target.username} is already closed.`);
 const rel = await relation(by, target);
+const refused = await refuseUnlessAllowed(t, by, target, rel, 'account changes');
+if (refused) return refused;
 if (rel.warn) problems.push(rel.text);
 const who = target ? `${target.name} (${target.username})` : t.nf_account || '?';
 const what = { [NAME]: `New name: ${newName}`, [EMAIL]: `New email: ${newEmail} (now ${target ? target.email : '?'})`,
