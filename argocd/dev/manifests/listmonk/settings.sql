@@ -13,10 +13,19 @@
 -- in the init container. :'name' inserts a value as a quoted SQL literal.
 \set ON_ERROR_STOP on
 
+-- Nikflix branding files (templates/, mounted next to this file).
+\set tpl_campaign `cat /settings/campaign.html`
+\set public_css `cat /settings/public.css`
+
 BEGIN;
 
 INSERT INTO settings (key, value) VALUES
     ('app.site_name', to_jsonb('Nikflix'::text)),
+    -- Nikflix wordmark and favicon on the public pages (unsubscribe,
+    -- preferences), served by authentik's public branding assets.
+    ('app.logo_url', '"https://auth.nikflix.ca/static/dist/assets/nikflix/logo.svg"'),
+    ('app.favicon_url', '"https://auth.nikflix.ca/static/dist/assets/nikflix/favicon.svg"'),
+    ('appearance.public.custom_css', to_jsonb(:'public_css'::text)),
     -- Public name (through Nginx Proxy Manager): unsubscribe, preference and
     -- "view in browser" links in every email use it, and so does the OIDC
     -- callback (<root_url>/auth/oidc).
@@ -79,6 +88,19 @@ INSERT INTO settings (key, value) VALUES
         'from_addresses', '[]'::jsonb
     )))
 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW();
+
+-- The "Nikflix" campaign template (templates/campaign.html): the same look
+-- as the Nikflix account emails from authentik. It is the default for new
+-- campaigns. Templates have no unique name, so update by name, then insert
+-- if it is missing. Edits to this template in the UI are lost at restart;
+-- other templates stay as they are.
+UPDATE templates SET body = :'tpl_campaign', subject = '{{ .Campaign.Subject }}', updated_at = NOW()
+    WHERE name = 'Nikflix' AND type = 'campaign';
+INSERT INTO templates (name, type, subject, body)
+    SELECT 'Nikflix', 'campaign', '{{ .Campaign.Subject }}', :'tpl_campaign'
+    WHERE NOT EXISTS (SELECT 1 FROM templates WHERE name = 'Nikflix' AND type = 'campaign');
+UPDATE templates SET is_default = false WHERE is_default AND NOT (name = 'Nikflix' AND type = 'campaign');
+UPDATE templates SET is_default = true WHERE name = 'Nikflix' AND type = 'campaign';
 
 -- API user for the authentik sync CronJob (sync.py). listmonk stores an API
 -- token as its SHA-256 hex digest, so the token in the listmonk Secret is

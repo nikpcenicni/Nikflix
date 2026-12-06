@@ -27,6 +27,7 @@ flowchart LR
   account at the first sign-in, with the Super Admin role. The bootstrap
   user `admin` is for emergencies only. Its password is
   `LISTMONK_ADMIN_PASSWORD` in `argocd/dev/manifests/secrets/listmonk.yaml`.
+- **Look:** the campaign template **Nikflix** (default for new campaigns) uses the same layout as the Nikflix account emails: black header with the NIKFLIX wordmark, white card, blue buttons. In the editor, `class="button"` on a link makes a blue button, and `class="notice"` on a paragraph makes a yellow notice box. The public pages (unsubscribe, preferences) use the Nikflix logo and colours. The files are in `argocd/dev/manifests/listmonk/templates/`.
 - **Sending:** Fastmail SMTP, with the same account and app password as
   authentik's email, from `Nikflix <noreply@nikflix.ca>`.
 
@@ -82,8 +83,9 @@ next restart. Change the file instead.
 - privacy: tracking off, unsubscribe header on, blocklist on, wipe off
 - no public subscription page and no public archive
 - the API user `authentik-sync`, which the sync uses
+- the **Nikflix** campaign template (made the default) and the public-page logo, favicon and CSS
 
-All other settings stay as you set them in the UI, for example templates,
+All other settings stay as you set them in the UI, for example other templates,
 appearance and bounce handling.
 
 ## Secrets

@@ -17,6 +17,8 @@ configMapGenerator:
   - name: listmonk-settings
     files:
       - settings.sql
+      - templates/campaign.html
+      - templates/public.css
   - name: listmonk-sync
     files:
       - sync.py
