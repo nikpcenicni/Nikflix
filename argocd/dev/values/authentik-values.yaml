@@ -1022,6 +1022,52 @@ additionalObjects:
               meta_launch_url: "https://books.nikflix.ca"
               meta_description: "Read ebooks, comics and audiobooks (BookOrbit)"
               open_in_new_tab: false
+          # --- Dashboard (dash.nikflix.ca) -------------------------------
+          # The users' dashboard: a Homepage that lists the public Nikflix
+          # apps (../manifests/dashboard/). Forward-auth (forward_single)
+          # through the "Nikflix outpost" below, which sends browsers to
+          # auth.nikflix.ca - the media outpost uses auth.lab.pcenicni.dev,
+          # which is LAN only and hides apps on nikflix.ca hosts. No policy
+          # binding, like Helpdesk: every user may open it.
+          - model: authentik_providers_proxy.proxyprovider
+            id: provider-dashboard
+            identifiers:
+              name: "Dashboard"
+            attrs:
+              name: "Dashboard"
+              mode: forward_single
+              external_host: "https://dash.nikflix.ca"
+              authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+              invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+          - model: authentik_core.application
+            id: application-dashboard
+            identifiers:
+              slug: dashboard
+            attrs:
+              name: Dashboard
+              slug: dashboard
+              group: Apps
+              provider: !KeyOf provider-dashboard
+              policy_engine_mode: any
+              meta_launch_url: "https://dash.nikflix.ca"
+              meta_description: "All Nikflix apps in one place"
+              open_in_new_tab: false
+          # Proxy outpost for public nikflix.ca forward-auth apps. Runs as
+          # the authentik-outpost-nikflix Deployment
+          # (../manifests/authentik-outpost/nikflix.yaml) with the token of
+          # this outpost (SopsSecret authentik-outpost-nikflix-token).
+          - model: authentik_outposts.outpost
+            id: outpost-nikflix
+            identifiers:
+              name: "Nikflix outpost"
+            attrs:
+              name: "Nikflix outpost"
+              type: proxy
+              config:
+                authentik_host: "https://auth.nikflix.ca"
+                authentik_host_browser: "https://auth.nikflix.ca"
+              providers:
+                - !Find [authentik_providers_proxy.proxyprovider, [name, "Dashboard"]]
           # n8n (self-service approvals): carries out approved Helpdesk
           # requests. Least privilege for each request:
           #   - global: view users and groups, create users and groups;
