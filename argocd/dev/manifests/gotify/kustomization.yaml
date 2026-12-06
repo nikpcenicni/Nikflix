@@ -21,6 +21,7 @@ configMapGenerator:
   - name: gotify-bridge
     files:
       - bridge.py
+      - streams.json
 generatorOptions:
   labels:
     app.kubernetes.io/part-of: gotify

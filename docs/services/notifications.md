@@ -36,9 +36,12 @@ flowchart LR
   post to applications of the built-in admin **`lab`**, and
   **gotify-bridge** copies each message to the people who should get it:
     - lab applications → every admin's **Lab alerts** application, with
-      `[Grafana]`, `[ArgoCD]`, … before the title;
+      the stream's tag (`[Grafana]`, `[Media: downloads]`, …) before the
+      title;
     - **Announcements** → every user's **Nikflix** application;
     - personal updates from n8n → that user's **Nikflix** application.
+- Every message belongs to a **stream**, and each user chooses per stream
+  how it reaches them (see [Streams and levels](#streams-and-levels)).
 - **notify.nikflix.ca/setup** is the bridge's setup page. It signs the user in
   through Gotify's own OIDC flow for native apps, which gives it a Gotify
   client for that user. With it the bridge creates **Nikflix** (and **Lab
@@ -62,6 +65,60 @@ application to send to. Admins only get lab alerts after they set up too.
       `login`). So users may sign in two or three times, sometimes twice
       in a row, before it completes. The Help Desk article says so.
 
+## Streams and levels
+
+The bridge puts every message in a stream. The streams are in
+`argocd/dev/manifests/gotify/streams.json`: a lab message gets the first
+stream whose lab application matches and whose title pattern (if it has
+one) matches its title. Personal notifications from n8n name their stream
+(`my-tickets`, `my-requests`).
+
+On the setup page (**Choose your notifications**) each user picks a level
+per stream. Users see the *Nikflix* streams; admins also see the lab
+streams. A stream nobody changed uses its default.
+
+| Level | Gotify priority | What the phone does |
+|---|---|---|
+| Off | not sent | nothing |
+| Silent | 0 | in the app, no alert |
+| Low | 2 | in the notification list, no sound |
+| Normal | 5 | normal notification |
+| Urgent | 8 | high-priority notification |
+| Sender's priority | as sent | as the sender chose (Grafana, ArgoCD, Status) |
+
+The phone column is for the Gotify Android app. On iPhone, iGotify
+decides how each priority alerts.
+
+| Group | Stream | Matches | Default |
+|---|---|---|---|
+| Nikflix (everyone) | Announcements | Announcements | Normal |
+| | My Help Desk tickets | n8n, `my-tickets` | Normal |
+| | My media requests | n8n, `my-requests` | Normal |
+| Media (admins) | Needs attention | Media: manual interaction, failed, unsafe, needs a look, error | Normal |
+| | Health checks | Media: health check | Low |
+| | Downloads and imports | Media: downloaded, imported, upgraded, import fixed | Silent |
+| | Grabs | Media: grabbed | Silent |
+| | Library changes | Media: added, renamed, deleted, collection | Silent |
+| | Other media messages | the rest of Media | Low |
+| | New requests and issues | Requests: new request, pending, issue | Normal |
+| | Request updates | the rest of Requests | Low |
+| | Subtitles | Subtitles | Silent |
+| Infrastructure (admins) | Grafana: resolved | Grafana: `[RESOLVED…` | Low |
+| | Grafana: firing | the rest of Grafana | Sender's |
+| | ArgoCD | ArgoCD | Sender's |
+| | Status page | Status | Sender's |
+| | Proxmox | Proxmox | Normal |
+| Accounts and automation (admins) | Approvals needed | Approvals: `Approve:…` | Urgent |
+| | Failed workflows | Approvals: `n8n failed…` | Urgent |
+| | Approval results | the rest of Approvals | Low |
+| | authentik | authentik | Sender's |
+| | Other lab senders | any other lab application | Normal |
+
+To add or split a stream, edit `streams.json` (keep the specific streams
+before the catch-all of the same application) and merge: the bridge
+restarts with the new ConfigMap. Users' choices are in the bridge's
+database (`prefs` table); a removed stream's choices are ignored.
+
 ## Lab senders
 
 | Gotify application (user `lab`) | Sender | Default priority |
@@ -75,9 +132,12 @@ application to send to. Admins only get lab alerts after they set up too.
 | Requests | Seerr (admin notifications) | 5 |
 | Announcements | Admins: server news for every user | 5 |
 | Subtitles | Bazarr (and anime) | 2 |
+| Status | Gatus on the status VPS | 8 |
 
-Priorities: 8 and up is urgent, 4–7 normal, 1–3 quiet. A sender that sends
-no priority (Grafana) gets the application's default.
+These are the priorities the senders send. What each person receives is
+set by their level for the stream (see [Streams and levels](#streams-and-levels));
+*Sender's priority* passes these through. A sender that sends no priority
+(Grafana) gets the application's default.
 
 The tokens are in the `gotify-senders` SopsSecret
 (`argocd/dev/manifests/secrets/gotify-senders.yaml`; the full set is the

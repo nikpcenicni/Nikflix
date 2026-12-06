@@ -88,13 +88,16 @@ const notifyAdmins = (msg) => {
 // Personal notification for an authentik user, through gotify-bridge
 // (argocd/dev/manifests/gotify/bridge.py): it goes to the user's Gotify
 // application "Nikflix". Users who have not set up notifications yet are
-// skipped (the bridge answers 404).
+// skipped (the bridge answers 404). msg.stream ("my-tickets", "my-requests",
+// see argocd/dev/manifests/gotify/streams.json) applies the level the user
+// chose on the setup page.
 const notifyUser = async (username, msg) => {
   try {
     await this.helpers.httpRequest({
       method: 'POST', url: `${$env.GOTIFY_BRIDGE_URL}/api/notify`, json: true,
       headers: { Authorization: `Bearer ${$env.GOTIFY_BRIDGE_TOKEN}` },
-      body: { username, title: msg.title, message: msg.message, priority: msg.priority || 5, click: msg.click },
+      body: { username, title: msg.title, message: msg.message, priority: msg.priority || 5, click: msg.click,
+              stream: msg.stream },
     });
     return true;
   } catch (e) {
@@ -800,6 +803,7 @@ const u = (await ak('GET', `core/users/?email=${encodeURIComponent(email)}&is_ac
 if (!u) return [{ json: { ticket: t.name, skipped: 'the requester has no authentik account' } }];
 const isReply = b.kind === 'reply';
 await notifyUser(u.username, {
+  stream: 'my-tickets',
   title: isReply ? `Reply on ticket #${t.name}` : `Ticket #${t.name} ${String(b.status).toLowerCase()}`,
   message: (isReply ? `${t.subject}\n\n${String(b.text || '').trim()}` : t.subject).slice(0, 1000),
   tags: [isReply ? 'speech_balloon' : 'white_check_mark'],
@@ -840,6 +844,7 @@ const titles = {
 };
 const link = b.media_type && b.media_tmdbid ? `${$env.SEERR_PUBLIC_URL}/${b.media_type}/${b.media_tmdbid}` : $env.SEERR_PUBLIC_URL;
 await notifyUser(u.username, {
+  stream: 'my-requests',
   title: `${titles[type] || type}: ${b.subject || ''}`.slice(0, 250),
   message: String(b.message || b.comment_message || '').slice(0, 1000) || ' ',
   tags: [type === 'MEDIA_AVAILABLE' ? 'tada' : type.startsWith('ISSUE') ? 'wrench' : 'movie_camera'],
