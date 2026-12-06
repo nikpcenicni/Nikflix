@@ -1,0 +1,25 @@
+# listmonk - newsletters and announcements to Nikflix users. See
+# deployment.yaml and docs/services/newsletter.md. ../../apps/listmonk.yaml
+# deploys this.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: listmonk
+resources:
+  - postgres.yaml
+  - pvc.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+  - cronjob.yaml
+# The name gets a content hash, so a changed settings.sql restarts listmonk
+# (and applies it) and a changed sync.py is used by the next Job.
+configMapGenerator:
+  - name: listmonk-settings
+    files:
+      - settings.sql
+  - name: listmonk-sync
+    files:
+      - sync.py
+generatorOptions:
+  labels:
+    app.kubernetes.io/name: listmonk

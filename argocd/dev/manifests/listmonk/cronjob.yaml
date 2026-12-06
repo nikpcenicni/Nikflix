@@ -1,0 +1,67 @@
+# Every 15 minutes, sync.py copies authentik accounts and "Family - <name>"
+# groups into listmonk's lists ("Everyone" and one list per family group).
+# Standard-library Python only. authentik is reached through Traefik
+# (auth.lab.pcenicni.dev) with the read-only listmonk-directory token;
+# listmonk through its Service, with the API user that settings.sql sets.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: listmonk-sync
+  labels:
+    app.kubernetes.io/name: listmonk-sync
+spec:
+  schedule: "*/15 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 300
+      ttlSecondsAfterFinished: 3600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: listmonk-sync
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: sync
+              image: docker.io/library/python:3.13-alpine
+              command: ["python", "-I", "/sync/sync.py"]
+              env:
+                - name: AUTHENTIK_URL
+                  value: https://auth.lab.pcenicni.dev
+                - name: LISTMONK_URL
+                  value: http://listmonk.listmonk.svc.cluster.local:9000
+                - name: LISTMONK_API_USER
+                  value: authentik-sync
+                - name: AUTHENTIK_TOKEN
+                  valueFrom: {secretKeyRef: {name: listmonk, key: AUTHENTIK_TOKEN}}
+                - name: LISTMONK_API_TOKEN
+                  valueFrom: {secretKeyRef: {name: listmonk, key: LISTMONK_API_TOKEN}}
+              volumeMounts:
+                - name: sync
+                  mountPath: /sync
+                  readOnly: true
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+          volumes:
+            - name: sync
+              configMap:
+                name: listmonk-sync

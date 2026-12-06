@@ -163,6 +163,27 @@ global:
           name: authentik-n8n
           key: N8N_AUTHENTIK_TOKEN
           optional: true
+    # listmonk (newsletters): its OAuth2 client and the key of the
+    # listmonk-directory service account's API token (authentik -> listmonk
+    # sync) - own SopsSecret (../manifests/secrets/listmonk.yaml).
+    - name: LISTMONK_OAUTH_CLIENT_ID
+      valueFrom:
+        secretKeyRef:
+          name: authentik-listmonk
+          key: LISTMONK_OAUTH_CLIENT_ID
+          optional: true
+    - name: LISTMONK_OAUTH_CLIENT_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: authentik-listmonk
+          key: LISTMONK_OAUTH_CLIENT_SECRET
+          optional: true
+    - name: LISTMONK_DIRECTORY_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: authentik-listmonk
+          key: LISTMONK_DIRECTORY_TOKEN
+          optional: true
     # Gotify's OAuth2 client (application "Notifications", slug gotify) -
     # own SopsSecret (../manifests/secrets/gotify.yaml).
     - name: GOTIFY_OAUTH_CLIENT_ID
@@ -800,6 +821,73 @@ additionalObjects:
               expiring: false
               key: !Env HELPDESK_DIRECTORY_TOKEN
               description: "Helpdesk directory sync (read-only)"
+          # --- listmonk (newsletters) OAuth2/OIDC provider + application ---
+          # Admin login to listmonk (news.nikflix.ca/admin). listmonk's
+          # callback is <root_url>/auth/oidc. The provider URL listmonk uses
+          # is on auth.lab.pcenicni.dev, so the Lab Admins policy (bound
+          # below) sees the lab host and lets Lab Admins in; listmonk then
+          # creates their account (Super Admin) at first login.
+          - model: authentik_providers_oauth2.oauth2provider
+            id: provider-listmonk
+            identifiers:
+              name: "listmonk"
+            attrs:
+              name: "listmonk"
+              authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+              invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+              client_type: confidential
+              grant_types:
+                - authorization_code
+                - refresh_token
+              client_id: !Env LISTMONK_OAUTH_CLIENT_ID
+              client_secret: !Env LISTMONK_OAUTH_CLIENT_SECRET
+              include_claims_in_id_token: true
+              redirect_uris:
+                - url: "https://news.nikflix.ca/auth/oidc"
+                  matching_mode: strict
+              signing_key: !Find [authentik_crypto.certificatekeypair, [name, "authentik Self-signed Certificate"]]
+              property_mappings:
+                - !Find [authentik_providers_oauth2.scopemapping, [scope_name, openid]]
+                - !Find [authentik_providers_oauth2.scopemapping, [scope_name, email]]
+                - !Find [authentik_providers_oauth2.scopemapping, [scope_name, profile]]
+          - model: authentik_core.application
+            id: application-listmonk
+            identifiers:
+              slug: listmonk
+            attrs:
+              name: Newsletter
+              slug: listmonk
+              group: Admin
+              provider: !KeyOf provider-listmonk
+              policy_engine_mode: any
+              meta_launch_url: "https://news.nikflix.ca/admin"
+              meta_description: "Email announcements to users (listmonk)"
+          # Read-only directory access for the authentik -> listmonk sync
+          # (../manifests/listmonk/sync.py). Same read-only role as the
+          # Helpdesk sync: it may only view users and groups.
+          - model: authentik_core.user
+            id: user-listmonk-directory
+            identifiers:
+              username: listmonk-directory
+            attrs:
+              username: listmonk-directory
+              name: listmonk directory sync
+              type: service_account
+              path: goauthentik.io/service-accounts
+              is_active: true
+              # !Find, not !KeyOf: a !KeyOf inside a list crashes the importer.
+              roles:
+                - !Find [authentik_rbac.role, [name, Helpdesk directory reader]]
+          - model: authentik_core.token
+            identifiers:
+              identifier: listmonk-directory
+            attrs:
+              identifier: listmonk-directory
+              user: !KeyOf user-listmonk-directory
+              intent: api
+              expiring: false
+              key: !Env LISTMONK_DIRECTORY_TOKEN
+              description: "listmonk directory sync (read-only)"
           # Old ntfy self-service (replaced by Gotify): delete its objects.
           - model: authentik_core.application
             state: absent
@@ -1517,6 +1605,15 @@ additionalObjects:
           - model: authentik_policies.policybinding
             identifiers:
               target: !KeyOf application-n8n
+              policy: !KeyOf policy-nikflix-access-lab-admins
+            attrs:
+              order: 0
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !KeyOf application-listmonk
               policy: !KeyOf policy-nikflix-access-lab-admins
             attrs:
               order: 0

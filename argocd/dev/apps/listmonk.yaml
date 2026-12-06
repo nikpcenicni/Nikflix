@@ -1,0 +1,26 @@
+# listmonk - newsletters and announcements to Nikflix users
+# (../manifests/listmonk/). Needs the listmonk SopsSecret
+# (../manifests/secrets/listmonk.yaml); pods wait in
+# CreateContainerConfigError until it exists. The authentik blueprint
+# (../values/authentik-values.yaml) holds the "listmonk" OIDC application
+# and the listmonk-directory service account the sync uses.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: listmonk
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/nikpcenicni/Nikflix.git
+    targetRevision: main
+    path: argocd/dev/manifests/listmonk
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: listmonk
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

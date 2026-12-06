@@ -1,0 +1,140 @@
+# listmonk namespace - newsletters. Deny by default, then allow:
+#   in:  Traefik (news.nikflix.ca) to listmonk; the sync Job to listmonk;
+#        listmonk and its init containers to PostgreSQL
+#   out: Traefik (authentik at auth.lab.pcenicni.dev: OIDC and the sync's
+#        API calls), Fastmail SMTP (587), PostgreSQL in the namespace
+# No other internet: update checks are off (settings.sql).
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: listmonk
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns-egress
+  namespace: listmonk
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-listmonk-ingress
+  namespace: listmonk
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: listmonk
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: listmonk-sync
+      ports:
+        - port: 9000
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-postgres-ingress
+  namespace: listmonk
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: listmonk-postgres
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: listmonk
+      ports:
+        - port: 5432
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-listmonk-egress
+  namespace: listmonk
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: listmonk
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: listmonk-postgres
+      ports:
+        - port: 5432
+          protocol: TCP
+    # Fastmail SMTP (smtp.fastmail.com, STARTTLS).
+    - ports:
+        - port: 587
+          protocol: TCP
+---
+# Calls to *.lab.pcenicni.dev (auth.lab.pcenicni.dev). CoreDNS points those
+# names at Traefik's LoadBalancer IP, and Cilium's socket load balancer
+# rewrites the connection to the Traefik pod itself (port 8443, not 443)
+# before policy is checked - so a plain "port 443" egress rule does not
+# cover it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-traefik-egress
+  namespace: listmonk
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [listmonk, listmonk-sync]
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-sync-egress
+  namespace: listmonk
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: listmonk-sync
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: listmonk
+      ports:
+        - port: 9000
+          protocol: TCP
