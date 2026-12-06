@@ -15,7 +15,7 @@ controllers:
           tag: latest
         env:
           PUID: "1004"
-          PGID: "100"
+          PGID: "1004"
           UMASK: "002"
           # Adjust to your local timezone.
           TZ: "Etc/UTC"
