@@ -42,50 +42,70 @@ Notifications. There is no policy binding. BookOrbit makes the account
 at the first sign-in.
 
 The OIDC provider is a setting in BookOrbit's database, not in git. If
-you rebuild BookOrbit, set it again (see [First-time setup](#first-time-setup)).
-Admins are made by hand, not from authentik groups.
+you rebuild BookOrbit, set it again with the values below.
+Admins are made by hand, not from authentik groups. See [OIDC provider](#oidc-provider).
 
-## First-time setup
+## Data from the legacy app
 
-Done on 2026-12-06, through BookOrbit's API (the settings are in its
-database, not in git):
+On 2026-12-06 the legacy BookOrbit (`books.pcenicni.ca`, Komodo stack
+`bookorbit` on the `media-server` VM, `192.168.50.150`, BookOrbit 3.10)
+was copied into the cluster:
 
-- **Setup wizard:** done. It made the local superuser `admin`
-  (`admin@books.nikflix.ca`). Its password is `BOOKORBIT_ADMIN_PASSWORD`
-  in `argocd/dev/manifests/secrets/bookorbit.yaml`. Keep it as the way in
-  if authentik is not available. Do not set `DISABLE_LOCAL_AUTH`.
-- **OIDC provider** (Settings → Authentication):
+- **Database:** `pg_dump` of the legacy database, restored as
+  `bookorbit`. BookOrbit 3.12 ran its migrations on it at start. Users,
+  reading progress, shelves, covers and settings came across.
+- **App data:** the legacy `bookorbit-data` volume, copied to `/data`.
+- **Keys:** `BOOK_REQUEST_ENCRYPTION_KEY` is the legacy key, so the
+  stored download-client credentials stay readable. The JWT secret is
+  new, so users sign in again.
+- **Superuser:** the legacy `admin` account (superuser). Its password is
+  now `BOOKORBIT_ADMIN_PASSWORD` in
+  `argocd/dev/manifests/secrets/bookorbit.yaml`. Keep it as the way in if
+  authentik is not available. Do not set `DISABLE_LOCAL_AUTH`.
+- **Library** `books` (folder `/books`): **Read-only library** on, file
+  writes and renames off, because the NAS is mounted read-only here.
+- **Sign-in:** the legacy provider (the old `auth.pcenicni.ca`) was
+  deleted. The users who had signed in with it are linked to the
+  **Nikflix** provider with the subject that authentik sends them
+  (`hashed_user_id`), so they keep their accounts. `admin` has no OIDC
+  link.
+- **Not copied:** the Book Dock folder (`/mnt/media/bookdrop` on the
+  legacy VM). The cluster has no Book Dock.
 
-    | Field | Value |
-    |---|---|
-    | Slug, name | `nikflix`, `Nikflix` |
-    | Issuer URI | `https://auth.nikflix.ca/application/o/bookorbit/` |
-    | Client ID, secret | `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` from the secrets file |
-    | Scopes | `openid profile email` |
-    | Claims | username `preferred_username`, name, email, groups |
-    | Auto-provision | On. Local linking off |
-    | Permissions of new users | Download, Kobo sync, KOReader sync, OPDS, Hardcover, Readwise and StoryGraph sync, send by email, notifications |
+The legacy container is stopped (restart policy `no`), not deleted. Its
+volumes `bookorbit-data` and `bookorbit-postgres-data` stay on the VM as
+a fallback.
 
-- **No group mappings.** In BookOrbit 3.12, one group can map to only one
-  permission (unique index on provider + group), so a mapping cannot make
-  an admin. To make an admin: the person signs in with **Nikflix** one
-  time, then the `admin` account sets them as superuser (**Admin →
-  Users**, or `PUT /api/v1/users/<id>/superuser`).
+## OIDC provider
 
-To set this up again after a rebuild, use the same values.
+Set through BookOrbit's API (Settings → Authentication; the settings are
+in its database, not in git):
 
-### Still to do by hand
+| Field | Value |
+|---|---|
+| Slug, name | `nikflix`, `Nikflix` |
+| Issuer URI | `https://auth.nikflix.ca/application/o/bookorbit/` |
+| Client ID, secret | `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` from the secrets file |
+| Scopes | `openid profile email` |
+| Claims | username `preferred_username`, name, email, groups |
+| Auto-provision | On. Local linking **off**: a new authentik user gets a new account, and nobody can take over a local account (such as `admin`) by username |
+| Permissions of new users | Download, Kobo sync, KOReader sync, OPDS, Hardcover, Readwise and StoryGraph sync, send by email, notifications |
+
+**No group mappings.** In BookOrbit 3.12, one group can map to only one
+permission (unique index on provider + group), so a mapping cannot make
+an admin. To make an admin: the person signs in with **Nikflix** one
+time, then `admin` sets them as superuser (**Admin → Users**, or
+`PUT /api/v1/users/<id>/superuser`).
+
+## Still to do by hand
 
 1. In Nginx Proxy Manager, add a proxy host for `books.nikflix.ca` to
    `http://192.168.10.240:80`. Turn on WebSockets, Force SSL and HSTS,
    and get a Let's Encrypt certificate.
 2. In Pi-hole, add a local record `books.nikflix.ca` to `192.168.60.20`.
-3. Add a library with the folder `/books`. In its **File updates**
-   settings, turn on **Read-only library**. Use scheduled scans. Give
-   users access to it (**default library access**).
-4. Optional: to bring reading progress from the legacy app, use
-   BookOrbit's migration tool. The legacy `books.pcenicni.ca` is
-   reachable from the pod through Nginx Proxy Manager.
+3. In Nginx Proxy Manager, point the legacy `books.pcenicni.ca` at the
+   new address (redirect to `https://books.nikflix.ca`), because the
+   legacy app is stopped.
 
 ## Network
 
