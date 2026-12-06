@@ -248,16 +248,18 @@ the Prowlarr indexers were copied from the legacy stack on 2026-12-06 (see
       by it. When you add French indexers, set each one's *Multi
       Languages* to English and French in Radarr/Sonarr (Settings >
       Indexers), so MULTi releases parse as both.
-    - In Profilarr (main Sonarr/Radarr): the two formats, the regexes
+    - In Profilarr (all four Sonarr/Radarr): the two formats, the regexes
       *Dubbed* and *French Release Tags*, and their scores in every
       profile are local changes on the Dictionarry database (Profilarr's
       `pcd_ops` table, origin `user`), so a Profilarr sync keeps them.
       There, *No English Audio* uses the database's own *Dual Audio*
       regex, which does not count MULTi as dual audio. Edit them in
-      Profilarr, not in Sonarr/Radarr. Radarr syncs nightly; Sonarr's
-      sync is manual.
-    - The anime instances are not in Profilarr; their copies of the two
-      formats were set by hand through each app's API.
+      Profilarr, not in Sonarr/Radarr. Radarr and both anime instances
+      sync nightly; the main Sonarr's sync is manual.
+    - The anime instances were added to Profilarr on 2026-12-06, with
+      the same profiles and naming as the main ones. Delay profiles are
+      not synced on any instance (see
+      [Audio: where the formats live](media-stack.md#audio-where-the-formats-live)).
   - Subtitles, in both Bazarr instances: language profile *English +
     French*, the default for new series and movies and set on every
     existing one.
