@@ -130,6 +130,7 @@ nav:
       - Newsletter (listmonk): services/newsletter.md
       - Books (BookOrbit): services/books.md
       - Status page (Gatus): services/status.md
+      - Dashboard: services/dashboard.md
       - Media stack deployment: services/media-stack-deployment.md
       - Media stack settings: services/media-stack.md
       - Homepage: services/homepage.md
