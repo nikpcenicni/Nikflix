@@ -428,9 +428,16 @@ with Jellyfin.
 | Type | Server | Default | Root folder | Profile |
 |---|---|---|---|---|
 | Sonarr | Sonarr | Yes | `/data/media/tv` | 1080p Balanced |
-| Sonarr | Sonarr (anime) | No | `/data/media/anime` (series type Anime) | HD-1080p |
+| Sonarr | Sonarr (anime) | No | `/data/media/anime` (series type Anime) | 1080p Balanced |
 | Radarr | Radarr | Yes | `/data/media/movies` | 1080p Balanced |
-| Radarr | Radarr (anime) | No | `/data/media/movies-anime` | HD-1080p |
+| Radarr | Radarr (anime) | No | `/data/media/movies-anime` | 1080p Balanced |
+
+Quality profiles: only the Dictionarry profiles from Profilarr. Series
+and older movies use **1080p Balanced**; new movies and Criterion films
+use **2160p Efficient** (see [Request approval](#request-approval)). The
+built-in profiles (Any, SD, HD-720p, HD-1080p, Ultra-HD, HD - 720p/1080p)
+were deleted from all four instances on 2026-12-06. Do not add them
+again; after a rebuild, delete them once Profilarr has added its profiles.
 
 Jellyfin (on the Mac Mini) has one library per folder: *Movies*,
 *Anime Movies* (`movies-anime`), *Shows*, *Anime* and *Music*. All of
