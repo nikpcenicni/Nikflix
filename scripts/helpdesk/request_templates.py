@@ -155,6 +155,7 @@ CUSTOM_FIELDS = [
          depends_on=shown_for(*FOR_SOMEONE)),
     dict(fieldname="nf_app", fieldtype="Link", options="NF App", label="App",
          insert_after="nf_account",
+         description="For your own account, or for someone in your family group.",
          depends_on=shown_for(APP), mandatory_depends_on=required_for(APP)),
     dict(fieldname="nf_signin_help", fieldtype="Select", label="Help with",
          options="\n" + "\n".join([SIGNIN_RESEND, SIGNIN_2FA]), insert_after="nf_app",
@@ -229,7 +230,10 @@ TEMPLATES = {
         about=(
             f'<p style="{ABOUT_STYLE}"><strong>Get access to an app.</strong> '
             "Pick the app. When we approve the request, the account can sign "
-            "in to it with the usual Nikflix sign-in.</p>" + SHARED_NOTE
+            "in to it with the usual Nikflix sign-in.</p>"
+            "<p>Leave <em>Which account?</em> empty for your own account. You "
+            "can also ask for someone in your family group. Requests for "
+            "anyone else are turned down.</p>"
         ),
         fields=[
             dict(fieldname="nf_app", required=1),
