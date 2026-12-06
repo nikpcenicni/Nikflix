@@ -489,8 +489,8 @@ For each pending request, the workflow:
    | Request | Profile |
    |---|---|
    | Series (all) | The server's profile in [Servers](#servers) (1080p) |
-   | Movie released in the last 10 years, or not released yet | **2160p Balanced** (4K preferred; 1080p when there is no 4K release) |
-   | Movie in the Criterion Collection | **2160p Balanced** |
+   | Movie released in the last 10 years, or not released yet | **2160p Efficient** (4K preferred, smaller x265 files; 1080p when there is no 4K release) |
+   | Movie in the Criterion Collection | **2160p Efficient** |
    | Older movie | The server's profile in [Servers](#servers) (1080p) |
 
    TMDB has no reliable marker for Criterion films. The workflow reads

@@ -894,11 +894,11 @@ const ROUTES = [
   { name: 'Anime series', mediaType: 'tv', server: 'Sonarr (anime)', any: ANIME },
   { name: 'Anime movies', mediaType: 'movie', server: 'Radarr (anime)', any: ANIME },
 ];
-// Movies get this Radarr profile when they are new or in CRITERION. It
-// prefers 2160p and accepts 1080p (one quality group, ranked by custom
-// format scores). Everything else gets the server's default profile in
-// Seerr (1080p).
-const MOVIE_4K_PROFILE = '2160p Balanced';
+// Movies get this Radarr profile when they are new or Criterion films. It
+// prefers 2160p (smaller x265 releases) and accepts 1080p (one quality
+// group, ranked by custom format scores). Most of the library already uses
+// it. Everything else gets the server's default profile in Seerr (1080p).
+const MOVIE_4K_PROFILE = '2160p Efficient';
 const NEW_MOVIE_YEARS = 10;
 // Criterion Collection films get MOVIE_4K_PROFILE even when they are older.
 // TMDB has no reliable Criterion marker, so the list comes from Wikipedia's
