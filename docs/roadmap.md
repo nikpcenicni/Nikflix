@@ -161,7 +161,22 @@ that access.
 |---|---|---|
 | Back up the Help Desk knowledge base (today only a manual export exists), or keep its source in a private repository | Decision | [Help Desk](services/help-desk.md#settings-that-are-not-in-git) |
 
-### 7. Platform (long term)
+### 7. Inactive accounts
+
+Agreed on 2026-12-06: reminder after 180 days without use, deletion notice
+30 days later, deletion after an admin approves it. Family members can
+take over as family contact and keep or delete the account. History is
+kept, anonymized. Go-live: end of Q1 2027.
+
+| Item | Status | Details |
+|---|---|---|
+| Daily job in dry-run mode (authentik, Jellyfin and BookOrbit activity; report only) | <span class="pill plan">Planned</span> | [Inactive accounts](services/inactive-accounts.md#build-plan) |
+| Email templates, family-member notice, Help Desk request for family contacts | <span class="pill plan">Planned</span> | [Inactive accounts](services/inactive-accounts.md#family-groups) |
+| n8n approval, deletion and anonymization | <span class="pill plan">Planned</span> | [Inactive accounts](services/inactive-accounts.md#deletion) |
+| Tell users about the rule (Help Desk article, next announcement) | <span class="pill plan">Planned</span> | [Inactive accounts](services/inactive-accounts.md#build-plan) |
+| Go live (end of Q1 2027) | <span class="pill plan">Planned</span> | - |
+
+### 8. Platform (long term)
 
 | Item | Status | Details |
 |---|---|---|
