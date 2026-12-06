@@ -144,6 +144,31 @@ spec:
         - port: 5678
           protocol: TCP
 ---
+# n8n's "Media: fix blocked imports" workflow reads the queues and starts
+# manual imports through the Sonarr/Radarr APIs.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-n8n-arr-ingress
+  namespace: media
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [sonarr, sonarr-anime, radarr, radarr-anime]
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: n8n
+      ports:
+        - port: 8989
+          protocol: TCP
+        - port: 7878
+          protocol: TCP
+---
 # Notifications: post to Gotify in the cluster
 # (http://gotify.gotify.svc.cluster.local). See gotify.yaml.
 apiVersion: networking.k8s.io/v1

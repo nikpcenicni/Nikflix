@@ -22,6 +22,7 @@ configMapGenerator:
       - workflows/alert-workflow-failed.json
       - workflows/notify-ticket-updates.json
       - workflows/notify-seerr-requests.json
+      - workflows/media-fix-blocked-imports.json
 generatorOptions:
   labels:
     app.kubernetes.io/name: n8n

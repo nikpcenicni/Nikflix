@@ -118,6 +118,15 @@ spec:
               value: http://seerr.media.svc.cluster.local:5055
             - name: SEERR_PUBLIC_URL
               value: https://request.nikflix.ca
+            # "Media: fix blocked imports" (the arrs' API, in the media namespace)
+            - name: SONARR_URL
+              value: http://sonarr.media.svc.cluster.local:8989
+            - name: SONARR_ANIME_URL
+              value: http://sonarr-anime.media.svc.cluster.local:8989
+            - name: RADARR_URL
+              value: http://radarr.media.svc.cluster.local:7878
+            - name: RADARR_ANIME_URL
+              value: http://radarr-anime.media.svc.cluster.local:7878
             - name: N8N_ENCRYPTION_KEY
               valueFrom: {secretKeyRef: {name: n8n, key: N8N_ENCRYPTION_KEY}}
             - name: N8N_WEBHOOK_SECRET
@@ -136,6 +145,16 @@ spec:
               valueFrom: {secretKeyRef: {name: n8n, key: SEERR_API_KEY}}
             - name: SEERR_WEBHOOK_SECRET
               valueFrom: {secretKeyRef: {name: n8n, key: SEERR_WEBHOOK_SECRET}}
+            - name: SONARR_API_KEY
+              valueFrom: {secretKeyRef: {name: n8n, key: SONARR_API_KEY}}
+            - name: SONARR_ANIME_API_KEY
+              valueFrom: {secretKeyRef: {name: n8n, key: SONARR_ANIME_API_KEY}}
+            - name: RADARR_API_KEY
+              valueFrom: {secretKeyRef: {name: n8n, key: RADARR_API_KEY}}
+            - name: RADARR_ANIME_API_KEY
+              valueFrom: {secretKeyRef: {name: n8n, key: RADARR_ANIME_API_KEY}}
+            - name: GOTIFY_MEDIA_TOKEN
+              valueFrom: {secretKeyRef: {name: n8n, key: GOTIFY_MEDIA_TOKEN}}
           volumeMounts:
             - name: data
               mountPath: /home/node/.n8n

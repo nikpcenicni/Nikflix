@@ -24,6 +24,10 @@ application "Nikflix", through gotify-bridge (see notifyUser):
 The request workflows: Invite a new user, Family group change, Access to
 an app, Sign-in help, Change or close an account.
 
+"Media: fix blocked imports" runs every 15 minutes: it imports downloads
+that Sonarr/Radarr matched by ID but would not import, after checking that
+every file in the download has a safe extension.
+
 A thrown error runs "Alert: workflow failed", which sends a Gotify push.
 See docs/services/help-desk-requests.md.
 """
@@ -870,6 +874,166 @@ await this.helpers.httpRequest({
 return [];
 """
 
+# ---------------------------------------------------------------- blocked imports
+# Sonarr/Radarr block an automatic import when a release was found by series
+# or movie ID but its name does not match the title (for example
+# "Happiness.S02E01..." for the series "Happiness (2025)"). This imports
+# those downloads, after checking every file in the download folder:
+#   - a dangerous file type (exe, lnk, scr...) anywhere: the release is fake.
+#     Remove it from the download client, blocklist it (the arr searches
+#     again), notify.
+#   - a file type that is not on the safe list (archives, unknown): do not
+#     import, notify once.
+#   - only video and safe extra files: import the videos (not samples), each
+#     matched to an episode that was grabbed for this download.
+# Files are listed through the arr's own file browser API, so n8n needs no
+# access to the NAS.
+IMPORT_FIX_JS = r"""
+// --- Media: fix blocked imports (scripts/n8n/build_workflows.py) ---
+const ARRS = [
+  { name: 'Sonarr', kind: 'series', url: $env.SONARR_URL, key: $env.SONARR_API_KEY },
+  { name: 'Sonarr (anime)', kind: 'series', url: $env.SONARR_ANIME_URL, key: $env.SONARR_ANIME_API_KEY },
+  { name: 'Radarr', kind: 'movie', url: $env.RADARR_URL, key: $env.RADARR_API_KEY },
+  { name: 'Radarr (anime)', kind: 'movie', url: $env.RADARR_ANIME_URL, key: $env.RADARR_ANIME_API_KEY },
+];
+// Only these are imported.
+const VIDEO = new Set(['mkv', 'mp4', 'm4v', 'avi', 'mov', 'wmv', 'ts', 'm2ts', 'mpg', 'mpeg', 'webm']);
+// Allowed next to the video, never imported by this workflow.
+const SAFE_EXTRA = new Set(['srt', 'ass', 'ssa', 'sub', 'idx', 'sup', 'vtt', 'nfo', 'txt', 'jpg', 'jpeg',
+  'png', 'sfv', 'md5', 'par2', 'nzb']);
+// Never in a real TV or movie release: the release is fake or malware.
+const DANGEROUS = new Set(['exe', 'scr', 'bat', 'cmd', 'com', 'lnk', 'pif', 'msi', 'msp', 'mst', 'msu', 'msc',
+  'ps1', 'psm1', 'psd1', 'vbs', 'vbe', 'js', 'jse', 'wsf', 'wsh', 'ws', 'wsc', 'jar', 'hta', 'htc', 'reg', 'dll',
+  'cpl', 'inf', 'chm', 'hlp', 'gadget', 'application', 'appref-ms', 'scf', 'sct', 'shb', 'shs', 'url', 'apk',
+  'app', 'dmg', 'pkg', 'deb', 'rpm', 'sh', 'bash', 'py', 'pyw', 'pl', 'iso', 'img', 'vhd', 'vhdx', 'docm',
+  'xlsm', 'pptm']);
+const ID_MATCH = /matched to (series|movie) by ID/i;
+
+const extOf = (name) => { const i = name.lastIndexOf('.'); return i > 0 ? name.slice(i + 1).toLowerCase() : ''; };
+// "Show.S01E01.exe.mkv": a dangerous extension hidden before the last one.
+const hiddenExt = (name) => { const p = name.toLowerCase().split('.'); return p.length > 2 && DANGEROUS.has(p[p.length - 2]); };
+const base = (p) => p.slice(p.lastIndexOf('/') + 1);
+
+// Notify each held download once (7 days); errors at most every 6 hours.
+const state = $getWorkflowStaticData('global');
+state.seen = state.seen || {};
+const now = Date.now();
+for (const [k, t] of Object.entries(state.seen)) if (now - t > 7 * 864e5) delete state.seen[k];
+const onceWithin = (k, ms) => { if (state.seen[k] && now - state.seen[k] < ms) return false; state.seen[k] = now; return true; };
+
+const imported = [], rejected = [], held = [], errors = [];
+
+const client = (a) => (method, path, qs, body) => this.helpers.httpRequest({
+  method, url: `${a.url}/api/v3/${path}`, qs, body, json: true, headers: { 'X-Api-Key': a.key },
+});
+
+async function listFiles(api, dir, depth = 0, out = []) {
+  const r = await api('GET', 'filesystem', { path: dir.endsWith('/') ? dir : `${dir}/`, includeFiles: true });
+  out.push(...(r.files || []));
+  if (out.length > 1000) throw new Error(`more than 1000 files in ${dir}`);
+  if (depth < 3) for (const d of r.directories || []) await listFiles(api, d.path, depth + 1, out);
+  return out;
+}
+
+function hold(a, dl, title, reason) {
+  if (onceWithin(`hold:${a.name}:${dl}:${reason}`, 7 * 864e5)) held.push(`${a.name}: ${title}\n  ${reason}`);
+}
+
+async function handle(a, api, dl, recs) {
+  const r0 = recs[0], title = r0.title, folder = r0.outputPath;
+  if (!folder) return hold(a, dl, title, 'The download client reports no output folder.');
+  let files = await listFiles(api, folder);
+  if (!files.length && VIDEO.has(extOf(folder))) {
+    // A single-file torrent: the output path is the file itself.
+    files = (await listFiles(api, folder.slice(0, folder.lastIndexOf('/') + 1), 3)).filter((f) => f.path === folder);
+  }
+  if (!files.length) return hold(a, dl, title, 'No files found in the download folder.');
+
+  const bad = files.filter((f) => DANGEROUS.has(extOf(f.name)) || hiddenExt(f.name));
+  if (bad.length) {
+    for (const r of recs) {
+      await api('DELETE', `queue/${r.id}`, { removeFromClient: true, blocklist: true });
+    }
+    rejected.push(`${a.name}: ${title}\n  unsafe: ${bad.slice(0, 5).map((f) => f.name).join(', ')}\n  removed, blocklisted, searching again`);
+    return;
+  }
+  const unknown = files.filter((f) => !VIDEO.has(extOf(f.name)) && !SAFE_EXTRA.has(extOf(f.name)));
+  if (unknown.length) {
+    return hold(a, dl, title, `File types not on the safe list: ${unknown.slice(0, 5).map((f) => f.name).join(', ')}`);
+  }
+  const videos = new Set(files.filter((f) => VIDEO.has(extOf(f.name))).map((f) => f.path));
+  if (!videos.size) return hold(a, dl, title, 'No video file in the download.');
+
+  const items = (await api('GET', 'manualimport', { folder, downloadId: dl, filterExistingFiles: false }))
+    .filter((i) => videos.has(i.path) && VIDEO.has(extOf(i.path)))
+    .filter((i) => !(i.rejections || []).some((x) => /sample/i.test(x.reason || '')));
+  if (!items.length) return hold(a, dl, title, 'The arr found no importable video (only samples?).');
+
+  const common = (i) => ({
+    path: i.path, folderName: i.folderName, quality: i.quality, downloadId: dl,
+    languages: (i.languages || []).length ? i.languages : [{ id: 1, name: 'English' }],
+    releaseGroup: i.releaseGroup, indexerFlags: i.indexerFlags || 0,
+  });
+  let files2;
+  if (a.kind === 'series') {
+    const seriesId = r0.seriesId;
+    const allowed = new Set(recs.map((r) => r.episodeId));
+    const eps = await api('GET', 'episode', { seriesId });
+    const bySE = new Map(eps.map((e) => [`${e.seasonNumber}x${e.episodeNumber}`, e.id]));
+    const byAbs = new Map(eps.filter((e) => e.absoluteEpisodeNumber).map((e) => [e.absoluteEpisodeNumber, e.id]));
+    const best = new Map(); // episode key -> largest file
+    for (const i of items) {
+      const p = (await api('GET', 'parse', { title: base(i.path) })).parsedEpisodeInfo || {};
+      let ids = (p.episodeNumbers || []).length
+        ? p.episodeNumbers.map((n) => bySE.get(`${p.seasonNumber}x${n}`))
+        : (p.absoluteEpisodeNumbers || []).map((n) => byAbs.get(n));
+      if (!ids.length && items.length === 1 && allowed.size === 1) ids = [...allowed];
+      if (!ids.length || ids.some((id) => !id || !allowed.has(id))) {
+        return hold(a, dl, title, `${base(i.path)} does not match an episode grabbed for this download.`);
+      }
+      const k = ids.slice().sort().join(',');
+      if (!best.has(k) || best.get(k).size < i.size) best.set(k, { ...i, ids });
+    }
+    files2 = [...best.values()].map((i) => ({
+      ...common(i), seriesId, episodeIds: i.ids, releaseType: i.ids.length > 1 ? 'multiEpisode' : 'singleEpisode',
+    }));
+  } else {
+    if (items.length !== 1) return hold(a, dl, title, `${items.length} video files: import by hand.`);
+    files2 = [{ ...common(items[0]), movieId: r0.movieId }];
+  }
+  await api('POST', 'command', undefined, { name: 'ManualImport', files: files2, importMode: 'auto' });
+  imported.push(`${a.name}: ${title} (${files2.length} file${files2.length > 1 ? 's' : ''})`);
+}
+
+for (const a of ARRS) {
+  if (!a.url || !a.key) { errors.push(`${a.name}: URL or API key missing in n8n's environment`); continue; }
+  const api = client(a);
+  try {
+    const q = (await api('GET', 'queue', { pageSize: 500 })).records || [];
+    const groups = {};
+    for (const r of q) {
+      if (r.trackedDownloadState !== 'importBlocked') continue;
+      const msg = (r.statusMessages || []).flatMap((s) => s.messages || []).join(' ');
+      if (ID_MATCH.test(msg)) (groups[r.downloadId] = groups[r.downloadId] || []).push(r);
+    }
+    for (const [dl, recs] of Object.entries(groups)) {
+      try { await handle(a, api, dl, recs); } catch (e) { errors.push(`${a.name}: ${recs[0].title}: ${e.message}`); }
+    }
+  } catch (e) { errors.push(`${a.name}: ${e.message}`); }
+}
+
+const errs = errors.filter((e) => onceWithin(`err:${e}`, 6 * 3600e3));
+const notify = (title, lines, priority) => this.helpers.httpRequest({
+  method: 'POST', url: `${$env.GOTIFY_URL}/message`, json: true,
+  headers: { Authorization: `Bearer ${$env.GOTIFY_MEDIA_TOKEN}` },
+  body: { title, message: lines.join('\n'), priority },
+});
+if (rejected.length) await notify('Unsafe download removed', rejected, 8);
+if (held.length || errs.length) await notify('Import needs a look', [...held, ...errs], 5);
+if (imported.length) await notify('Blocked import fixed', imported, 2);
+return [{ json: { imported, rejected, held, errors } }];
+"""
+
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
@@ -908,6 +1072,13 @@ def main():
         webhook("seerr-request-update", "7c1d3a52-0e8b-4d4f-9a61-5b2f0c9e1a06"),
         code("Notify the requester", SEERR_NOTIFY, 220),
     ])
+    imports = workflow("nfFixImports0001", "Media: fix blocked imports", [
+        {"id": "every-15-minutes", "name": "Every 15 minutes", "type": "n8n-nodes-base.scheduleTrigger",
+         "typeVersion": 1.2, "position": [0, 0],
+         "parameters": {"rule": {"interval": [{"field": "minutes", "minutesInterval": 15}]}}},
+        {**code("Check and import", IMPORT_FIX_JS, 220),
+         "parameters": {"jsCode": IMPORT_FIX_JS.strip() + "\n"}},
+    ])
     newer = {}
     for fname, wid, name, path, n, check, do in [
         ("helpdesk-app-access.json", "nfAppAccess00001", "Helpdesk: Access to an app",
@@ -928,6 +1099,7 @@ def main():
     for fname, wf in [*newer.items(),
                       ("notify-ticket-updates.json", tickets),
                       ("notify-seerr-requests.json", requests),
+                      ("media-fix-blocked-imports.json", imports),
                       ("helpdesk-invite-user.json", invite),
                       ("helpdesk-family-group.json", family),
                       ("alert-workflow-failed.json", alert)]:

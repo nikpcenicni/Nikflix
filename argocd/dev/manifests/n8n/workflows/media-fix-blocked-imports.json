@@ -1,0 +1,61 @@
+{
+  "id": "nfFixImports0001",
+  "name": "Media: fix blocked imports",
+  "active": true,
+  "nodes": [
+    {
+      "id": "every-15-minutes",
+      "name": "Every 15 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "check-and-import",
+      "name": "Check and import",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// --- Media: fix blocked imports (scripts/n8n/build_workflows.py) ---\nconst ARRS = [\n  { name: 'Sonarr', kind: 'series', url: $env.SONARR_URL, key: $env.SONARR_API_KEY },\n  { name: 'Sonarr (anime)', kind: 'series', url: $env.SONARR_ANIME_URL, key: $env.SONARR_ANIME_API_KEY },\n  { name: 'Radarr', kind: 'movie', url: $env.RADARR_URL, key: $env.RADARR_API_KEY },\n  { name: 'Radarr (anime)', kind: 'movie', url: $env.RADARR_ANIME_URL, key: $env.RADARR_ANIME_API_KEY },\n];\n// Only these are imported.\nconst VIDEO = new Set(['mkv', 'mp4', 'm4v', 'avi', 'mov', 'wmv', 'ts', 'm2ts', 'mpg', 'mpeg', 'webm']);\n// Allowed next to the video, never imported by this workflow.\nconst SAFE_EXTRA = new Set(['srt', 'ass', 'ssa', 'sub', 'idx', 'sup', 'vtt', 'nfo', 'txt', 'jpg', 'jpeg',\n  'png', 'sfv', 'md5', 'par2', 'nzb']);\n// Never in a real TV or movie release: the release is fake or malware.\nconst DANGEROUS = new Set(['exe', 'scr', 'bat', 'cmd', 'com', 'lnk', 'pif', 'msi', 'msp', 'mst', 'msu', 'msc',\n  'ps1', 'psm1', 'psd1', 'vbs', 'vbe', 'js', 'jse', 'wsf', 'wsh', 'ws', 'wsc', 'jar', 'hta', 'htc', 'reg', 'dll',\n  'cpl', 'inf', 'chm', 'hlp', 'gadget', 'application', 'appref-ms', 'scf', 'sct', 'shb', 'shs', 'url', 'apk',\n  'app', 'dmg', 'pkg', 'deb', 'rpm', 'sh', 'bash', 'py', 'pyw', 'pl', 'iso', 'img', 'vhd', 'vhdx', 'docm',\n  'xlsm', 'pptm']);\nconst ID_MATCH = /matched to (series|movie) by ID/i;\n\nconst extOf = (name) => { const i = name.lastIndexOf('.'); return i > 0 ? name.slice(i + 1).toLowerCase() : ''; };\n// \"Show.S01E01.exe.mkv\": a dangerous extension hidden before the last one.\nconst hiddenExt = (name) => { const p = name.toLowerCase().split('.'); return p.length > 2 && DANGEROUS.has(p[p.length - 2]); };\nconst base = (p) => p.slice(p.lastIndexOf('/') + 1);\n\n// Notify each held download once (7 days); errors at most every 6 hours.\nconst state = $getWorkflowStaticData('global');\nstate.seen = state.seen || {};\nconst now = Date.now();\nfor (const [k, t] of Object.entries(state.seen)) if (now - t > 7 * 864e5) delete state.seen[k];\nconst onceWithin = (k, ms) => { if (state.seen[k] && now - state.seen[k] < ms) return false; state.seen[k] = now; return true; };\n\nconst imported = [], rejected = [], held = [], errors = [];\n\nconst client = (a) => (method, path, qs, body) => this.helpers.httpRequest({\n  method, url: `${a.url}/api/v3/${path}`, qs, body, json: true, headers: { 'X-Api-Key': a.key },\n});\n\nasync function listFiles(api, dir, depth = 0, out = []) {\n  const r = await api('GET', 'filesystem', { path: dir.endsWith('/') ? dir : `${dir}/`, includeFiles: true });\n  out.push(...(r.files || []));\n  if (out.length > 1000) throw new Error(`more than 1000 files in ${dir}`);\n  if (depth < 3) for (const d of r.directories || []) await listFiles(api, d.path, depth + 1, out);\n  return out;\n}\n\nfunction hold(a, dl, title, reason) {\n  if (onceWithin(`hold:${a.name}:${dl}:${reason}`, 7 * 864e5)) held.push(`${a.name}: ${title}\\n  ${reason}`);\n}\n\nasync function handle(a, api, dl, recs) {\n  const r0 = recs[0], title = r0.title, folder = r0.outputPath;\n  if (!folder) return hold(a, dl, title, 'The download client reports no output folder.');\n  let files = await listFiles(api, folder);\n  if (!files.length && VIDEO.has(extOf(folder))) {\n    // A single-file torrent: the output path is the file itself.\n    files = (await listFiles(api, folder.slice(0, folder.lastIndexOf('/') + 1), 3)).filter((f) => f.path === folder);\n  }\n  if (!files.length) return hold(a, dl, title, 'No files found in the download folder.');\n\n  const bad = files.filter((f) => DANGEROUS.has(extOf(f.name)) || hiddenExt(f.name));\n  if (bad.length) {\n    for (const r of recs) {\n      await api('DELETE', `queue/${r.id}`, { removeFromClient: true, blocklist: true });\n    }\n    rejected.push(`${a.name}: ${title}\\n  unsafe: ${bad.slice(0, 5).map((f) => f.name).join(', ')}\\n  removed, blocklisted, searching again`);\n    return;\n  }\n  const unknown = files.filter((f) => !VIDEO.has(extOf(f.name)) && !SAFE_EXTRA.has(extOf(f.name)));\n  if (unknown.length) {\n    return hold(a, dl, title, `File types not on the safe list: ${unknown.slice(0, 5).map((f) => f.name).join(', ')}`);\n  }\n  const videos = new Set(files.filter((f) => VIDEO.has(extOf(f.name))).map((f) => f.path));\n  if (!videos.size) return hold(a, dl, title, 'No video file in the download.');\n\n  const items = (await api('GET', 'manualimport', { folder, downloadId: dl, filterExistingFiles: false }))\n    .filter((i) => videos.has(i.path) && VIDEO.has(extOf(i.path)))\n    .filter((i) => !(i.rejections || []).some((x) => /sample/i.test(x.reason || '')));\n  if (!items.length) return hold(a, dl, title, 'The arr found no importable video (only samples?).');\n\n  const common = (i) => ({\n    path: i.path, folderName: i.folderName, quality: i.quality, downloadId: dl,\n    languages: (i.languages || []).length ? i.languages : [{ id: 1, name: 'English' }],\n    releaseGroup: i.releaseGroup, indexerFlags: i.indexerFlags || 0,\n  });\n  let files2;\n  if (a.kind === 'series') {\n    const seriesId = r0.seriesId;\n    const allowed = new Set(recs.map((r) => r.episodeId));\n    const eps = await api('GET', 'episode', { seriesId });\n    const bySE = new Map(eps.map((e) => [`${e.seasonNumber}x${e.episodeNumber}`, e.id]));\n    const byAbs = new Map(eps.filter((e) => e.absoluteEpisodeNumber).map((e) => [e.absoluteEpisodeNumber, e.id]));\n    const best = new Map(); // episode key -> largest file\n    for (const i of items) {\n      const p = (await api('GET', 'parse', { title: base(i.path) })).parsedEpisodeInfo || {};\n      let ids = (p.episodeNumbers || []).length\n        ? p.episodeNumbers.map((n) => bySE.get(`${p.seasonNumber}x${n}`))\n        : (p.absoluteEpisodeNumbers || []).map((n) => byAbs.get(n));\n      if (!ids.length && items.length === 1 && allowed.size === 1) ids = [...allowed];\n      if (!ids.length || ids.some((id) => !id || !allowed.has(id))) {\n        return hold(a, dl, title, `${base(i.path)} does not match an episode grabbed for this download.`);\n      }\n      const k = ids.slice().sort().join(',');\n      if (!best.has(k) || best.get(k).size < i.size) best.set(k, { ...i, ids });\n    }\n    files2 = [...best.values()].map((i) => ({\n      ...common(i), seriesId, episodeIds: i.ids, releaseType: i.ids.length > 1 ? 'multiEpisode' : 'singleEpisode',\n    }));\n  } else {\n    if (items.length !== 1) return hold(a, dl, title, `${items.length} video files: import by hand.`);\n    files2 = [{ ...common(items[0]), movieId: r0.movieId }];\n  }\n  await api('POST', 'command', undefined, { name: 'ManualImport', files: files2, importMode: 'auto' });\n  imported.push(`${a.name}: ${title} (${files2.length} file${files2.length > 1 ? 's' : ''})`);\n}\n\nfor (const a of ARRS) {\n  if (!a.url || !a.key) { errors.push(`${a.name}: URL or API key missing in n8n's environment`); continue; }\n  const api = client(a);\n  try {\n    const q = (await api('GET', 'queue', { pageSize: 500 })).records || [];\n    const groups = {};\n    for (const r of q) {\n      if (r.trackedDownloadState !== 'importBlocked') continue;\n      const msg = (r.statusMessages || []).flatMap((s) => s.messages || []).join(' ');\n      if (ID_MATCH.test(msg)) (groups[r.downloadId] = groups[r.downloadId] || []).push(r);\n    }\n    for (const [dl, recs] of Object.entries(groups)) {\n      try { await handle(a, api, dl, recs); } catch (e) { errors.push(`${a.name}: ${recs[0].title}: ${e.message}`); }\n    }\n  } catch (e) { errors.push(`${a.name}: ${e.message}`); }\n}\n\nconst errs = errors.filter((e) => onceWithin(`err:${e}`, 6 * 3600e3));\nconst notify = (title, lines, priority) => this.helpers.httpRequest({\n  method: 'POST', url: `${$env.GOTIFY_URL}/message`, json: true,\n  headers: { Authorization: `Bearer ${$env.GOTIFY_MEDIA_TOKEN}` },\n  body: { title, message: lines.join('\\n'), priority },\n});\nif (rejected.length) await notify('Unsafe download removed', rejected, 8);\nif (held.length || errs.length) await notify('Import needs a look', [...held, ...errs], 5);\nif (imported.length) await notify('Blocked import fixed', imported, 2);\nreturn [{ json: { imported, rejected, held, errors } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Every 15 minutes": {
+      "main": [
+        [
+          {
+            "node": "Check and import",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "errorWorkflow": "nfErrorAlert0001"
+  },
+  "pinData": {},
+  "tags": []
+}
