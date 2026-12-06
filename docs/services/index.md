@@ -21,7 +21,7 @@ site, and the user article in Help Desk.</p>
 | **Nikflix** (Jellyfin) | `nikflix.ca` | - | Nikflix account, through Jellyfin's LDAP plugin (group **Jellyfin Users**) | [Identity: Jellyfin LDAP](identity.md#jellyfin-ldap) | *Watching on Nikflix (Jellyfin)*, *Recommended Jellyfin apps* |
 | **Requests** (Seerr) | `request.nikflix.ca` | `seerr.lab.pcenicni.dev` | Jellyfin account | [Media stack settings: Seerr](media-stack.md#seerr) | *Requesting a show or movie* |
 | **Rewind** (Rewindarr) | `rewind.nikflix.ca` | `rewind.lab.pcenicni.dev` | Jellyfin account, or Jellyfin Quick Connect | [Media stack settings: Rewindarr](media-stack.md#rewindarr) | *Your watch stats and Rewind* |
-| **Help Desk** (Frappe Helpdesk) | `help.nikflix.ca` | `helpdesk.lab.pcenicni.dev` | authentik only (OIDC) | [Help Desk](help-desk.md), [Help Desk requests](help-desk-requests.md) | *Getting help: opening a ticket*, *Inviting someone to Nikflix*, *Family groups* |
+| **Help Desk** (Frappe Helpdesk) | `help.nikflix.ca` | `helpdesk.lab.pcenicni.dev` | authentik only (OIDC) | [Help Desk](help-desk.md), [Help Desk requests](help-desk-requests.md) | *Getting help: opening a ticket*, *Account requests: app access, sign-in help and changes*, *Inviting someone to Nikflix*, *Family groups* |
 | **Notifications** (Gotify) | `notify.nikflix.ca`, `inotify.nikflix.ca` | `gotify.lab.pcenicni.dev` | authentik (OIDC) | [Notifications](notifications.md) | *Getting notifications on your phone* |
 | **Nikflix account** (authentik) | `auth.nikflix.ca` | `auth.lab.pcenicni.dev` | - | [Identity (authentik)](identity.md) | *Welcome: what you can use*, *Signing in to your account*, *Changing or resetting your password* |
 
