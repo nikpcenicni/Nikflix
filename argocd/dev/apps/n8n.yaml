@@ -22,3 +22,8 @@ spec:
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
+      # The n8n-workflows ConfigMap (every workflow JSON) is over 256 KB.
+      # Client-side apply copies it into the last-applied-configuration
+      # annotation, which Kubernetes limits to 256 KB, so the sync fails
+      # and n8n cannot start. Server-side apply keeps no such copy.
+      - ServerSideApply=true
