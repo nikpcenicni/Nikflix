@@ -1,33 +1,76 @@
 # Help desk request templates
 
-<p class="lead">Forms in Nikflix Help Desk for account requests (invite
-someone, change a family group), the account and group pickers on them,
-and the n8n workflows that carry a request out after an admin approves
-it.</p>
+<p class="lead">Self-service requests in Nikflix Help Desk (app access,
+sign-in help, account changes, invites, family groups), the pickers on
+their forms, and the n8n workflows that carry a request out after an
+admin approves it.</p>
 
 Requesters use the normal new-ticket form,
 [`help.nikflix.ca/help/my-tickets/new`](https://help.nikflix.ca/help/my-tickets/new),
-and pick the request in **Account request**. The form then shows only the
-fields for that request.
+and pick the request in **What do you need?**. The form then shows only
+the fields for that request.
 
-| Account request | Use it to |
-|---|---|
-| **Invite a new user** | Ask for an account for someone new |
-| **Family group change** | Add or remove people, start a family group, or change who we contact |
-| (empty) | Everything else |
+| What do you need? | Use it to | n8n does, after approval |
+|---|---|---|
+| **A question or a problem** | Everything else | Nothing: an agent answers |
+| **Access to an app** | Use an app, for example Jellyfin | Adds the account to the app's group |
+| **Sign-in help** | Send an invitation email again, or remove two-factor sign-in (lost phone or key) | Sends the set-password email, or deletes the two-factor devices |
+| **Change or close an account** | A new name or email address, or close an account | Changes the user, or makes it inactive |
+| **Invite a new user** | Ask for an account for someone new | Creates the account |
+| **Family group change** | Add or remove people, start a family group, or change who we contact | Changes the family group |
+
+A forgotten password does not need a ticket: users click *Forgot
+password* on the authentik sign-in page.
+
+**Access to an app**, **Sign-in help** and **Change or close an account**
+have a **Which account?** picker. Empty means the requester's own
+account. A user can also ask for somebody else, for example a family
+member who cannot sign in. The approval push shows how the requester is
+related to the account, and shows ⚠ when it is not their own account and
+not someone in their family group.
+
+**Subject and Description are optional.** The form hides them until the
+requester picks a value in *What do you need?*. If they stay empty, the
+form fills them in: the subject from the request (for example
+`Access to an app: Jellyfin`), the description with *No description
+given.* (n8n ignores that text). Helpdesk cannot make these two fields
+optional by itself, so the form script *Nikflix: new ticket form* does
+this on the page. See [How the form works](#how-the-form-works).
 
 The customer portal (`/help`) has one new-ticket page, and it always uses
 the **Default** template. So the Default template holds the picker and the
-fields of both requests, and the ticket keeps template *Default* with
-`nf_request_type` set. The named templates *Invite a new user* and
-*Family group change* are still there for agents, at
-`/helpdesk/tickets/new/<template>`. Do not give those links to
+fields of every request, and the ticket keeps template *Default* with
+`nf_request_type` set. A named template for each request is still there
+for agents, at `/helpdesk/tickets/new/<template>`. Do not give those links to
 requesters: the agent desk sends customers back to the portal home.
 The webhooks and n8n accept a ticket when its template **or** its
 `nf_request_type` is the request.
 
 Any signed-in user can open these forms. Nothing changes until an admin
 approves the request: see [Approvals](#approvals).
+
+## How the form works
+
+Helpdesk builds Subject and Description into the new-ticket page, outside
+the template's fields, and it refuses to create a ticket while they are
+empty. A template cannot change that. So the HD Form Script *Nikflix: new
+ticket form* (in
+[`request_templates.py`](https://github.com/nikpcenicni/Nikflix/blob/main/scripts/helpdesk/request_templates.py),
+`NEW_TICKET_JS`) changes the page in the browser:
+
+1. Until *What do you need?* has a value, it hides Subject, Description
+   and Attachments. *Create ticket* then only shows "Choose what you need
+   first."
+2. After that, it shows them with *(optional)*.
+3. When the user clicks *Create ticket*, it fills an empty Subject and an
+   empty Description before Helpdesk checks them.
+
+The script runs on the portal and on the agent desk, only on forms that
+have the *What do you need?* picker. It finds Subject (the input with
+`maxlength="140"`) and Description (the Tiptap editor) by their markup.
+**After a Helpdesk upgrade, open the form and check it.** If the markup
+changed, the script does nothing and the form asks for Subject and
+Description again, as before.
 
 ## Family groups
 
@@ -54,17 +97,20 @@ instead of typing them.
 
 ```mermaid
 flowchart LR
-  AK["authentik<br/>users and Family - groups"] -->|"read-only token<br/>every 15 min"| JOB["helpdesk-directory-sync<br/>CronJob"]
+  AK["authentik<br/>users, Family - groups,<br/>app groups"] -->|"read-only token<br/>every 15 min"| JOB["helpdesk-directory-sync<br/>CronJob"]
   JOB --> ACC["NF Account"]
   JOB --> FAM["NF Family Group"]
+  JOB --> APPS["NF App"]
   ACC --> FORM["Request forms<br/>(pickers)"]
   FAM --> FORM
+  APPS --> FORM
 ```
 
 | List | One row per | Everyone sees | Agents also see |
 |---|---|---|---|
 | NF Account | Internal, active account that is not a superuser | Display name | Username, email, family groups |
 | NF Family Group | `Family - ` group | Group name | Family contact, members |
+| NF App | authentik group with the attribute `self_service_app` | App name, description | The group |
 
 - **Requesters see names only.** Email, username, contact and members
   are on permission level 1, which only agents can read. Helpdesk
@@ -78,14 +124,58 @@ flowchart LR
 - **A new account or group** shows in the pickers within 15 minutes. To
   sync now, see [Run the sync now](#run-the-sync-now).
 
+## Offer another app
+
+*Access to an app* lists every authentik group that has the attribute
+`self_service_app`. To offer a new app (for example Mastodon or Open
+WebUI):
+
+1. Make sure the app lets in only the members of one authentik group (a
+   policy binding on the application, or the app's own group claim).
+2. In the authentik blueprint
+   ([`authentik-values.yaml`](https://github.com/nikpcenicni/Nikflix/blob/main/argocd/dev/values/authentik-values.yaml)),
+   give that group the attributes and the permission, as **Jellyfin
+   Users** has them:
+
+    ```yaml
+    attrs:
+      name: Mastodon Users
+      attributes:
+        self_service_app: Mastodon          # the name in the picker
+        self_service_description: Social network
+    permissions:
+      - permission: authentik_core.add_user_to_group
+        role: !Find [authentik_rbac.role, [name, n8n automation]]
+    ```
+
+3. Merge. The app is in the picker after the next blueprint apply and
+   sync (at most about 1 hour and 15 minutes).
+
+Without the permission, n8n reports "authentik refused (403)" and you add
+the person by hand. Do not mark a group that gives admin rights.
+
 ## Fields
 
 The templates use custom fields on *HD Ticket*. All their names start
 with `nf_`, and they show in the ticket's *Request details* section.
 
+Fields of **Access to an app**, **Sign-in help** and **Change or close an
+account**:
+
+| Field | Label | Type | Used by |
+|---|---|---|---|
+| `nf_request_type` | What do you need? | The six requests in the first table | Default form only |
+| `nf_account` | Which account? | Picker (NF Account), empty = the requester | All three |
+| `nf_app` | App | Picker (NF App) | Access to an app (required) |
+| `nf_signin_help` | Help with | Send my invitation email again / Remove my two-factor sign-in | Sign-in help (required) |
+| `nf_account_change` | Change | Change the name / Change the email address / Close the account | Change or close an account (required) |
+| `nf_new_name` | New name | Text | Change the name (required) |
+| `nf_new_email` | New email address | Text | Change the email address (required) |
+
+Fields of **Invite a new user** and **Family group change**:
+
 | Field | Label | Type | Invite a new user | Family group change |
 |---|---|---|---|---|
-| `nf_request_type` | Account request | Invite a new user / Family group change / empty | — (Default form only) | — (Default form only) |
 | `nf_person_name` | Their full name | Text | Required | — |
 | `nf_person_email` | Their email address | Text | Required | — |
 | `nf_group_change` | Change | Add people / Remove people / New group / Change contact | — | Required |
@@ -147,6 +237,18 @@ sequenceDiagram
 |---|---|---|
 | Invite a new user | Creates the account (type *Internal*), adds it to **Jellyfin Users** and to the family group, emails a set-password link (valid 7 days), writes the username on the ticket, replies, sets the ticket to *Resolved* | Replies "not approved" with your message, sets the ticket to *Closed* |
 | Family group change | Creates the group if it does not exist yet (except to remove people), adds or removes the picked people, sets the family contact, replies, sets *Resolved* | Same as above |
+| Access to an app | Adds the account to the app's group | Same as above |
+| Sign-in help: invitation | Emails a set-password link (valid 7 days). The push shows ⚠ if the account signed in before | Same as above |
+| Sign-in help: two-factor | Deletes every two-factor device of the account (TOTP apps, passkeys and security keys, recovery codes, email, SMS, Duo). The push lists them. The MFA stage skips users with no device, so the user then signs in with the password only, until they set up two-factor again | Same as above |
+| Change or close an account | Changes the name or the email, or makes the account inactive (nothing is deleted) | Same as above |
+
+For the last three, every result also writes the username on the ticket.
+**n8n never changes an admin account** (a superuser, or a member of a
+superuser group or of a group named `... Admins`): it says so with ⚠
+and leaves the ticket open for you.
+
+A new email address changes the sign-in for every app. Apps that match
+people by email (Help Desk, Seerr) can see the new address as a new user.
 
 **A family group that does not exist yet** is created on approval, for
 every change except *Remove people*. Its name is, in this order: the
@@ -171,11 +273,22 @@ n8n uses the `n8n-automation` service account. Its role,
 
 | May | May not |
 |---|---|
-| See users and groups | Change or delete existing users |
+| See users and groups | Delete users |
 | Create users and groups | Add anyone to a superuser group (authentik refuses) |
-| Add members to **Jellyfin Users** | Change groups it did not create, except adding to Jellyfin Users |
-| Change, and add or remove members of, the groups it created | Send set-password emails to users it did not create |
-| Send a set-password email to the users it created | |
+| Change users: name, email, active (any user) | Change groups it did not create, except adding to the app groups |
+| Send a set-password email (any user) | Change authentik's settings, flows or apps |
+| See and delete two-factor devices (any user) | |
+| Add members to the app groups (**Jellyfin Users** and the others with `self_service_app`) | |
+| Change, and add or remove members of, the groups it created | |
+
+The rights on users and devices apply to every user, admins too. Only the
+workflows keep n8n away from admin accounts, and an admin approves every
+request. So keep the `n8n-automation` token secret, as an admin password:
+with it, someone could change an admin's email address and take over the
+account, or put a user in any group that is not a superuser group (for
+example **Lab Admins**: `change_user` can also set a user's groups). If it
+leaks, rotate it at once (authentik, *Directory* >
+*Tokens and App passwords*, then the n8n SopsSecret).
 
 So n8n can change only the family groups it created itself. For a
 family group made by hand, it reports "authentik refused (403)" and you
@@ -198,7 +311,10 @@ kubectl -n authentik exec -i deploy/authentik-worker -- ak shell \
 |---|---|
 | Helpdesk: Invite a new user | `http://n8n.n8n.svc.cluster.local:5678/webhook/helpdesk-invite-user` |
 | Helpdesk: Family group change | `…/webhook/helpdesk-family-group` |
-| Alert: workflow failed | n8n's error workflow for both |
+| Helpdesk: Access to an app | `…/webhook/helpdesk-app-access` |
+| Helpdesk: Sign-in help | `…/webhook/helpdesk-sign-in-help` |
+| Helpdesk: Change or close an account | `…/webhook/helpdesk-account-change` |
+| Alert: workflow failed | n8n's error workflow for all of them |
 
 They are built by
 [`scripts/n8n/build_workflows.py`](https://github.com/nikpcenicni/Nikflix/blob/main/scripts/n8n/build_workflows.py)
@@ -263,6 +379,19 @@ the username in **authentik username** and close the ticket.
 Somebody under *Anyone else* who has no account yet needs an
 [invite](#invite-a-new-user) first. Ask the requester to open one.
 
+### Access to an app, sign-in help, account changes
+
+| Request | Do this in authentik |
+|---|---|
+| Access to an app | Open the app's group (*NF App* in Helpdesk shows which) > *Users* > *Add existing user*. |
+| Send the invitation again | Open the user > **Send recovery link**. |
+| Remove two-factor | Open the user > *MFA authenticators*, delete each device. |
+| Change the name or email | Open the user > *Edit*. |
+| Close the account | Open the user > *Deactivate*. To open it again: *Activate*. |
+
+Check first that the requester may ask for this account: their own, or
+someone in their family group.
+
 ## Run the sync now
 
 ```sh
@@ -299,10 +428,12 @@ kubectl -n helpdesk exec -i deploy/helpdesk-gunicorn -- bash -lc \
 ```
 
 The output is one `HDTEMPLATES:` line. It lists each template's fields,
-the row count of each list, and the `nf_` custom fields.
+the row count of each list, the `nf_` custom fields and the form script.
 
-To add another form: add its fields to `CUSTOM_FIELDS` and the template
-to `TEMPLATES` in the script, run it, then add a link to `DEFAULT_ABOUT`
-and to the table at the top of this page. Frappe cannot change the type
+To add another request: add its name to `REQUESTS`, its fields to
+`CUSTOM_FIELDS`, `DEFAULT` and `TEMPLATES`, and a line to `DEFAULT_ABOUT`
+and `NEW_TICKET_JS` (its subject) in the script, and run it. Add its
+workflow to `scripts/n8n/build_workflows.py`, its webhook to
+`n8n_link.py`, and a row to the table at the top of this page. Frappe cannot change the type
 of an existing field: give a field a new name instead, or delete the old
 custom field first (the script does this once for `nf_family_group`).

@@ -872,18 +872,29 @@ additionalObjects:
               meta_launch_url: "https://notify.nikflix.ca/setup"
               meta_description: "Get notifications on your phone (Gotify)"
           # n8n (self-service approvals): carries out approved Helpdesk
-          # requests. Least privilege:
+          # requests. Least privilege for each request:
           #   - global: view users and groups, create users and groups;
-          #   - object permissions on Jellyfin Users (add members) and on
-          #     the recovery email stage (send set-password emails) - see
-          #     the `permissions:` of those entries;
+          #   - global, for "Change or close an account": change users
+          #     (name, email, inactive);
+          #   - global, for "Sign-in help": send a set-password email to a
+          #     user, and view and delete two-factor devices;
+          #   - object permissions on each app group people can ask for
+          #     (add members; Jellyfin Users and every group with the
+          #     attribute self_service_app) and on the recovery email stage
+          #     - see the `permissions:` of those entries;
           #   - on what it creates itself (a family group, a new user):
-          #     change the group, add and remove members, send that user a
-          #     recovery email. authentik's InitialPermissions grants these;
-          #     blueprints cannot reference permissions, so that one object
-          #     is set by scripts/authentik/n8n_initial_permissions.py.
-          # It cannot change existing users or groups it did not create, and
-          # authentik refuses to let it add anyone to a superuser group.
+          #     change the group, add and remove members. authentik's
+          #     InitialPermissions grants these; blueprints cannot reference
+          #     permissions, so that one object is set by
+          #     scripts/authentik/n8n_initial_permissions.py.
+          # change_user and the device permissions apply to every user,
+          # admins too: the n8n workflows refuse admin accounts (superuser,
+          # or in a group named "... Admins"), and an admin approves every
+          # request. Keep the n8n-automation token secret: with it, someone
+          # could change an admin's email and take the account over, or put
+          # a user in a group that is not a superuser group (Lab Admins).
+          # It cannot change groups it did not create, and authentik refuses
+          # to let it add anyone to a superuser group.
           - model: authentik_rbac.role
             id: role-n8n-automation
             identifiers:
@@ -895,6 +906,20 @@ additionalObjects:
                 - authentik_core.view_group
                 - authentik_core.add_user
                 - authentik_core.add_group
+                - authentik_core.change_user
+                - authentik_core.reset_user_password
+                - authentik_stages_authenticator_totp.view_totpdevice
+                - authentik_stages_authenticator_totp.delete_totpdevice
+                - authentik_stages_authenticator_webauthn.view_webauthndevice
+                - authentik_stages_authenticator_webauthn.delete_webauthndevice
+                - authentik_stages_authenticator_static.view_staticdevice
+                - authentik_stages_authenticator_static.delete_staticdevice
+                - authentik_stages_authenticator_email.view_emaildevice
+                - authentik_stages_authenticator_email.delete_emaildevice
+                - authentik_stages_authenticator_sms.view_smsdevice
+                - authentik_stages_authenticator_sms.delete_smsdevice
+                - authentik_stages_authenticator_duo.view_duodevice
+                - authentik_stages_authenticator_duo.delete_duodevice
           - model: authentik_core.user
             id: user-n8n-automation
             identifiers:
@@ -1722,7 +1747,14 @@ additionalObjects:
               name: Jellyfin Users
             attrs:
               name: Jellyfin Users
-            # n8n adds approved new users here (self-service approvals).
+              # An app people can ask for in Help Desk ("Access to an app").
+              # To offer another app: give its access group these two
+              # attributes and the add_user_to_group permission below. See
+              # docs/services/help-desk-requests.md.
+              attributes:
+                self_service_app: Jellyfin
+                self_service_description: Watch shows and movies
+            # n8n adds approved new users and approved access requests here.
             permissions:
               - permission: authentik_core.add_user_to_group
                 role: !Find [authentik_rbac.role, [name, n8n automation]]

@@ -21,6 +21,9 @@ application "Nikflix", through gotify-bridge (see notifyUser):
     Notify: Help Desk ticket updates   agent replies; Resolved / Closed
     Notify: Seerr request updates      request and issue updates
 
+The request workflows: Invite a new user, Family group change, Access to
+an app, Sign-in help, Change or close an account.
+
 A thrown error runs "Alert: workflow failed", which sends a Gotify push.
 See docs/services/help-desk-requests.md.
 """
@@ -135,8 +138,85 @@ const endIfNotApproved = async (r, what) => {
 const akError = (e) => {
   const code = e.httpCode || e.statusCode || (e.response && e.response.status);
   return code == 403
-    ? 'authentik refused (403). n8n may only change family groups it created itself: do this by hand.'
+    ? 'authentik refused (403): n8n has no permission for this (for example a family group it did not create, or a group without a self-service permission). Do it by hand.'
     : e.message;
+};
+// Description of a ticket, without the text the new-ticket form puts in
+// when the requester leaves it empty (scripts/helpdesk/request_templates.py).
+const ticketNote = (html) => { const p = plain(html); return p === 'No description given.' ? '' : p; };
+// A Helpdesk record, or null if it does not exist.
+const hdDoc = async (doctype, name) => {
+  if (!name) return null;
+  try { return (await hd('GET', `/api/resource/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`)).data; }
+  catch (e) { if ((e.httpCode || e.statusCode) == 404) return null; throw e; }
+};
+// The requester's authentik account, found by the ticket's email address.
+const requesterUser = async (t) => {
+  const email = String(t.raised_by || '').trim().toLowerCase();
+  return email ? (await ak('GET', `core/users/?email=${encodeURIComponent(email)}&type=internal`)).results[0] || null : null;
+};
+// The account a request is about: "Which account?" (nf_account, an NF
+// Account row), or the requester when it is empty.
+const targetUser = async (t, by, problems) => {
+  if (!t.nf_account) {
+    if (!by) problems.push(`No account picked, and the requester (${t.raised_by}) has no Nikflix account.`);
+    return by;
+  }
+  const row = await hdDoc('NF Account', t.nf_account);
+  const u = row && row.username ? await akUser(row.username) : null;
+  if (!u) problems.push(`Account not found: ${t.nf_account}`);
+  return u;
+};
+const userSummary = (u) => u ? { pk: u.pk, username: u.username, name: u.name, email: u.email,
+  isActive: u.is_active, lastLogin: u.last_login || null } : null;
+// Admin accounts are never changed by n8n: superusers, and members of a
+// superuser group or of a group named "... Admins".
+const isAdminAccount = (u) => !!u && (u.is_superuser
+  || (u.groups_obj || []).some((g) => g.is_superuser || /admins?$/i.test(g.name)));
+// How the requester is related to the account. warn: the admin should
+// look twice (not their own account and not their family).
+const relation = async (by, target) => {
+  if (!target) return { text: '', warn: false };
+  if (!by) return { text: 'The requester has no Nikflix account.', warn: true };
+  if (by.pk === target.pk) return { text: 'Their own account.', warn: false };
+  const fams = (u) => (u.groups_obj || []).filter((g) => g.name.startsWith('Family - '));
+  const shared = fams(target).filter((g) => fams(by).some((h) => h.pk === g.pk));
+  for (const g of shared) {
+    const full = await akGroup(g.name);
+    if (full && (full.attributes || {}).contact === by.username) return { text: `Asked by the family contact of ${g.name}.`, warn: false };
+  }
+  if (shared.length) return { text: `Asked by a member of ${shared[0].name}.`, warn: false };
+  return { text: `Asked by ${by.username}, who is not in a family group with ${target.username}.`, warn: true };
+};
+// The "Ask an admin" step of the newer request workflows: r.title, r.summary
+// (lines) and r.problems come from "Check the request".
+const askAdmin = async (r) => {
+  const form = $execution.resumeFormUrl;
+  await notifyAdmins({
+    title: `Approve: ${r.title}?`,
+    message: [...r.summary, `Asked by: ${r.requester}`, ...r.problems.map((p) => `⚠ ${p}`)].join('\n'),
+    priority: r.problems.length ? 4 : 3, click: form,
+    links: [{ label: 'Review', url: form }, { label: 'Ticket', url: ticketUrl(r.ticket) }],
+  });
+  await comment(r.ticket, `<p>Sent to an admin for approval (n8n execution ${esc($execution.id)}).</p>`);
+  return [{ json: r }];
+};
+// The end of the newer request workflows: an internal comment, a reply to
+// the requester, the ticket status (Resolved, or Open when issues are
+// left for an admin), and a "Done" push.
+const finish = async (r, done, issues, replyHtml) => {
+  const note = String($input.first().json['Message to requester'] || '').trim();
+  const li = (xs) => `<ul>${xs.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>`;
+  await comment(r.ticket, `<p>Approved.</p>${done.length ? li(done) : ''}` + issues.map((i) => `<p>⚠ ${esc(i)}</p>`).join(''));
+  await reply(r.ticket, (done.length ? replyHtml : '')
+    + (issues.length ? '<p>Part of your request needs an admin, who will finish it.</p>' : '')
+    + (note ? `<p>${esc(note)}</p>` : ''));
+  if (r.target) await setTicket(r.ticket, { nf_authentik_username: r.target.username });
+  await setTicket(r.ticket, { status: issues.length ? 'Open' : 'Resolved' });
+  await notifyAdmins({ title: `${issues.length ? 'Partly done' : 'Done'}: ${r.title}`,
+    message: [...done, ...issues.map((i) => `⚠ ${i}`)].join('\n') || 'Nothing to do',
+    priority: issues.length ? 4 : 3, click: ticketUrl(r.ticket) });
+  return [{ json: { ticket: r.ticket, result: 'approved', done, issues } }];
 };
 // --- end of helpers ---
 """
@@ -234,7 +314,7 @@ const jellyfin = await akGroup('Jellyfin Users');
 if (!jellyfin) problems.push('Group "Jellyfin Users" not found in authentik.');
 
 return [{ json: {
-  ticket: t.name, subject: t.subject, requester: t.raised_by, description: plain(t.description),
+  ticket: t.name, subject: t.subject, requester: t.raised_by, description: ticketNote(t.description),
   name, email, username, family, familyPk: familyGroup ? familyGroup.pk : null,
   jellyfinPk: jellyfin ? jellyfin.pk : null, problems,
 } }];
@@ -375,7 +455,7 @@ if (contact) plan.push(`Family contact: ${contact.name} (${contact.username})`);
 if (others) plan.push(`By hand, not in the list: ${others.replace(/\n+/g, '; ')}`);
 
 return [{ json: {
-  ticket: t.name, subject: t.subject, requester: t.raised_by, description: plain(t.description),
+  ticket: t.name, subject: t.subject, requester: t.raised_by, description: ticketNote(t.description),
   change, groupName, groupPk: group ? group.pk : null, createGroup, members, contact, others, plan, problems,
 } }];
 """
@@ -451,6 +531,194 @@ await notifyAdmins({ title: issues.length ? `Partly done: ${groupName}` : `Done:
   message: [...done, ...issues.map((i) => `⚠ ${i}`)].join('\n') || 'Nothing to do',
   priority: issues.length ? 4 : 3, tags: [issues.length ? 'warning' : 'white_check_mark'], click: ticketUrl(r.ticket) });
 return [{ json: { ticket: r.ticket, result: 'approved', done, issues } }];
+"""
+
+# ---------------------------------------------------------------- newer requests
+# Access to an app, Sign-in help, Change or close an account. Each "Check
+# the request" returns { ticket, subject, requester, description, title,
+# summary, effect, target, problems, ... }; askAdmin and finish (in the
+# helpers) do the rest. REQUEST_DESCRIPTION is the approval form's text.
+REQUEST_DESCRIPTION = (
+    "={{ [`Ticket ${$json.ticket}: ${$json.subject}`, `Asked by: ${$json.requester}`, '',"
+    " ...$json.summary, '', ...$json.problems.map(p => '⚠ ' + p),"
+    " $json.description ? `Note: ${$json.description}` : '', '', $json.effect].join('\\n') }}"
+)
+
+APP_CHECK = r"""
+const t = await ticketFromWebhook('Access to an app');
+if (!t) return [];
+const problems = [];
+const by = await requesterUser(t);
+const target = await targetUser(t, by, problems);
+const app = await hdDoc('NF App', t.nf_app);
+if (!app) problems.push(`App not found: ${t.nf_app || '(none picked)'}`);
+const group = app ? await akGroup(app.group_name) : null;
+if (app && !group) problems.push(`Group not found in authentik: ${app.group_name}`);
+const already = !!(target && group && (target.groups_obj || []).some((g) => g.pk === group.pk));
+if (already) problems.push(`${target.username} can already use ${t.nf_app}.`);
+if (target && !target.is_active) problems.push(`${target.username} is closed (inactive).`);
+const rel = await relation(by, target);
+if (rel.warn) problems.push(rel.text);
+const who = target ? `${target.name} (${target.username})` : t.nf_account || '?';
+return [{ json: {
+  ticket: t.name, subject: t.subject, requester: t.raised_by, description: ticketNote(t.description),
+  title: `${t.nf_app || 'app'} for ${target ? target.username : '?'}`,
+  summary: [`App: ${t.nf_app || '?'} (group ${app ? app.group_name : '?'})`, `Account: ${who}`, rel.warn ? null : rel.text].filter(Boolean),
+  effect: `Approve adds the account to the authentik group ${app ? app.group_name : '?'}.`,
+  app: t.nf_app, groupName: app ? app.group_name : null, groupPk: group ? group.pk : null,
+  target: userSummary(target), already, problems,
+} }];
+"""
+
+APP_DO = r"""
+const r = $('Check the request').first().json;
+if (await endIfNotApproved(r, `access to ${r.app}`)) return [];
+const done = [];
+const issues = [];
+if (!r.target) issues.push('No account: give access by hand.');
+else if (!r.groupPk) issues.push(`Group ${r.groupName || '?'} not found: give access by hand.`);
+else if (r.already) done.push(`${r.target.username} could already use ${r.app}`);
+else {
+  try {
+    await ak('POST', `core/groups/${r.groupPk}/add_user/`, { pk: r.target.pk });
+    done.push(`Added ${r.target.username} to ${r.groupName}`);
+  } catch (e) { issues.push(akError(e)); }
+}
+return await finish(r, done, issues,
+  `<p>${esc(r.target ? r.target.name : 'The account')} can now use ${esc(r.app)}. Sign in with the usual Nikflix account.</p>`);
+"""
+
+SIGNIN_CHECK = r"""
+const t = await ticketFromWebhook('Sign-in help');
+if (!t) return [];
+const RESEND = 'Send my invitation email again';
+const MFA = 'Remove my two-factor sign-in (lost phone or key)';
+const help = t.nf_signin_help || '';
+const problems = [];
+const by = await requesterUser(t);
+const target = await targetUser(t, by, problems);
+if (help !== RESEND && help !== MFA) problems.push(`Unknown request: ${help || '(none)'}`);
+if (isAdminAccount(target)) problems.push(`${target.username} is an admin account: n8n does not change it. Do it by hand.`);
+if (target && !target.is_active) problems.push(`${target.username} is closed (inactive).`);
+let devices = [];
+if (target && help === MFA) {
+  devices = (await ak('GET', `authenticators/admin/all/?user=${target.pk}`))
+    .map((d) => `${d.name || d.type} (${String(d.type).split('.').pop()})`);
+  if (!devices.length) problems.push(`${target.username} has no two-factor devices.`);
+}
+if (target && help === RESEND && target.last_login) {
+  problems.push(`${target.username} signed in before (${String(target.last_login).slice(0, 10)}): they can use "Forgot password" instead.`);
+}
+const rel = await relation(by, target);
+if (rel.warn) problems.push(rel.text);
+const who = target ? `${target.name} (${target.username})` : t.nf_account || '?';
+return [{ json: {
+  ticket: t.name, subject: t.subject, requester: t.raised_by, description: ticketNote(t.description),
+  title: `${help === MFA ? 'remove two-factor' : 'resend invitation'} for ${target ? target.username : '?'}`,
+  summary: [`${help}`, `Account: ${who}`, target ? `Email: ${target.email}` : null,
+    ...devices.map((d) => `Device: ${d}`), rel.warn ? null : rel.text].filter(Boolean),
+  effect: help === MFA
+    ? 'Approve deletes every two-factor device of the account (sign-in apps, passkeys, security keys, recovery codes). It then signs in with the password only.'
+    : 'Approve emails a set-password link to the address above. It works for 7 days.',
+  help, mfa: help === MFA, blocked: isAdminAccount(target), target: userSummary(target), problems,
+} }];
+"""
+
+SIGNIN_DO = r"""
+const r = $('Check the request').first().json;
+if (await endIfNotApproved(r, r.help)) return [];
+const done = [];
+const issues = [];
+if (!r.target) issues.push('No account: do it by hand.');
+else if (r.blocked) issues.push(`${r.target.username} is an admin account: do it by hand.`);
+else if (r.mfa) {
+  // Device types are "authentik_stages_authenticator_<kind>.<Model>".
+  const kinds = { totp: 'totp', webauthn: 'webauthn', static: 'static', email: 'email', sms: 'sms', duo: 'duo' };
+  for (const d of await ak('GET', `authenticators/admin/all/?user=${r.target.pk}`)) {
+    const kind = kinds[String(d.type).split('.')[0].replace('authentik_stages_authenticator_', '')];
+    const label = `${d.name || d.type}`;
+    if (!kind) { issues.push(`Not removed (unknown type ${d.type}): ${label}`); continue; }
+    try {
+      await ak('DELETE', `authenticators/admin/${kind}/${d.pk}/`);
+      done.push(`Removed ${label} (${kind})`);
+    } catch (e) { issues.push(`${label}: ${akError(e)}`); }
+  }
+  if (!done.length && !issues.length) done.push('No two-factor devices to remove');
+} else {
+  try {
+    const stage = (await ak('GET', 'stages/email/?name=nikflix-recovery-email')).results[0];
+    if (!stage) throw new Error('Email stage nikflix-recovery-email not found (or no permission to see it)');
+    await ak('POST', `core/users/${r.target.pk}/recovery_email/`, { email_stage: stage.pk, token_duration: 'days=7' });
+    done.push(`Sent a set-password email to ${r.target.email}`);
+  } catch (e) { issues.push(akError(e)); }
+}
+return await finish(r, done, issues, r.mfa
+  ? '<p>We removed the two-factor sign-in from the account. Sign in with the password only, then set up two-factor again in your account settings.</p>'
+  : `<p>We sent a new email to ${esc(r.target ? r.target.email : '')} with a link to set a password. The link works for 7 days.</p>`);
+"""
+
+ACCOUNT_CHECK = r"""
+const t = await ticketFromWebhook('Change or close an account');
+if (!t) return [];
+const NAME = 'Change the name';
+const EMAIL = 'Change the email address';
+const CLOSE = 'Close the account';
+const change = t.nf_account_change || '';
+const problems = [];
+const by = await requesterUser(t);
+const target = await targetUser(t, by, problems);
+if (![NAME, EMAIL, CLOSE].includes(change)) problems.push(`Unknown change: ${change || '(none)'}`);
+if (isAdminAccount(target)) problems.push(`${target.username} is an admin account: n8n does not change it. Do it by hand.`);
+const newName = String(t.nf_new_name || '').trim();
+const newEmail = String(t.nf_new_email || '').trim().toLowerCase();
+if (change === NAME && !newName) problems.push('No new name given.');
+if (change === EMAIL) {
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(newEmail)) problems.push(`The email address looks wrong: ${newEmail}`);
+  const same = newEmail ? (await ak('GET', `core/users/?email=${encodeURIComponent(newEmail)}`)).results : [];
+  if (same.length) problems.push(`Another account already has this email: ${same.map((u) => u.username).join(', ')}`);
+}
+if (change === CLOSE && target && !target.is_active) problems.push(`${target.username} is already closed.`);
+const rel = await relation(by, target);
+if (rel.warn) problems.push(rel.text);
+const who = target ? `${target.name} (${target.username})` : t.nf_account || '?';
+const what = { [NAME]: `New name: ${newName}`, [EMAIL]: `New email: ${newEmail} (now ${target ? target.email : '?'})`,
+  [CLOSE]: 'Close the account' }[change] || change;
+return [{ json: {
+  ticket: t.name, subject: t.subject, requester: t.raised_by, description: ticketNote(t.description),
+  title: `${change.toLowerCase() || 'account change'} for ${target ? target.username : '?'}`,
+  summary: [`Account: ${who}`, what, rel.warn ? null : rel.text].filter(Boolean),
+  effect: {
+    [NAME]: 'Approve changes the name in authentik. The apps take it at the next sign-in.',
+    [EMAIL]: 'Approve changes the email address in authentik. Apps that match people by email (Help Desk, Seerr) may see a new user.',
+    [CLOSE]: 'Approve turns the account off (inactive): it cannot sign in anywhere. Nothing is deleted; turn it on again in authentik.',
+  }[change] || '',
+  change, newName, newEmail, blocked: isAdminAccount(target), target: userSummary(target), problems,
+} }];
+"""
+
+ACCOUNT_DO = r"""
+const r = $('Check the request').first().json;
+if (await endIfNotApproved(r, r.change)) return [];
+const done = [];
+const issues = [];
+const values = { 'Change the name': r.newName ? { name: r.newName } : null,
+  'Change the email address': r.newEmail ? { email: r.newEmail } : null,
+  'Close the account': { is_active: false } }[r.change];
+if (!r.target) issues.push('No account: do it by hand.');
+else if (r.blocked) issues.push(`${r.target.username} is an admin account: do it by hand.`);
+else if (!values) issues.push(`Nothing to change (${r.change}): do it by hand.`);
+else {
+  try {
+    await ak('PATCH', `core/users/${r.target.pk}/`, values);
+    done.push({ name: `Name: ${r.newName}`, email: `Email: ${r.newEmail}`, is_active: 'Account closed (inactive)' }[Object.keys(values)[0]]);
+  } catch (e) { issues.push(akError(e)); }
+}
+const who = esc(r.target ? r.target.name : 'the account');
+return await finish(r, done, issues, {
+  'Change the name': `<p>The name of ${who} is now ${esc(r.newName)}. Apps show it after the next sign-in.</p>`,
+  'Change the email address': `<p>The email address of ${who} is now ${esc(r.newEmail)}. Use it to sign in.</p>`,
+  'Close the account': `<p>We closed the account of ${who}. It cannot sign in any more. Open a ticket if you want it back.</p>`,
+}[r.change] || '<p>Done.</p>');
 """
 
 # ---------------------------------------------------------------- personal notifications
@@ -578,7 +846,25 @@ def main():
         webhook("seerr-request-update", "7c1d3a52-0e8b-4d4f-9a61-5b2f0c9e1a06"),
         code("Notify the requester", SEERR_NOTIFY, 220),
     ])
-    for fname, wf in [("notify-ticket-updates.json", tickets),
+    newer = {}
+    for fname, wid, name, path, n, check, do in [
+        ("helpdesk-app-access.json", "nfAppAccess00001", "Helpdesk: Access to an app",
+         "helpdesk-app-access", 7, APP_CHECK, APP_DO),
+        ("helpdesk-sign-in-help.json", "nfSignInHelp0001", "Helpdesk: Sign-in help",
+         "helpdesk-sign-in-help", 9, SIGNIN_CHECK, SIGNIN_DO),
+        ("helpdesk-account-change.json", "nfAccountChange1", "Helpdesk: Change or close an account",
+         "helpdesk-account-change", 11, ACCOUNT_CHECK, ACCOUNT_DO),
+    ]:
+        newer[fname] = workflow(wid, name, [
+            webhook(path, f"7c1d3a52-0e8b-4d4f-9a61-5b2f0c9e1a{n:02d}"),
+            code("Check the request", check, 220),
+            code("Ask an admin", "return await askAdmin($input.first().json);", 440),
+            wait_form("=Approve: {{ $json.title }}?", REQUEST_DESCRIPTION,
+                      f"7c1d3a52-0e8b-4d4f-9a61-5b2f0c9e1a{n + 1:02d}"),
+            code("Carry out", do, 880),
+        ])
+    for fname, wf in [*newer.items(),
+                      ("notify-ticket-updates.json", tickets),
                       ("notify-seerr-requests.json", requests),
                       ("helpdesk-invite-user.json", invite),
                       ("helpdesk-family-group.json", family),

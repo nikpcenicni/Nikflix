@@ -18,7 +18,7 @@ so they come back by themselves after a site rebuild):
             their Gotify application "Nikflix" (via gotify-bridge).
 
 If the helpdesk-n8n Secret is not there yet, it does nothing.
-See docs/operations/helpdesk-requests.md.
+See docs/services/help-desk-requests.md.
 """
 
 import json
@@ -44,6 +44,12 @@ WEBHOOKS = {
                                "helpdesk-invite-user", TICKET_JSON),
     "n8n: Family group change": ("HD Ticket", "after_insert", request("Family group change"),
                                  "helpdesk-family-group", TICKET_JSON),
+    "n8n: Access to an app": ("HD Ticket", "after_insert", request("Access to an app"),
+                              "helpdesk-app-access", TICKET_JSON),
+    "n8n: Sign-in help": ("HD Ticket", "after_insert", request("Sign-in help"),
+                          "helpdesk-sign-in-help", TICKET_JSON),
+    "n8n: Change or close an account": ("HD Ticket", "after_insert", request("Change or close an account"),
+                                        "helpdesk-account-change", TICKET_JSON),
     # Personal notifications (Gotify, via gotify-bridge): agent replies, and
     # tickets set to Resolved or Closed.
     "n8n: Ticket reply": ("Communication", "after_insert",

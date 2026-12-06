@@ -1,8 +1,8 @@
-"""Copy authentik accounts and family groups into Helpdesk's pickers.
+"""Copy authentik accounts, family groups and apps into Helpdesk's pickers.
 
 Runs every 15 minutes (cronjob.yaml) with Frappe's own Python, inside the
 Helpdesk image, against the Helpdesk site. It reads authentik with the
-read-only helpdesk-directory token and rewrites two Helpdesk lists:
+read-only helpdesk-directory token and rewrites three Helpdesk lists:
 
   NF Account       one row per person: internal, active, not a superuser.
                    Named by display name, which is all that requesters see.
@@ -11,10 +11,16 @@ read-only helpdesk-directory token and rewrites two Helpdesk lists:
   NF Family Group  one row per authentik group named "Family - <name>".
                    Contact (from the group attribute `contact`, a username)
                    and members are permlevel 1: agents only.
+  NF App           one row per authentik group with the attribute
+                   `self_service_app` (the app's name, for example
+                   "Jellyfin"); the group's members may use the app. The
+                   attribute `self_service_description` is shown to
+                   requesters. The group name is permlevel 1: agents only.
+                   Used by the "Access to an app" request.
 
 authentik is the source of truth: rows that are gone from authentik are
 deleted here. The doctypes come from scripts/helpdesk/request_templates.py;
-this script only fills them. See docs/operations/helpdesk-requests.md.
+this script only fills them. See docs/services/help-desk-requests.md.
 """
 
 import json
@@ -25,6 +31,7 @@ import urllib.request
 
 BENCH = "/home/frappe/frappe-bench"
 FAMILY_PREFIX = "Family - "
+APP_ATTRIBUTE = "self_service_app"
 
 AK_URL = os.environ["AUTHENTIK_URL"].rstrip("/")
 AK_TOKEN = os.environ["AUTHENTIK_TOKEN"]
@@ -66,10 +73,15 @@ def main():
         "core/users/",
         {"type": "internal", "is_active": "true", "is_superuser": "false"},
     )
-    groups = [
-        g for g in ak_get_all("core/groups/", {"include_users": "false", "search": "Family"})
-        if g["name"].startswith(FAMILY_PREFIX)
-    ]
+    all_groups = ak_get_all("core/groups/", {"include_users": "false"})
+    groups = [g for g in all_groups if g["name"].startswith(FAMILY_PREFIX)]
+    apps = {}
+    for g in all_groups:
+        attrs = g.get("attributes") or {}
+        app = str(attrs.get(APP_ATTRIBUTE) or "").strip()
+        if app and not g.get("is_superuser"):
+            apps[app] = {"app_name": app, "group_name": g["name"],
+                         "description": str(attrs.get("self_service_description") or "")}
     names = unique_names(users)
     by_username = {u["username"]: u for u in users}
     family_names = {g["name"] for g in groups}
@@ -81,6 +93,7 @@ def main():
     frappe.connect()
     try:
         stats = sync(frappe, users, groups, names, by_username, family_names)
+        stats["apps"] = sync_apps(frappe, apps)
         frappe.db.commit()
     finally:
         frappe.destroy()
@@ -144,6 +157,16 @@ def sync(frappe, users, groups, names, by_username, family_names):
 
     return {"accounts": len(users), "family_groups": len(groups),
             "changed": changed, "removed": removed}
+
+
+def sync_apps(frappe, apps):
+    """NF App rows: one per authentik group marked with APP_ATTRIBUTE."""
+    if not frappe.db.exists("DocType", "NF App"):
+        return 0  # scripts/helpdesk/request_templates.py has not run yet
+    for name, values in apps.items():
+        upsert(frappe, "NF App", name, values)
+    prune(frappe, "NF App", set(apps))
+    return len(apps)
 
 
 if __name__ == "__main__":
