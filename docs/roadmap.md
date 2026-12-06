@@ -22,7 +22,7 @@ cluster, Longhorn, backups), see [Future stack](future/index.md#roadmap).
 | Identity (authentik 2026.11) | <span class="pill ok">Done</span> | 51 users migrated from the legacy authentik. Every app restricted to groups. App list grouped (Media, Admin, Apps); lab apps hidden on `auth.nikflix.ca`. Single-page login, password reset by email, pcenicni.dev and Nikflix branding |
 | Jellyfin logins | <span class="pill ok">Done</span> | Jellyfin's LDAP plugin uses the cluster's LDAP outpost (`ldaps://ldap.lab.pcenicni.dev:636`, LAN only) |
 | Public access | <span class="pill wip">In progress</span> | `nikflix.ca` (Jellyfin), `auth`, `help`, `request`, `rewind`, `books`, `dash`, `news`, `notify` and `inotify.nikflix.ca` through Nginx Proxy Manager in the DMZ. `status.nikflix.ca` on a VPS. `pcenicni.ca`, `books.pcenicni.ca` and `rewind.pcenicni.ca` redirect to the new names. The old `jellyfin.pcenicni.ca` still works as an alias. Other legacy services still on `*.pcenicni.ca` |
-| Media stack | <span class="pill wip">In progress</span> | Sonarr, Radarr and Bazarr (each with an anime instance), Prowlarr, Profilarr, qBittorrent (VPN), SABnzbd, Seerr, Maintainerr, Tracearr and Rewindarr. Downloading since 2026-12-06: 13 indexers and 2 Usenet servers copied from the legacy stack, library imported. n8n routes and approves every request. Open: subtitle providers, and the legacy stack still writes to the same NAS |
+| Media stack | <span class="pill wip">In progress</span> | Sonarr, Radarr and Bazarr (each with an anime instance), Prowlarr, Profilarr, qBittorrent (VPN), SABnzbd, Seerr, Maintainerr, Tracearr and Rewindarr. Downloading since 2026-12-06: 13 indexers and 2 Usenet servers copied from the legacy stack, library imported. n8n routes and approves every request. The legacy *arr apps and download clients are turned off (2026-12-06). Open: subtitle providers |
 | Notifications | <span class="pill ok">Done</span> | Gotify at `notify.nikflix.ca` (authentik sign-in, iGotify for iPhones): Grafana alerts, ArgoCD, authentik, media apps, Proxmox, Help Desk and request updates |
 | Monitoring | <span class="pill ok">Done</span> | Prometheus, Grafana (SSO), alert rules to Gotify |
 | Network (UniFi) | <span class="pill wip">In progress</span> | VLANs, DHCP reservations and device names are correct. All VLANs are still in one firewall zone |
@@ -144,9 +144,7 @@ What moved, and what still runs on each legacy host, is on
 
 | Item | Needs | Details |
 |---|---|---|
-| Move the legacy stack to the `media` user and group, or stop it (the NAS group, folder owners, share permissions and this cluster were done 2026-12-06; the legacy stack cannot write to the media folders until then) | Legacy stack | [Open items](services/media-stack.md#open-items) |
-| Stop the legacy Sonarr and Radarr from managing the library (this cluster's instances imported it) | Legacy stack | [Sharing the NAS](services/media-stack-deployment.md#sharing-the-nas-with-another-media-stack) |
-| Delete the legacy folders on the NAS shares, after the legacy download clients stop | NAS | [Legacy folders](services/media-stack.md#legacy-folders) |
+| Delete the legacy folders on the NAS shares (the legacy download clients are turned off since 2026-12-06) | NAS | [Legacy folders](services/media-stack.md#legacy-folders) |
 | Subtitle providers in both Bazarr instances (the first searches send many *Subtitles* messages to Gotify) | Provider accounts | [Open items](services/media-stack.md#open-items) |
 
 ### 4. Network

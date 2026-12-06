@@ -95,8 +95,8 @@ leftover.
 ### Legacy folders
 
 The legacy stack used other folders on the same shares. They are not
-used now, and you can delete them when the legacy download clients on
-`192.168.50.120` are stopped:
+used now. The legacy download clients on `192.168.50.120` are turned off
+(2026-12-06), so you can delete these folders:
 
 | Folder | Contents |
 |---|---|
@@ -164,12 +164,15 @@ other stack cannot change.
 
 Steps 1 to 4 were done on 2026-12-06: the NAS has the `media` group
 (GID `1004`), the media folders belong to `media:media`, and this cluster
-runs as `1004:1004`. Step 5 is still open.
+runs as `1004:1004`. Step 5 is not needed now: the legacy *arr apps and
+download clients were turned off on 2026-12-06, so only this cluster
+writes to the media shares. Do step 5 only if you start the legacy stack
+again.
 
 | | User | Group |
 |---|---|---|
 | This cluster (since 2026-12-06) | `1004` (`media`) | `1004` (`media`) |
-| Legacy stack (today) | `1000`, and `1001` on some files | `100` (`users`) |
+| Legacy stack (turned off 2026-12-06) | `1000`, and `1001` on some files | `100` (`users`) |
 | **Target, both stacks** | **`1004` (`media`)** | **`1004` (`media`)** |
 
 Every OMV account is in the `users` group (GID `100`), so today every NAS
@@ -308,7 +311,9 @@ kubectl -n media exec deploy/sonarr -- s6-setuidgid abc \
 
 ### 5. Replace the old user on the legacy stack
 
-The legacy stack runs as UID `1000` (and some files are from `1001`).
+Only if you start the legacy stack again (it is turned off since
+2026-12-06). The legacy stack runs as UID `1000` (and some files are from
+`1001`).
 Change it to the `media` user and group:
 
 1. Find every container of the legacy stack that writes to the shares:
@@ -775,7 +780,7 @@ These need someone at the NAS, or an account:
 
 | Item | Why |
 |---|---|
-| Move the legacy stack to the `media` user and group, or stop it | Step 5 of [NAS user and group](#nas-user-and-group). |
+| Delete the [legacy folders](#legacy-folders) on the NAS shares | The legacy download clients are turned off, so nothing uses them. |
 | Subtitle providers in both Bazarr instances | Bazarr downloads nothing without them (no provider is enabled on 2026-12-06). |
 | Decide when Maintainerr's anime rule moves to Sonarr (anime) | The rule still points at the main Sonarr, which has no anime. |
 

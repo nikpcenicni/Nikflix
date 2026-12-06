@@ -65,23 +65,25 @@ Sonarr's and Radarr's root folders are the shared library:
 
 `PUID`/`PGID` on every media container that writes to the NAS are
 `1004`/`1004` (the NAS's `media` user and group) since 2026-12-06.
-`UMASK=002` keeps new files group-writable. The OpenMediaVault steps and
-the open step for the legacy stack are in
+`UMASK=002` keeps new files group-writable. The OpenMediaVault steps are
+in
 [Media stack settings: NAS user and group](media-stack.md#nas-user-and-group).
 Rewindarr does not use the NAS and keeps `1000`/`100`.
 
 ## Sharing the NAS with another media stack
 
-Another media stack (outside this cluster) also downloads into these
-shares and manages the existing library. Both stacks use the same TRaSH
-folders. Things to know:
+Until 2026-12-06, the legacy media stack (outside this cluster) also
+downloaded into these shares and managed the library. Its *arr apps and
+download clients are turned off now, so only this cluster writes to the
+media shares:
 
 - This cluster's Sonarr and Radarr have imported the existing library
-  (526 series and 1,905 movies on 2026-12-06), so they now rename,
-  upgrade and delete those files. Stop the legacy Sonarr and Radarr, or
-  set them to not touch the files, so the two stacks do not fight.
-- The other stack's SABnzbd uses `usenet/completed`; dev uses
-  `usenet/complete` per the TRaSH layout.
+  (526 series and 1,905 movies on 2026-12-06). They rename, upgrade and
+  delete those files. Do not start the legacy Sonarr and Radarr again:
+  the two stacks would change each other's files.
+- The legacy SABnzbd used `usenet/completed`; this cluster uses
+  `usenet/complete` per the TRaSH layout. The legacy folders can be
+  deleted (see [Legacy folders](media-stack.md#legacy-folders)).
 
 Folder and category settings live in each app's own config (PVC), not
 in git:

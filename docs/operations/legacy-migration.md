@@ -25,10 +25,10 @@ All dates are local time (Eastern).
 | Tracearr | Komodo on `monitor` (`192.168.50.110`) | Tracearr, `tracearr.lab.pcenicni.dev` (admins, LAN only) | 2026-12-05 | All data: 5,785 sessions, same server ID | Container stopped, volumes kept | [Tracearr: How it was moved](../services/media-stack.md#how-it-was-moved) |
 | Rewindarr | Komodo on the arrs VM | Rewindarr, `rewind.nikflix.ca` | 2026-12-05 | `/app/config` (settings, sign-in secret, caches) | Container stopped; config stays in `/mnt/config/rewindarr`. `rewind.pcenicni.ca` redirects | [Rewindarr](../services/media-stack.md#rewindarr) |
 | Books (BookOrbit) | BookOrbit 3.10, Komodo on `media-server` (`192.168.50.150`) | BookOrbit 3.12, `books.nikflix.ca` | 2026-12-05 | PostgreSQL dump, app data, the book-request encryption key; sign-ins relinked to the cluster authentik | Container stopped, volumes kept. `books.pcenicni.ca` redirects | [Books: Data from the legacy app](../services/books.md#data-from-the-legacy-app) |
-| Download clients | qBittorrent and SABnzbd on the arrs VM (`192.168.50.120`) | qBittorrent (PIA VPN) and SABnzbd | 2026-12-06 | Usenet servers, switches, seeding and speed limits (through each app's API). Paths and categories use the TRaSH layout, not the legacy paths | Legacy clients still run | [Download client settings](../services/media-stack-deployment.md#download-client-settings) |
-| Indexers (Prowlarr) | Legacy Prowlarr | Prowlarr | 2026-12-06 | 13 indexers (2 Usenet, 11 torrent) with their credentials | Legacy Prowlarr still runs | [Prowlarr indexers](../services/media-stack-deployment.md#prowlarr-indexers) |
-| Library management | Legacy Sonarr and Radarr | Sonarr, Radarr and their anime instances | 2026-12-06 | The existing library imported: 526 series, 48 anime series, 1,905 movies, 18 anime movies | Legacy Sonarr and Radarr still manage the same files (see [Open decisions](#open-decisions)) | [Media stack settings](../services/media-stack.md#instances) |
-| NAS ownership | Legacy stack writes as `1000:100` | Cluster writes as `media` (`1004:1004`) | 2026-12-06 | Group, folder owners and share permissions on the NAS | Legacy stack not changed yet | [NAS user and group](../services/media-stack.md#nas-user-and-group) |
+| Download clients | qBittorrent and SABnzbd on the arrs VM (`192.168.50.120`) | qBittorrent (PIA VPN) and SABnzbd | 2026-12-06 | Usenet servers, switches, seeding and speed limits (through each app's API). Paths and categories use the TRaSH layout, not the legacy paths | Turned off 2026-12-06 | [Download client settings](../services/media-stack-deployment.md#download-client-settings) |
+| Indexers (Prowlarr) | Legacy Prowlarr | Prowlarr | 2026-12-06 | 13 indexers (2 Usenet, 11 torrent) with their credentials | Turned off 2026-12-06 | [Prowlarr indexers](../services/media-stack-deployment.md#prowlarr-indexers) |
+| Library management | Legacy Sonarr and Radarr | Sonarr, Radarr and their anime instances | 2026-12-06 | The existing library imported: 526 series, 48 anime series, 1,905 movies, 18 anime movies | Turned off 2026-12-06. Only the cluster manages the files now | [Media stack settings](../services/media-stack.md#instances) |
+| NAS ownership | Legacy stack writes as `1000:100` | Cluster writes as `media` (`1004:1004`) | 2026-12-06 | Group, folder owners and share permissions on the NAS | Not needed: the legacy stack is turned off | [NAS user and group](../services/media-stack.md#nas-user-and-group) |
 | Status page | Status page on `192.168.20.16:8081` (down) | Gatus on a VPS, `status.nikflix.ca` | 2026-12-05 | New checks (nothing copied) | `status.pcenicni.ca` redirects | [Status page](../services/status.md) |
 
 New services with no legacy version (not migrations): Help Desk, Gotify,
@@ -98,7 +98,7 @@ On 2026-12-06:
 |---|---|---|
 | `auth1` (`192.168.50.190`) | Legacy authentik (Komodo signs in there), `pangolin-site` | - |
 | `monitor` (`192.168.50.110`) | Komodo | Tracearr container and volumes |
-| arrs VM (`192.168.50.120`) | The legacy *arr apps (Sonarr, Radarr, Prowlarr and others) and download clients (qBittorrent, SABnzbd); Shelfmark (returns 502) | Rewindarr container (config in `/mnt/config/rewindarr`) |
+| arrs VM (`192.168.50.120`) | Nothing that answers on the app ports (checked 2026-12-06). The VM itself is up | The legacy *arr apps and download clients (turned off 2026-12-06); Rewindarr (config in `/mnt/config/rewindarr`); Shelfmark |
 | `media-server` (`192.168.50.150`) | Aerofoil, the `jellyfin-dev` test Jellyfin, a Pangolin site (`newt-media`) | BookOrbit (volumes `bookorbit-data`, `bookorbit-postgres-data`); empty Komodo stacks |
 | Legacy Seerr | Running, with the old Jellyfin address | - |
 
@@ -107,9 +107,6 @@ On 2026-12-06:
 - **Legacy Seerr.** Users now request on `request.nikflix.ca`. Requests
   made in the legacy Seerr after 2026-12-05 are not copied. Stop it, or
   import the new requests first.
-- **Legacy Sonarr and Radarr.** Both stacks manage the same library
-  files. Stop the legacy instances, or set them to not touch the files,
-  so the two stacks do not rename or delete each other's work.
 - **Legacy services with no cluster version:** Gitea, AdventureLog,
   Bambuddy, Shelfmark, Aerofoil, Komodo and `jellyfin-dev`. Move, keep or
   retire each one.
@@ -118,11 +115,11 @@ On 2026-12-06:
 
 Do these in order. Each item is also on the [Roadmap](../roadmap.md).
 
-1. Stop the legacy download clients and the legacy *arr apps (or move them
-   to the `media` user and group, step 5 of
-   [NAS user and group](../services/media-stack.md#nas-user-and-group)).
-   Then delete the [legacy folders](../services/media-stack.md#legacy-folders)
-   on the NAS.
+1. The legacy download clients and *arr apps are turned off (done
+   2026-12-06). Next, delete the
+   [legacy folders](../services/media-stack.md#legacy-folders) on the NAS.
+   Do not start the legacy apps again: they would change the files that
+   the cluster now manages.
 2. Decide on the legacy Seerr, and stop it.
 3. About 2026-12-19, when Jellyfin sign-ins have had no problems for two
    weeks: stop the legacy authentik on `auth1`, and point the
