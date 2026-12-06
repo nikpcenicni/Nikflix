@@ -42,17 +42,70 @@ import.
 
 ## Folders and download clients
 
-Every container sees the NAS under `/data`, as the
-[TRaSH Guides folder structure](https://trash-guides.info/File-and-Folder-Structure/)
-recommends:
+### NAS layout
+
+The NAS keeps media and downloads in separate shared folders under
+`/srv/mergerfs/Pool/Data`. Each one is a separate NFS export, and every
+container mounts the exports it needs under `/data`:
 
 ```
-/data
-├── torrents/{books,movies,music,tv}          qBittorrent
-├── usenet/incomplete                          SABnzbd
-├── usenet/complete/{books,movies,music,tv}    SABnzbd
-└── media/{books,movies,music,tv,anime,movies-anime}   library
+/srv/mergerfs/Pool/Data          (container path)
+├── media/      /export/media    /data/media      library
+│   ├── tv/  movies/  anime/  movies-anime/
+│   └── music/  books/  bookdrop/  youtube/
+├── torrents/   /export/torrents /data/torrents   qBittorrent
+│   ├── tv/  movies/             (category folders)
+│   └── incomplete/
+└── usenet/     /export/usenet   /data/usenet     SABnzbd
+    ├── incomplete/
+    └── complete/{tv,movies,music,books}/
 ```
+
+`media` also holds `games`, `models`, `netboot` and `photos`. `Data`
+also holds `TimeMachine`, `Timemachine1`, `network` and
+`nextcloud-backup`. These are not part of the media stack, and they will
+be moved out later. Do not add new folders that are not media to these
+shares.
+
+### Copies, not hardlinks
+
+The shares are separate on purpose. Sonarr and Radarr **copy** each
+download into the library: *Use Hardlinks instead of Copy* is off in all
+four instances. A hardlink cannot cross NFS exports, and we do not want
+one.
+
+Torrents do not seed after the download:
+
+1. qBittorrent stops each torrent when it is complete (share ratio limit
+   `0`, action *Stop*).
+2. Sonarr or Radarr copies the files into the library.
+3. Sonarr or Radarr removes the torrent and its files (*Remove Completed*
+   is on for both download clients). SABnzbd downloads are removed in the
+   same way.
+
+Thus `torrents` and `usenet` contain only downloads that are in progress
+or that wait for import. If a download stays there for more than a day,
+it is a blocked import (see [Blocked imports](#blocked-imports)) or a
+leftover.
+
+### Legacy folders
+
+The legacy stack used other folders on the same shares. They are not
+used now, and you can delete them when the legacy download clients on
+`192.168.50.120` are stopped:
+
+| Folder | Contents |
+|---|---|
+| `usenet/completed/` | Output of the legacy SABnzbd (this stack uses `complete/`) |
+| `usenet/dev/` | Legacy test folder |
+| `torrents/completed/`, `torrents/watch/`, `torrents/books/`, `torrents/music/` | Empty legacy folders |
+| `torrents/incomplete/` contents from before 2026-12-05 | Legacy downloads that did not complete |
+| Files in `torrents/tv/` and `torrents/movies/` that are not in qBittorrent | Legacy downloads; no torrent uses them |
+
+Before you delete files in `torrents/tv/` or `torrents/movies/`, make
+sure that qBittorrent does not show them in its torrent list.
+
+### Download clients
 
 Each Sonarr and Radarr has two download clients: qBittorrent and
 SABnzbd. Each instance uses its own category, so it imports only its own
@@ -68,7 +121,8 @@ downloads:
 The anime categories save into the same folders as the main ones, so the
 folder tree stays the same.
 
-Naming and media management follow the TRaSH Guides. The anime
+Naming and media management follow the TRaSH Guides, except for
+hardlinks (see [Copies, not hardlinks](#copies-not-hardlinks)). The anime
 instances use copies of the main instances' settings.
 
 ### Blocked imports
@@ -662,7 +716,7 @@ These need someone at the NAS, or an account:
 
 | Item | Why |
 |---|---|
-| Move both stacks to the `media` user and group | See [NAS user and group](#nas-user-and-group). This also fixes `media/movies-anime`, which belongs to root, so Radarr (anime) cannot use it yet. After the fix, add the root folder, then add *Radarr (anime)* to Seerr. |
-| One NAS export for the parent of `torrents`, `usenet` and `media` | The three shares are separate exports, so an import is a copy, not a hardlink. |
+| Move the legacy stack to the `media` user and group | Step 5 of [NAS user and group](#nas-user-and-group). |
+| Add the root folder `/data/media/movies-anime` to Radarr (anime) | It has no root folder yet. After that, add *Radarr (anime)* to Seerr. |
 | Import the anime series into Sonarr (anime) | Use Library Import with series type *Anime*. |
 | Subtitle providers in both Bazarr instances | Bazarr downloads nothing without them. |
