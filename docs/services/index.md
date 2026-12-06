@@ -23,9 +23,9 @@ site, and the user article in Help Desk.</p>
 | **Rewind** (Rewindarr) | `rewind.nikflix.ca` | `rewind.lab.pcenicni.dev` | Jellyfin account, or Jellyfin Quick Connect | [Media stack settings: Rewindarr](media-stack.md#rewindarr) | *Your watch stats and Rewind* |
 | **Help Desk** (Frappe Helpdesk) | `help.nikflix.ca` | `helpdesk.lab.pcenicni.dev` | authentik only (OIDC) | [Help Desk](help-desk.md), [Help Desk requests](help-desk-requests.md) | *Getting help: opening a ticket*, *Account requests: app access, sign-in help and changes*, *Inviting someone to Nikflix*, *Family groups* |
 | **Notifications** (Gotify) | `notify.nikflix.ca`, `inotify.nikflix.ca` | `gotify.lab.pcenicni.dev` | authentik (OIDC) | [Notifications](notifications.md) | *Getting notifications on your phone* |
-| **Books** (BookOrbit) | `books.nikflix.ca` | - | authentik (OIDC) | [Books](books.md) | - |
-| **Dashboard** (Homepage) | `dash.nikflix.ca` | - | authentik (forward-auth) | [Dashboard](dashboard.md) | - |
-| **Status** (Gatus) | `status.nikflix.ca` | - | - (public, read-only) | [Status page](status.md) | - |
+| **Books** (BookOrbit) | `books.nikflix.ca` | - | authentik (OIDC) | [Books](books.md) | *Reading books and listening to audiobooks* |
+| **Dashboard** (Homepage) | `dash.nikflix.ca` | - | authentik (forward-auth) | [Dashboard](dashboard.md) | *Welcome: what you can use*, *Signing in to your account* |
+| **Status** (Gatus) | `status.nikflix.ca` | - | - (public, read-only) | [Status page](status.md) | *Is Nikflix down? Checking the status page* |
 | **Nikflix account** (authentik) | `auth.nikflix.ca` | `auth.lab.pcenicni.dev` | - | [Identity (authentik)](identity.md) | *Welcome: what you can use*, *Signing in to your account*, *Changing or resetting your password* |
 
 One Nikflix account (authentik) works for every service in the table.

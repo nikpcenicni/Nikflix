@@ -4,6 +4,9 @@
 <code>status.nikflix.ca</code>: Gatus on a small VPS outside the home
 network, configured from git. For admins.</p>
 
+Users' guide: the Help Desk article *Is Nikflix down? Checking the status page* (Help Desk knowledge base, signed-in users only).
+
+
 ## Architecture
 
 ```mermaid

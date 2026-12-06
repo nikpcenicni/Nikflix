@@ -76,15 +76,17 @@ The knowledge base holds every guide for users. Rules:
 
 | Category | Article | Covers |
 |---|---|---|
-| Getting started | Welcome: what you can use | Each service and its address |
-| Getting started | Signing in to your account | One account; Help Desk, Jellyfin and Seerr sign-in; MFA and passkeys |
+| Getting started | Welcome: what you can use | The dashboard (`dash.nikflix.ca`), each service and its address, the status page |
+| Getting started | Signing in to your account | One account; Help Desk, Jellyfin, Seerr, Books and dashboard sign-in; MFA and passkeys |
 | Getting started | Changing or resetting your password | Change, forgotten password, when an admin must help |
 | Getting started | Getting notifications on your phone | Gotify set-up page, Gotify and iGotify apps, test |
 | Watching with Jellyfin | Watching on Nikflix (Jellyfin) | Web and apps, old address, audio, subtitles, anime |
 | Watching with Jellyfin | Recommended Jellyfin apps | Apps for each device |
 | Watching with Jellyfin | Your watch stats and Rewind | `rewind.nikflix.ca`, sign-in, sharing |
+| Reading books | Reading books and listening to audiobooks | Books (`books.nikflix.ca`): sign-in, moved accounts from the old address, BookOrbit app, Kobo, KOReader, OPDS, Send to Kindle, missing books |
 | Requesting shows and movies | Requesting a show or movie | Seerr, approval, language rules, problems with a title |
-| Getting help | Getting help: opening a ticket | *What do you need?*, what to include, no sign-in |
+| Getting help | Getting help: opening a ticket | *What do you need?*, check the status page first, what to include, no sign-in |
+| Getting help | Is Nikflix down? Checking the status page | `status.nikflix.ca`: what green and red mean, when to open a ticket |
 | Getting help | Account requests: app access, sign-in help and changes | The *Access to an app*, *Sign-in help* and *Change or close an account* requests |
 | Getting help | Inviting someone to Nikflix | The *Invite a new user* request, what the new user gets |
 | Getting help | Family groups | What a family group is, the *Family group change* request |
