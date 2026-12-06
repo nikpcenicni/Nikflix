@@ -75,6 +75,7 @@ USER_APP = ENV.get("USER_APP", "Nikflix")
 ADMIN_APP = ENV.get("ADMIN_APP", "Lab alerts")
 STREAMS_PATH = ENV.get("STREAMS_PATH", "/app/streams.json")
 SESSION_SECONDS = 3600
+SETUP_CLIENT = "Nikflix setup"   # name of the temporary Gotify client of the setup sign-in
 
 # Levels a user can choose per stream, and the Gotify priority each one
 # sends with. Gotify apps alert by priority: 0 shows in the app without an
@@ -457,12 +458,17 @@ def set_up_user(client_token, user):
                              have.get(g["app"]))
             STORE.set_app_token(user["name"], g["app"], tok)
     STORE.register(user["name"], user.get("id"), bool(user.get("admin")), user_token, admin_token)
-    # The client the flow created is not needed any more.
+    # The clients the setup flow created ("Nikflix setup") are not needed any
+    # more. Gotify does not list client tokens, so find them by name; that
+    # also removes ones left over from earlier sign-ins. Delete the current
+    # one last: the calls are made with its token.
     status, clients = as_client(client_token, "GET", "/client")
     if status == 200:
-        for c in clients:
-            if c.get("token") == client_token:
-                as_client(client_token, "DELETE", f"/client/{c['id']}")
+        setup = sorted((c for c in clients if c.get("name") == SETUP_CLIENT), key=lambda c: c["id"])
+        for c in setup:
+            st, _ = as_client(client_token, "DELETE", f"/client/{c['id']}")
+            if st != 200:
+                log.warning("could not delete setup client %s: HTTP %s", c["id"], st)
     log.info("set up %s (admin=%s)", user["name"], bool(user.get("admin")))
 
 
@@ -694,7 +700,7 @@ class Handler(BaseHTTPRequestHandler):
         verifier = secrets.token_urlsafe(48)
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
         status, body = http_json("POST", f"{GOTIFY_URL}/auth/oidc/external/authorize", body={
-            "code_challenge": challenge, "redirect_uri": f"{PUBLIC_URL}/callback", "name": "Nikflix setup"})
+            "code_challenge": challenge, "redirect_uri": f"{PUBLIC_URL}/callback", "name": SETUP_CLIENT})
         if status != 200 or not body or "authorize_url" not in body:
             log.error("authorize failed: HTTP %s %s", status, body)
             return self.send(502, page("Unavailable", "<h1>Sign-in is unavailable</h1><p>Try again later.</p>"))
