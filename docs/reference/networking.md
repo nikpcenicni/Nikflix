@@ -610,6 +610,48 @@ uses `https://auth.nikflix.ca` as its base URL, and the site's `host_name`
 is `https://help.nikflix.ca`. Seerr's application URL is
 `https://request.nikflix.ca`.
 
+### Legacy names
+
+Audit of 2026-12-06. A wildcard `*.pcenicni.ca` record points at the WAN
+IP, so every name reaches Nginx Proxy Manager. A name without its own NPM
+proxy host gets NPM's "Default Site" page over HTTP and a certificate
+error over HTTPS. Only these names serve something:
+
+| Old name | Today | New service | Redirect |
+|---|---|---|---|
+| `pcenicni.ca` | NPM → Traefik | `request.nikflix.ca` | Done (302, `public-nikflix-ca.yaml`) |
+| `books.pcenicni.ca` | Cloudflare-proxied record to the legacy VM `media-server`. 502: the legacy BookOrbit is stopped | `books.nikflix.ca` | In Traefik (302, path kept, `ingress-apps/legacy-redirects.yaml`). Needs the edge change below |
+| `auth.pcenicni.ca` | NPM → legacy authentik (`auth1`) | `auth.nikflix.ca` | In Traefik (302 to the start page). Switch NPM only when `auth1` is retired |
+| `jellyfin.pcenicni.ca` | NPM → Jellyfin (alias) | `nikflix.ca` | None, on purpose: Jellyfin apps do not follow redirects. Remove the alias after 30-60 days ([roadmap](../roadmap.md)) |
+| `komodo.pcenicni.ca` | NPM → Komodo (legacy Docker stacks) | ArgoCD (admin only) | None while legacy stacks run |
+| `status.pcenicni.ca` | Cloudflare-proxied record. 502: the old status page is gone | None public. Grafana **Uptime & SLA** is admin only | None. See the gaps below |
+
+To turn on the `books.pcenicni.ca` redirect: in Cloudflare (zone
+`pcenicni.ca`), delete the proxied `books` record so the wildcard covers
+it. Then add an NPM proxy host `books.pcenicni.ca` →
+`http://192.168.10.240:80` (Force SSL, Let's Encrypt). Do the same for
+`auth.pcenicni.ca` (change its existing NPM host) when `auth1` is
+retired.
+
+Gaps found in the audit:
+
+- **No public status page.** `status.pcenicni.ca` is dead. Either delete
+  the record, or publish a status page (for example from the Uptime & SLA
+  probes) and redirect to it.
+- **`tracearr.pcenicni.ca` is already gone** from NPM (it gets the
+  Default Site).
+- **Legacy apps with no cluster version**, on `media-server`
+  (`192.168.50.150`): Aerofoil (running, port 8465) and the `jellyfin-dev`
+  test Jellyfin (running, port 8096). Komodo stacks without running
+  containers: `audiobookshelf`, `booklore`, `tubearchivist`,
+  `meilisearch`. Decide to move or delete each one.
+- **Tunnel:** `media-server` runs a Pangolin site (`newt-media`). After
+  `books.pcenicni.ca` moves, check that no other public name uses it, then
+  stop it.
+- **Default Site:** unknown `*.pcenicni.ca` names show NPM's placeholder
+  page. Set NPM's default site to a redirect to `https://nikflix.ca` or to
+  "404".
+
 ### Reverse proxy
 
 Today the public reverse proxy is **Nginx Proxy Manager** on
