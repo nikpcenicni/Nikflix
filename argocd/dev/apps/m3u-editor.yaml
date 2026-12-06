@@ -6,6 +6,10 @@ kind: Application
 metadata:
   name: m3u-editor
   namespace: argocd
+  # Being removed (nothing uses it): with this finalizer, deleting the
+  # Application also deletes its Deployment, Service, Ingress and PVCs.
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
 spec:
   project: default
   sources:
