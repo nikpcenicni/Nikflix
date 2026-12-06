@@ -1,0 +1,115 @@
+<title>Media cleanup candidates</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work
+   IDEA a newspaper graphics-desk page about the library's shelf space
+   PICTURE one full-width bar of the 100 TB library split by when it was last played
+   COLOUR pale pink ground, near-black ink, teal for kept/played, claret for never played
+   TYPE Libre Franklin 800 + Libre Franklin
+   LAYOUT finding and key figures on top, the bar full width, then filters and the list; phone stacks in that order */
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--card:light-dark(#fff4f0,#26201c);--ink:light-dark(#1a1817,#f3ebe7);--soft:light-dark(#5b524e,#b9ada7);--rule:light-dark(#e8c9c0,#3b322d);--teal:light-dark(#0d7680,#3fb3bc);--claret:light-dark(#990f3d,#e0567f);--amber:light-dark(#b7791f,#e0a74d);--grey:light-dark(#b9aaa4,#5d524d)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(20px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(30px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;max-width:22ch}
+.lede{color:var(--soft);margin:0 0 20px;max-width:68ch}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:14px 24px;margin:0 0 22px}
+.figs b{display:block;font-size:clamp(26px,4vw,36px);font-weight:800;line-height:1.1;white-space:nowrap}
+.figs span{color:var(--soft);font-size:14px}
+.bar{display:flex;height:56px;border-radius:4px;overflow:hidden;gap:2px}
+.bar div{display:flex;align-items:flex-end;padding:6px 8px;color:#fff;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:6px 20px;margin-top:10px;font-size:14px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.tools{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:2;padding-block:12px;border-bottom:1px solid var(--rule)}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:3}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.chip{font:inherit;font-size:14px;border:1px solid var(--rule);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 12px;min-height:40px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip small{opacity:.75;margin-left:4px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
+input,select{font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--rule);border-radius:6px;background:var(--card);color:var(--ink);min-height:42px}
+.count{color:var(--soft);font-size:14px;margin:10px 0 4px}
+.list{list-style:none;margin:0;padding:0}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.item .t{font-weight:600}
+.item .size{font-weight:800;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.item .meta{color:var(--soft);font-size:14px;grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 14px}
+.tag{font-size:12px;font-weight:600;padding:1px 7px;border-radius:3px;color:#fff;white-space:nowrap}
+.more{font:inherit;margin:16px 0;width:100%;min-height:44px;border:1px solid var(--rule);background:var(--card);color:var(--ink);border-radius:6px;cursor:pointer}
+.note{color:var(--soft);font-size:14px;max-width:80ch}
+.empty{padding:24px 0;color:var(--soft)}
+@media(max-width:600px){.row2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.row2 input{grid-column:1/-1}.bar div{font-size:12px;padding:4px 5px}}
+</style>
+
+<section class="band"><div class="wrap">
+  <h1 id="h1">Media cleanup candidates</h1>
+  <p class="lede" id="lede"></p>
+  <div class="figs" id="figs"></div>
+  <div class="bar" id="bar" role="img" aria-label="Library split by last play"></div>
+  <div class="legend" id="legend"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <div class="tools">
+    <div class="chips" id="chips"></div>
+    <div class="row2">
+      <input id="q" type="search" placeholder="Search title or requester" aria-label="Search">
+      <select id="kind" aria-label="Type"><option value="">Movies and series</option><option>Movie</option><option>Series</option></select>
+      <select id="sort" aria-label="Sort"><option value="size">Largest first</option><option value="last">Oldest last play</option><option value="title">Title A to Z</option></select>
+    </div>
+  </div>
+  <p class="count" id="count"></p>
+  <ul class="list" id="list"></ul>
+  <button class="more" id="more" hidden>Show more</button>
+  <p class="note" id="note"></p>
+</div></section>
+
+<script>
+{
+const COLORS=["var(--claret)","var(--amber)","var(--teal)","var(--ink)"];
+const SEGC={"played recently":"var(--teal)","never played":"var(--claret)","too new to judge":"var(--grey)"};
+let CATS=[],SEG=[];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=id=>document.getElementById(id);
+function head(sum){
+  const c=sum.categories,keys=Object.keys(c),tbs=sum.split_tb;
+  CATS=keys.map((k,i)=>({k,n:k,c:COLORS[i%4]}));
+  SEG=Object.entries(tbs).map(([k,v])=>[k[0].toUpperCase()+k.slice(1),v,SEGC[k]||"var(--amber)"]);
+  const tot=SEG.reduce((a,s)=>a+s[1],0),never=c["Never played"]||{tb:0,titles:0},stale=c[keys[1]]||{tb:0,titles:0};
+  $("h1").textContent=never.tb+stale.tb>tot/2?`Over half the library has not been played in ${Math.round(sum.stale_days/30)} months`:`${(never.tb+stale.tb).toFixed(1)} TB has not been played in ${Math.round(sum.stale_days/30)} months`;
+  $("lede").textContent=`The library holds ${sum.library.tb} TB in ${sum.library.titles.toLocaleString()} titles. ${never.tb} TB has never been played, and ${stale.tb} TB more was last played over ${sum.stale_days} days ago. From Jellyfin played history and Tracearr sessions (from ${sum.history.tracearr_sessions_from}), checked on ${sum.generated}.`;
+  $("figs").innerHTML=keys.slice(0,3).map(k=>`<div><b>${c[k].tb} TB</b><span>${esc(k.toLowerCase())}, ${c[k].titles.toLocaleString()} titles</span></div>`).join("")+`<div><b>${tbs["played recently"]} TB</b><span>played recently</span></div>`;
+  $("bar").innerHTML=SEG.map(s=>`<div style="flex:${s[1]};background:${s[2]}">${s[1]} TB</div>`).join("");
+  $("legend").innerHTML=SEG.map(s=>`<span><i style="background:${s[2]}"></i>${esc(s[0])}: ${s[1]} TB (${Math.round(s[1]/tot*100)}%)</span>`).join("");
+  $("note").textContent=`"Never played" means no Jellyfin played mark and no Tracearr session. Titles Tracearr first saw more than a week after its first library scan (${sum.history.tracearr_first_scan}) are left out as too new to judge. Requested titles also appear in the never-played list. Nothing has been deleted.`;
+}
+let rows=[],cat="",shown=60;
+function parse(t){const out=[];let r=[],f="",q=false;for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=ch}else if(ch=='"')q=true;else if(ch==","){r.push(f);f=""}else if(ch=="\n"){r.push(f);out.push(r);r=[];f=""}else if(ch!="\r")f+=ch}if(f||r.length){r.push(f);out.push(r)}const h=out.shift();return out.filter(x=>x.length==h.length).map(x=>Object.fromEntries(h.map((k,i)=>[k,x[i]])))}
+function gbtxt(g){return g>=1000?(g/1000).toFixed(2)+" TB":g.toFixed(g<10?1:0)+" GB"}
+function chips(){$("chips").innerHTML=CATS.map(c=>{const r=rows.filter(x=>x.category==c.k);const tb=r.reduce((a,x)=>a+x.g,0)/1000;return `<button class="chip" data-k="${esc(c.k)}" aria-pressed="${c.k==cat}">${esc(c.n)}<small>${r.length} · ${tb.toFixed(1)} TB</small></button>`}).join("");$("chips").querySelectorAll(".chip").forEach(b=>b.onclick=()=>{cat=b.dataset.k;shown=60;chips();render()})}
+function render(){
+  const q=$("q").value.trim().toLowerCase(),kind=$("kind").value,sort=$("sort").value;
+  let r=rows.filter(x=>x.category==cat&&(!kind||x.kind==kind)&&(!q||(x.title+" "+x.requested_by).toLowerCase().includes(q)));
+  r.sort(sort=="size"?(a,b)=>b.g-a.g:sort=="title"?(a,b)=>a.title.localeCompare(b.title):(a,b)=>(a.last_played||"0").localeCompare(b.last_played||"0"));
+  const tb=r.reduce((a,x)=>a+x.g,0)/1000;
+  $("count").textContent=`${r.length.toLocaleString()} titles · ${tb.toFixed(2)} TB`;
+  const c=CATS.find(c=>c.k==cat);
+  $("list").innerHTML=r.length?r.slice(0,shown).map(x=>{
+    const m=[x.kind=="Series"?`${esc(x.library)} · ${esc(x.episodes)} episodes${x.status?" · "+esc(x.status):""}`:`${esc(x.library)}${x.resolution?" · "+esc(x.resolution):""}`,
+      x.last_played?`Last played ${esc(x.last_played)}`:"Never played",
+      +x.users?`${esc(x.users)} viewer${x.users=="1"?"":"s"}`:"",
+      x.requested_by?`Requested by ${esc(x.requested_by)} on ${esc(x.requested_at)}`:"",
+      x.in_radarr_sonarr=="no"?"Not in Radarr or Sonarr":""].filter(Boolean);
+    return `<li class="item"><span class="t">${esc(x.title)}</span><span class="size">${gbtxt(x.g)}</span><span class="meta"><span class="tag" style="background:${c.c}">${esc(x.kind)}</span>${m.map(s=>`<span>${s}</span>`).join("")}</span></li>`}).join(""):`<li class="empty">No titles match.</li>`;
+  $("more").hidden=r.length<=shown;$("more").textContent=`Show more (${(r.length-shown).toLocaleString()} left)`;
+}
+["q","kind","sort"].forEach(id=>$(id).addEventListener("input",()=>{shown=60;render()}));
+$("more").onclick=()=>{shown+=120;render()};
+Promise.all([fetch("summary.json").then(r=>r.json()),fetch("candidates.csv").then(r=>r.text())]).then(([sum,t])=>{head(sum);cat=CATS[0].k;rows=parse(t).map(x=>({...x,g:+x.size_gb||0}));chips();render()}).catch(()=>{$("list").innerHTML=`<li class="empty">The list could not be loaded. Reload the page.</li>`});
+}
+</script>
