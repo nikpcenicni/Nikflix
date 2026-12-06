@@ -4,17 +4,13 @@
 # redirectRegex Middleware answers every request with a 302. The backend
 # Service is never called.
 #
-# Each redirect works only when the edge sends the old name to Traefik
-# (192.168.10.240:80, Host header kept). Until then it does nothing. By hand,
-# outside this repo:
-#   books.pcenicni.ca - today a Cloudflare-proxied record to the legacy VM
-#       (media-server, tunnel). Delete that record so the *.pcenicni.ca
-#       wildcard (WAN, Nginx Proxy Manager) covers it, then add an NPM proxy
-#       host books.pcenicni.ca -> http://192.168.10.240:80 with a Let's
-#       Encrypt certificate. Or point the tunnel resource at Traefik.
-#   auth.pcenicni.ca - today an NPM proxy host to the legacy authentik on
-#       auth1. Change it to http://192.168.10.240:80 only when auth1 is
-#       retired (docs/roadmap.md): legacy apps (Komodo) still sign in there.
+# Each redirect works only when Nginx Proxy Manager sends the old name to
+# Traefik (192.168.10.240:80). NPM proxy hosts (set 2026-12-06):
+#   books.pcenicni.ca  (NPM host 9, Cloudflare-proxied) -> Traefik: active
+#   rewind.pcenicni.ca (NPM host 20)                    -> Traefik: active
+#   auth.pcenicni.ca   (NPM host 8) still -> legacy authentik on auth1.
+#       Point it at Traefik only when auth1 is retired (docs/roadmap.md):
+#       legacy apps (Komodo) still sign in there.
 # See docs/reference/networking.md#legacy-names.
 ---
 # Books: keep the path, so old OPDS, Kobo and book links land on the same
@@ -86,3 +82,37 @@ spec:
                 name: authentik-server
                 port:
                   name: http
+---
+# Rewind: same app (Rewindarr) at its new address; keep the path.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: legacy-rewind-redirect
+  namespace: media
+spec:
+  redirectRegex:
+    regex: ^https?://[^/]+(/.*)?$
+    replacement: https://rewind.nikflix.ca${1}
+    permanent: false
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: rewind-pcenicni-ca-redirect
+  namespace: media
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.middlewares: media-legacy-rewind-redirect@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: rewind.pcenicni.ca
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: rewindarr
+                port:
+                  number: 8383
