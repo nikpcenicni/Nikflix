@@ -7,6 +7,11 @@
 # except DNS (../manifests/network-policies/dashboard.yaml), so it calls no
 # app. Whether an app is up is on the Status tile (status.nikflix.ca).
 #
+# Look: custom.css ("late show" theme) and custom.js, which runs in the
+# viewer's browser: seasonal effects and greeting, the planned-maintenance
+# panel and the footer link to the repo. To announce maintenance, edit
+# NIKFLIX_MAINTENANCE at the top of custom.js below.
+#
 # Sign-in: authentik forward-auth, Middleware nikflix-forward-auth below ->
 # the Nikflix outpost. Every Nikflix user may open it (application
 # "Dashboard", no policy binding).
@@ -73,6 +78,9 @@ persistence:
       - path: /app/config/custom.css
         subPath: custom.css
         readOnly: true
+      - path: /app/config/custom.js
+        subPath: custom.js
+        readOnly: true
   # Homepage writes its logs and a copy of the config here.
   logs:
     enabled: true
@@ -119,7 +127,7 @@ configMaps:
         description: All Nikflix apps in one place
         favicon: https://auth.nikflix.ca/static/dist/assets/nikflix/favicon.svg
         theme: dark
-        color: neutral
+        color: slate
         headerStyle: clean
         cardStyle: hairline
         iconStyle: theme
@@ -188,7 +196,523 @@ configMaps:
                 - icon: mdi-logout
                   href: https://dash.nikflix.ca/outpost.goauthentik.io/sign_out
                   target: _self
+        - Under the hood:
+            - Source code:
+                - icon: github.png
+                  href: https://github.com/nikpcenicni/Nikflix
+                  description: Every config, on GitHub
+            - How it works:
+                - icon: mdi-sitemap-outline
+                  href: https://pcenicni.dev/Nikflix/
+                  description: Architecture docs for the curious
       custom.css: |
-        /* Nikflix accent (the blue of the account emails and the login). */
-        :root { --color-nikflix: 37 99 235; }
-        #information-widgets { border-bottom: none; }
+        /* Nikflix theme: "late show". Deep ink background, glass cards, the
+           Nikflix blue as the base accent. custom.js sets data-season on <html>
+           and --season-a / --season-b (the seasonal glow colours). */
+        :root {
+          --nf-ink: #060912;
+          --nf-ink-2: #0b1222;
+          --nf-blue: 37 99 235;
+          --season-a: 37 99 235;
+          --season-b: 124 58 237;
+          --nf-card: rgba(255, 255, 255, 0.045);
+          --nf-card-hover: rgba(255, 255, 255, 0.08);
+          --nf-line: rgba(255, 255, 255, 0.08);
+          --nf-text: #e6eaf2;
+          --nf-muted: #94a0b8;
+        }
+
+        html, body {
+          background-color: var(--nf-ink) !important;
+          background-image:
+            radial-gradient(60rem 40rem at 10% -10%, rgb(var(--season-a) / 0.22), transparent 60%),
+            radial-gradient(50rem 35rem at 100% 0%, rgb(var(--season-b) / 0.16), transparent 60%),
+            linear-gradient(180deg, var(--nf-ink-2), var(--nf-ink) 70%) !important;
+          background-attachment: fixed !important;
+          color: var(--nf-text);
+          transition: background-image 0.6s ease;
+        }
+        #__next, #page_wrapper, #inner_wrapper { background: transparent !important; }
+
+        /* Header */
+        #information-widgets { border-bottom: none !important; }
+        .information-widget-greeting span {
+          font-weight: 700;
+          letter-spacing: -0.02em;
+          background: linear-gradient(90deg, #fff, rgb(var(--season-a)) 140%);
+          -webkit-background-clip: text;
+          background-clip: text;
+          color: transparent !important;
+        }
+
+        /* Group headings: small caps with an accent bar */
+        .service-group-name, .bookmark-group-name {
+          text-transform: uppercase;
+          letter-spacing: 0.14em;
+          font-size: 0.78rem !important;
+          font-weight: 600 !important;
+          color: var(--nf-muted) !important;
+          align-items: center;
+          gap: 0.6rem;
+        }
+        .service-group-name::before, .bookmark-group-name::before {
+          content: "";
+          width: 1.4rem;
+          height: 3px;
+          border-radius: 3px;
+          background: linear-gradient(90deg, rgb(var(--nf-blue)), rgb(var(--season-a)));
+        }
+
+        /* Cards */
+        .service-card, .bookmark a > div {
+          background: var(--nf-card) !important;
+          border: 1px solid var(--nf-line);
+          border-radius: 14px !important;
+          backdrop-filter: blur(10px);
+          -webkit-backdrop-filter: blur(10px);
+          transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+        }
+        .service-card:hover {
+          transform: translateY(-2px);
+          background: var(--nf-card-hover) !important;
+          border-color: rgb(var(--season-a) / 0.55);
+          box-shadow: 0 10px 30px -12px rgb(var(--season-a) / 0.55);
+        }
+        .service-name { color: var(--nf-text) !important; font-weight: 600; font-size: 0.95rem !important; }
+        .service-description { color: var(--nf-muted) !important; }
+        .service-icon { filter: drop-shadow(0 2px 6px rgb(0 0 0 / 0.4)); }
+
+        .bookmark-icon { background: transparent !important; }
+        .bookmark-name { color: var(--nf-text) !important; }
+
+        /* Maintenance panel (added by custom.js) */
+        #nf-maint {
+          margin: 1.25rem 1.25rem 0;
+          padding: 1rem 1.25rem;
+          border-radius: 16px;
+          border: 1px solid var(--nf-line);
+          background: var(--nf-card);
+          backdrop-filter: blur(10px);
+          -webkit-backdrop-filter: blur(10px);
+          color: var(--nf-text);
+          font-size: 0.9rem;
+          position: relative;
+          z-index: 20;
+        }
+        @media (min-width: 640px) { #nf-maint { margin: 1.5rem 2.25rem 0; } }
+        #nf-maint h2 {
+          display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+          margin: 0 0 0.6rem; font-size: 0.78rem; font-weight: 600;
+          text-transform: uppercase; letter-spacing: 0.14em; color: var(--nf-muted);
+        }
+        #nf-maint h2 a { text-transform: none; letter-spacing: 0; font-weight: 500; color: rgb(147 197 253); }
+        #nf-maint h2 a:hover { text-decoration: underline; }
+        #nf-maint ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+        #nf-maint li {
+          display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.9rem; align-items: start;
+          padding: 0.7rem 0.85rem; border-radius: 12px; background: rgb(255 255 255 / 0.03);
+          border-left: 3px solid rgb(var(--nf-blue));
+        }
+        #nf-maint li.now { border-left-color: #f59e0b; background: rgb(245 158 11 / 0.08); }
+        #nf-maint .when { font-variant-numeric: tabular-nums; color: var(--nf-muted); white-space: nowrap; font-size: 0.8rem; padding-top: 0.1rem; }
+        #nf-maint .title { font-weight: 600; }
+        #nf-maint .detail { grid-column: 2; color: var(--nf-muted); font-size: 0.82rem; }
+        #nf-maint .detail a { color: rgb(147 197 253); }
+        #nf-maint .pill {
+          display: inline-block; margin-left: 0.5rem; padding: 0.05rem 0.5rem; border-radius: 999px;
+          font-size: 0.7rem; font-weight: 600; vertical-align: 0.1em;
+          background: rgb(var(--nf-blue) / 0.2); color: rgb(191 219 254);
+        }
+        #nf-maint li.now .pill { background: rgb(245 158 11 / 0.2); color: #fcd34d; animation: nf-pulse 2s ease-in-out infinite; }
+        #nf-maint .none { color: var(--nf-muted); margin: 0; }
+        #nf-maint h2 { flex-wrap: wrap; }
+        @media (max-width: 639px) {
+          #nf-maint li { grid-template-columns: 1fr; }
+          #nf-maint .detail { grid-column: 1; }
+        }
+        @keyframes nf-pulse { 50% { opacity: 0.55; } }
+
+        /* Seasonal greeting line (added by custom.js) */
+        #nf-season {
+          margin: 0.75rem 1.25rem 0; font-size: 0.85rem; color: var(--nf-muted);
+          position: relative; z-index: 20;
+        }
+        @media (min-width: 640px) { #nf-season { margin: 0.75rem 2.25rem 0; } }
+        #nf-season { display: flex; align-items: center; gap: 0.5rem; }
+        #nf-season .dot { width: 8px; height: 8px; border-radius: 50%; background: rgb(var(--season-a)); box-shadow: 0 0 10px rgb(var(--season-a)); }
+
+        /* Effects canvas and toggle */
+        #nf-fx { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 0; }
+        #nf-fx-toggle {
+          position: fixed; left: 1rem; bottom: 1rem; z-index: 50;
+          padding: 0.35rem 0.7rem; border-radius: 999px; font-size: 0.75rem;
+          color: var(--nf-muted); background: rgb(255 255 255 / 0.06); border: 1px solid var(--nf-line);
+          backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); cursor: pointer;
+        }
+        #nf-fx-toggle:hover { color: var(--nf-text); border-color: rgb(var(--season-a) / 0.6); }
+
+        /* Footer link for the curious */
+        #nf-nerds { font-size: 0.78rem; color: var(--nf-muted); text-align: right; margin-top: 0.75rem; }
+        #nf-nerds a { color: rgb(147 197 253); }
+        #nf-nerds a:hover { text-decoration: underline; }
+
+        @media (prefers-reduced-motion: reduce) {
+          .service-card, html, body { transition: none !important; }
+          .service-card:hover { transform: none; }
+        }
+      custom.js: |
+        /* Nikflix dashboard: seasonal effects, planned maintenance, footer link.
+           Runs in the viewer's browser (the pod has no egress). See
+           docs/services/dashboard.md.
+
+           PLANNED MAINTENANCE - edit this list, open a PR, ArgoCD deploys it.
+           - start / end: "YYYY-MM-DD" (all day, the viewer's own calendar, end day
+             included) or a full time with offset, "2027-02-14T22:00:00-05:00".
+           - A window disappears by itself after its end. Remove old ones when you
+             next edit the list. */
+        var NIKFLIX_MAINTENANCE = [
+          {
+            title: "Server move and new sign-in",
+            start: "2026-12-31",
+            end: "2027-01-02",
+            details: "All Nikflix apps are offline while everything moves to new servers. Afterwards some addresses change and passkeys must be added again.",
+            link: "https://help.nikflix.ca/helpdesk",
+            linkText: "What changes for you"
+          }
+        ];
+
+        (function () {
+          "use strict";
+          if (window.__nikflix) return;
+          window.__nikflix = true;
+
+          var REPO = "https://github.com/nikpcenicni/Nikflix";
+          var STATUS = "https://status.nikflix.ca";
+
+          // ---------- Seasons ----------
+          // a / b: the two glow colours ("r g b"). kind: fall | rise | fly | float |
+          // burst | none. Events are checked before the plain seasons.
+          var SEASONS = {
+            newyear:      { a: "234 179 8",   b: "124 58 237", kind: "burst", msg: "Happy New Year! Here’s to another year of movie nights" },
+            holidays:     { a: "220 38 38",   b: "22 163 74",  kind: "fall", shape: "snow", n: 90, msg: "Happy holidays from everyone at Nikflix" },
+            valentine:    { a: "236 72 153",  b: "225 29 72",  kind: "rise", shape: "heart", n: 22, colors: ["#f472b6", "#fb7185", "#e11d48"], msg: "Happy Valentine’s Day. Date night, sorted" },
+            stpat:        { a: "34 197 94",   b: "202 138 4",  kind: "fall", shape: "clover", n: 28, colors: ["#22c55e", "#16a34a", "#4ade80"], msg: "Happy St. Patrick’s Day" },
+            easter:       { a: "249 168 212", b: "167 139 250", kind: "fall", shape: "petal", n: 40, colors: ["#f9a8d4", "#c4b5fd", "#fde68a", "#a7f3d0"], msg: "Happy Easter" },
+            canada:       { a: "239 68 68",   b: "248 250 252", kind: "burst", shape: "maple", n: 22, colors: ["#ef4444", "#dc2626", "#f87171"], burstColors: ["#ef4444", "#f8fafc"], msg: "Happy Canada Day!" },
+            thanksgiving: { a: "234 88 12",   b: "161 98 7",   kind: "fall", shape: "leaf", n: 34, colors: ["#ea580c", "#f59e0b", "#b45309", "#dc2626"], msg: "Happy Thanksgiving" },
+            halloween:    { a: "249 115 22",  b: "124 58 237", kind: "fly", n: 10, msg: "Happy Halloween. The horror shelf is open late" },
+            remembrance:  { a: "100 116 139", b: "51 65 85",   kind: "none", msg: "Lest we forget." },
+            winter:       { a: "56 189 248",  b: "99 102 241", kind: "fall", shape: "snow", n: 40, msg: "Cold outside? Good night for a movie" },
+            spring:       { a: "244 114 182", b: "52 211 153", kind: "fall", shape: "petal", n: 30, colors: ["#fbcfe8", "#f9a8d4", "#fce7f3"], msg: "Spring is here" },
+            summer:       { a: "245 158 11",  b: "20 184 166", kind: "float", n: 34, msg: "Long summer nights, long movies" },
+            autumn:       { a: "249 115 22",  b: "180 83 9",   kind: "fall", shape: "leaf", n: 28, colors: ["#ea580c", "#f59e0b", "#b45309"], msg: "" }
+          };
+
+          function easterSunday(y) { // Anonymous Gregorian algorithm
+            var a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+            var f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+            var h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4;
+            var l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+            var month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+            return new Date(y, month - 1, day);
+          }
+          function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+          function between(d, from, to) { return d >= from && d <= to; }
+
+          function seasonFor(now) {
+            var y = now.getFullYear(), m = now.getMonth() + 1, day = now.getDate();
+            var d = new Date(y, now.getMonth(), day);
+            var md = m * 100 + day;
+            if (md >= 1231 || md <= 102) return "newyear";
+            if (md >= 1201) return "holidays";
+            if (md >= 212 && md <= 214) return "valentine";
+            if (md >= 315 && md <= 317) return "stpat";
+            var easter = easterSunday(y);
+            if (between(d, addDays(easter, -2), addDays(easter, 1))) return "easter";
+            if (md >= 629 && md <= 701) return "canada";
+            // Canadian Thanksgiving: second Monday of October, Saturday to Monday.
+            var oct1 = new Date(y, 9, 1);
+            var thanks = addDays(oct1, ((8 - oct1.getDay()) % 7) + 7);
+            if (between(d, addDays(thanks, -2), thanks)) return "thanksgiving";
+            if (md >= 1024 && md <= 1031) return "halloween";
+            if (md === 1111) return "remembrance";
+            if (md <= 319) return "winter";
+            if (md <= 620) return "spring";
+            if (md <= 921) return "summer";
+            return "autumn";
+          }
+
+          var params = new URLSearchParams(location.search);
+          var key = SEASONS[params.get("season")] ? params.get("season") : seasonFor(new Date());
+          var season = SEASONS[key];
+          var root = document.documentElement;
+          root.setAttribute("data-season", key);
+          root.style.setProperty("--season-a", season.a);
+          root.style.setProperty("--season-b", season.b);
+
+          // ---------- DOM helpers ----------
+          function el(tag, attrs, children) {
+            var e = document.createElement(tag);
+            if (attrs) Object.keys(attrs).forEach(function (k) {
+              if (k === "text") e.textContent = attrs[k]; else e.setAttribute(k, attrs[k]);
+            });
+            (children || []).forEach(function (c) { if (c) e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+            return e;
+          }
+
+          // ---------- Planned maintenance ----------
+          function parseWhen(s, isEnd) {
+            if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+              var p = s.split("-").map(Number);
+              return { date: new Date(p[0], p[1] - 1, p[2] + (isEnd ? 1 : 0)), allDay: true };
+            }
+            return { date: new Date(s), allDay: false };
+          }
+          var fmtDay = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" });
+          var fmtTime = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+          function maintenanceNode() {
+            var now = new Date();
+            var items = (window.NIKFLIX_MAINTENANCE || []).map(function (w) {
+              var s = parseWhen(w.start, false), e = parseWhen(w.end, true);
+              return { w: w, start: s.date, end: e.date, allDay: s.allDay };
+            }).filter(function (x) { return !isNaN(x.start) && !isNaN(x.end) && x.end > now; })
+              .sort(function (a, b) { return a.start - b.start; });
+
+            var head = el("h2", null, [
+              el("span", { text: "Planned maintenance" }),
+              el("a", { href: STATUS, target: "_blank", rel: "noreferrer", text: "Live status: status.nikflix.ca" })
+            ]);
+            var box = el("section", { id: "nf-maint", "aria-label": "Planned maintenance" }, [head]);
+            if (!items.length) {
+              box.appendChild(el("p", { class: "none", text: "No maintenance planned. If something seems down, check the status page first." }));
+              return box;
+            }
+            var list = el("ul");
+            items.forEach(function (x) {
+              var live = x.start <= now;
+              var lastDay = x.allDay ? addDays(x.end, -1) : x.end;
+              var when = x.allDay
+                ? (lastDay.toDateString() === x.start.toDateString() ? fmtDay.format(x.start) : fmtDay.format(x.start) + " – " + fmtDay.format(lastDay))
+                : fmtTime.format(x.start) + " – " + fmtTime.format(x.end);
+              var pill;
+              if (live) {
+                pill = "In progress · back " + (x.allDay ? fmtDay.format(lastDay) : fmtTime.format(x.end));
+              } else {
+                var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                var startDay = new Date(x.start.getFullYear(), x.start.getMonth(), x.start.getDate());
+                var days = Math.round((startDay - today) / 86400000);
+                pill = days <= 0 ? "Today" : days === 1 ? "Tomorrow" : "In " + days + " days";
+              }
+              var detail = el("div", { class: "detail" }, [x.w.details ? x.w.details + " " : ""]);
+              if (x.w.link) detail.appendChild(el("a", { href: x.w.link, target: "_blank", rel: "noreferrer", text: x.w.linkText || "Details" }));
+              list.appendChild(el("li", { class: live ? "now" : "" }, [
+                el("div", { class: "when", text: when }),
+                el("div", { class: "title" }, [x.w.title, el("span", { class: "pill", text: pill })]),
+                detail
+              ]));
+            });
+            box.appendChild(list);
+            return box;
+          }
+
+          // ---------- Page additions (kept in place across React re-renders) ----------
+          var maint = null;
+          function refreshMaintenance() {
+            var n = maintenanceNode();
+            if (maint && maint.parentNode) maint.parentNode.replaceChild(n, maint);
+            maint = n;
+          }
+          refreshMaintenance();
+          setInterval(refreshMaintenance, 60000);
+
+          var seasonLine = season.msg ? el("p", { id: "nf-season" }, [el("span", { class: "dot", "aria-hidden": "true" }), season.msg]) : null;
+          var nerds = el("p", { id: "nf-nerds" }, [
+            "Curious how this all works? Nikflix is open source: ",
+            el("a", { href: REPO, target: "_blank", rel: "noreferrer", text: "read the code" }), "."
+          ]);
+
+          function place() {
+            var header = document.getElementById("information-widgets");
+            if (header) {
+              var anchor = header;
+              if (seasonLine) {
+                if (seasonLine.previousSibling !== anchor) anchor.after(seasonLine);
+                anchor = seasonLine;
+              }
+              if (maint.previousSibling !== anchor) anchor.after(maint);
+            }
+            var footer = document.getElementById("footer");
+            if (footer && nerds.parentNode !== footer) footer.appendChild(nerds);
+          }
+          var queued = false;
+          new MutationObserver(function () {
+            if (queued) return;
+            queued = true;
+            requestAnimationFrame(function () { queued = false; place(); });
+          }).observe(document.body, { childList: true, subtree: true });
+          place();
+
+          // ---------- Effects ----------
+          if (season.kind === "none") return;
+          var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          var saved = null;
+          try { saved = localStorage.getItem("nf-fx"); } catch (e) {}
+          var on = saved ? saved === "on" : !reduce;
+
+          var canvas = el("canvas", { id: "nf-fx", "aria-hidden": "true" });
+          var ctx = canvas.getContext("2d");
+          document.body.insertBefore(canvas, document.body.firstChild);
+
+          var toggle = el("button", { id: "nf-fx-toggle", type: "button" });
+          document.body.appendChild(toggle);
+
+          var W = 0, H = 0, dpr = 1, parts = [], rockets = [], sparks = [], last = 0, raf = 0, nextRocket = 0;
+          function rand(a, b) { return a + Math.random() * (b - a); }
+          function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+          var SHAPES = {
+            heart: new Path2D("M12 21s-7.5-4.6-9.5-9.2C1 8.3 3.2 4.5 6.9 4.5c2.1 0 3.6 1.1 5.1 3 1.5-1.9 3-3 5.1-3 3.7 0 5.9 3.8 4.4 7.3C19.5 16.4 12 21 12 21Z"),
+            leaf: new Path2D("M4 20C4 10 10 4 20 4c0 10-6 16-16 16Z"),
+            clover: new Path2D("M12 11a4.2 4.2 0 1 1 0-8.4 4.2 4.2 0 0 1 0 8.4Zm-5 5a4.2 4.2 0 1 1 0-8.4 4.2 4.2 0 0 1 0 8.4Zm10 0a4.2 4.2 0 1 1 0-8.4 4.2 4.2 0 0 1 0 8.4ZM11.2 12h1.6v10h-1.6Z"),
+            maple: new Path2D("M12 2l1.6 4.2 2.6-1.4-.8 5 3.6-2.2.8 2.2 2.6-.4-1.8 3.2 1.4 1-5.4 3.4.6 2-4.2-.8V23h-1.6v-4.6l-4.2.8.6-2-5.4-3.4 1.4-1L2.2 9.4l2.6.4.8-2.2 3.6 2.2-.8-5 2.6 1.4Z"),
+            bat: new Path2D("M24 8c1.2-2 2.2-3 2.2-3l.8 3.4c3.2-1.6 8.4-4.6 12.6-6.4 2.4 3 4 6.6 8.4 7.4-4.4 1-7 4-8.6 8.4-2.4-3-6.6-3.2-9 0-1.6-2-4.8-2-6.4 0-1.6-2-4.8-2-6.4 0-2.4-3.2-6.6-3-9 0C7.1 13.4 4.4 10.4 0 9.4 4.4 8.6 6 5 8.4 2c4.2 1.8 9.4 4.8 12.6 6.4l.8-3.4S22.8 6 24 8Z")
+          };
+
+          function spawn(initial) {
+            var k = season.kind, p = { phase: rand(0, Math.PI * 2), sway: rand(0.6, 1.4), rot: rand(0, Math.PI * 2), spin: rand(-1, 1) };
+            if (k === "fall" || k === "burst") {
+              p.shape = season.shape;
+              p.size = p.shape === "snow" ? rand(1.2, 3.6) : p.shape === "maple" ? rand(18, 32) : rand(12, 24);
+              p.x = rand(0, W); p.y = initial ? rand(-H, H) : rand(-60, -20);
+              p.vy = p.shape === "snow" ? rand(18, 45) : rand(30, 60);
+              p.alpha = rand(0.45, 0.95);
+            } else if (k === "rise") {
+              p.shape = "heart"; p.size = rand(14, 28);
+              p.x = rand(0, W); p.y = initial ? rand(0, H * 2) : H + rand(20, 60);
+              p.vy = -rand(25, 50); p.alpha = rand(0.35, 0.8);
+            } else if (k === "fly") {
+              p.shape = "bat"; p.size = rand(48, 80);
+              p.x = initial ? rand(-W, W) : -80; p.y = rand(H * 0.05, H * 0.9);
+              p.vx = rand(50, 110); p.alpha = rand(0.6, 1);
+            } else if (k === "float") {
+              p.x = rand(0, W); p.y = rand(0, H); p.size = rand(1.5, 3); p.vx = rand(-8, 8); p.vy = rand(-8, 8);
+              p.alpha = 0; p.pulse = rand(0.5, 1.4);
+            }
+            p.color = season.colors ? pick(season.colors) : "#f8fafc";
+            return p;
+          }
+
+          function count() {
+            var base = season.n || 0;
+            return Math.round(base * Math.min(1.6, Math.max(0.4, W / 1280)));
+          }
+
+          function resize() {
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            W = window.innerWidth; H = window.innerHeight;
+            canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            var want = count();
+            while (parts.length < want) parts.push(spawn(true));
+            parts.length = want;
+          }
+
+          function launch() {
+            var cols = season.burstColors || ["#fde047", "#f472b6", "#60a5fa", "#a78bfa", "#34d399"];
+            rockets.push({ x: rand(W * 0.1, W * 0.9), y: H + 10, vy: -rand(H * 0.55, H * 0.8), top: rand(H * 0.12, H * 0.45), color: pick(cols) });
+          }
+          function explode(r) {
+            var n = 48;
+            for (var i = 0; i < n; i++) {
+              var a = (i / n) * Math.PI * 2, s = rand(60, 150);
+              sparks.push({ x: r.x, y: r.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, color: r.color });
+            }
+          }
+
+          function draw(p) {
+            ctx.globalAlpha = p.alpha;
+            if (p.shape === "snow" || season.kind === "float") {
+              ctx.fillStyle = season.kind === "float" ? "#fde68a" : "#f8fafc";
+              if (season.kind === "float") { ctx.shadowColor = "rgba(253,224,71,.9)"; ctx.shadowBlur = 12; }
+              ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+              ctx.shadowBlur = 0;
+              return;
+            }
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            if (p.shape === "petal") {
+              ctx.rotate(p.rot); ctx.fillStyle = p.color;
+              ctx.beginPath(); ctx.ellipse(0, 0, p.size * 0.45, p.size * 0.25, 0, 0, Math.PI * 2); ctx.fill();
+            } else if (p.shape === "bat") {
+              var s = p.size / 48, flap = 0.55 + 0.75 * Math.abs(Math.sin(p.phase * 5));
+              ctx.scale(s, s * flap); ctx.translate(-24, -10);
+              ctx.fillStyle = "#07070b"; ctx.strokeStyle = "rgba(249,115,22,.7)"; ctx.lineWidth = 1;
+              ctx.fill(SHAPES.bat); ctx.stroke(SHAPES.bat);
+            } else {
+              ctx.rotate(p.shape === "heart" ? Math.sin(p.phase) * 0.3 : p.rot);
+              var k = p.size / 24; ctx.scale(k, k); ctx.translate(-12, -12);
+              ctx.fillStyle = p.color; ctx.fill(SHAPES[p.shape]);
+            }
+            ctx.restore();
+          }
+
+          function frame(t) {
+            raf = requestAnimationFrame(frame);
+            var dt = Math.min(0.05, (t - (last || t)) / 1000); last = t;
+            ctx.clearRect(0, 0, W, H);
+            for (var i = 0; i < parts.length; i++) {
+              var p = parts[i];
+              p.phase += dt * p.sway;
+              if (season.kind === "fly") {
+                p.x += p.vx * dt; p.y += Math.sin(p.phase * 2) * 0.6;
+                if (p.x > W + 80) parts[i] = spawn(false);
+              } else if (season.kind === "float") {
+                p.x += p.vx * dt; p.y += p.vy * dt;
+                p.alpha = 0.15 + 0.85 * Math.abs(Math.sin(p.phase * p.pulse));
+                if (p.x < -10 || p.x > W + 10 || p.y < -10 || p.y > H + 10) parts[i] = spawn(true);
+              } else {
+                p.y += p.vy * dt; p.x += Math.sin(p.phase) * 0.5; p.rot += p.spin * dt;
+                if (p.y > H + 40 || p.y < -80) parts[i] = spawn(false);
+              }
+              draw(p);
+            }
+            if (season.kind === "burst") {
+              if (t > nextRocket) { launch(); nextRocket = t + rand(700, 1800); }
+              ctx.globalAlpha = 1;
+              for (var r = rockets.length - 1; r >= 0; r--) {
+                var R = rockets[r];
+                R.y += R.vy * dt;
+                ctx.fillStyle = R.color; ctx.beginPath(); ctx.arc(R.x, R.y, 2, 0, Math.PI * 2); ctx.fill();
+                if (R.y <= R.top) { explode(R); rockets.splice(r, 1); }
+              }
+              for (var j = sparks.length - 1; j >= 0; j--) {
+                var S = sparks[j];
+                S.x += S.vx * dt; S.y += S.vy * dt; S.vy += 60 * dt; S.vx *= 0.985; S.vy *= 0.985;
+                S.life -= dt * 0.6;
+                if (S.life <= 0) { sparks.splice(j, 1); continue; }
+                ctx.globalAlpha = S.life; ctx.fillStyle = S.color;
+                ctx.beginPath(); ctx.arc(S.x, S.y, 1.8, 0, Math.PI * 2); ctx.fill();
+              }
+            }
+            ctx.globalAlpha = 1;
+          }
+
+          function start() { if (!raf && on && !document.hidden) { last = 0; raf = requestAnimationFrame(frame); } }
+          function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; }
+          function render() {
+            toggle.textContent = on ? "Effects: on" : "Effects: off";
+            toggle.setAttribute("aria-pressed", on ? "true" : "false");
+            canvas.style.display = on ? "" : "none";
+            if (on) start(); else { stop(); ctx.clearRect(0, 0, W, H); }
+          }
+          toggle.addEventListener("click", function () {
+            on = !on;
+            try { localStorage.setItem("nf-fx", on ? "on" : "off"); } catch (e) {}
+            render();
+          });
+          document.addEventListener("visibilitychange", function () { if (document.hidden) stop(); else start(); });
+          window.addEventListener("resize", resize);
+          resize();
+          render();
+        })();
