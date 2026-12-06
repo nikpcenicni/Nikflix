@@ -2,8 +2,8 @@
 
 This Terraform configuration creates seven Talos Linux virtual machines (VMs)
 on the Proxmox cluster named `noble`. The cluster and the VM layout come
-from [docs/architecture/talos.md](../docs/architecture/talos.md) and
-[docs/architecture/proxmox.md](../docs/architecture/proxmox.md).
+from [docs/reference/architecture/talos.md](../docs/reference/architecture/talos.md) and
+[docs/reference/architecture/proxmox.md](../docs/reference/architecture/proxmox.md).
 
 This configuration creates the VM shell only: central processing unit
 (CPU), random-access memory (RAM), disks, and network interface
@@ -41,14 +41,15 @@ in maintenance mode until you apply a machine configuration with
 1. Install Terraform version 1.5.0 or later.
 2. Check that the bridge `vmbr0` exists on `nic1` on every Proxmox node
    that will host a VM. Each VM has one network interface, on `vmbr0`
-   (virtual local area network (VLAN) 10). The Proxmox nodes have no
-   separate storage network.
+   (virtual local area network (VLAN) 10). The Proxmox hosts have a
+   storage network on VLAN 110 (`nic2`), but this configuration does not
+   attach the VMs to it.
 3. Create a Proxmox API token for a role that is not `root@pam`. The role
    must include the privileges in the table below.
 4. Check which Proxmox nodes exist today. The talos.md document's phased
    rollout lists only `helium`, `neon`, and `argon` as built today.
    `krypton`, `xenon`, `radon`, and `oganesson` are still planned. Leave
-   `enable_worker_vms` at its default of `false` until those three nodes
+   `enable_worker_vms` at its default of `false` until those four nodes
    exist and join the `noble` cluster.
 
 | Required privilege | Scope |

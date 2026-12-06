@@ -24,7 +24,7 @@ custom formats and naming.
 | Sonarr | `sonarr.lab.pcenicni.dev` | `/data/media/tv` | `tv` |
 | Radarr | `radarr.lab.pcenicni.dev` | `/data/media/movies` | `movies` |
 | Sonarr (anime) | `sonarr-anime.lab.pcenicni.dev` | `/data/media/anime` | `tv-anime` |
-| Radarr (anime) | `radarr-anime.lab.pcenicni.dev` | `/data/media/movies-anime` (see [Open items](#open-items)) | `movies-anime` |
+| Radarr (anime) | `radarr-anime.lab.pcenicni.dev` | `/data/media/movies-anime` | `movies-anime` |
 | Bazarr | `bazarr.lab.pcenicni.dev` | Connected to Sonarr and Radarr | - |
 | Bazarr (anime) | `bazarr-anime.lab.pcenicni.dev` | Connected to Sonarr (anime) and Radarr (anime) | - |
 
@@ -34,6 +34,10 @@ only one Sonarr and one Radarr, so the anime pair has its own Bazarr.
 
 Add anime only to the anime instances. The main Sonarr and Radarr do not
 have the anime root folders.
+
+On 2026-12-06 the libraries held 526 series (Sonarr), 48 anime series
+(Sonarr (anime)), 1,905 movies (Radarr) and 18 anime movies (Radarr
+(anime)).
 
 The Sonarr, Radarr, Prowlarr, Bazarr and SABnzbd containers have fixed
 memory limits (Sonarr and Radarr: 1 GiB). They are not in Ballast: Ballast
@@ -402,8 +406,9 @@ Test results with each app's parser:
   Naming, quality definitions and media settings sync every Sunday.
 - **Anime profiles:** the Dictionarry database has no anime-specific
   quality profiles, so the anime instances get the same five profiles
-  as the main ones (1080p/2160p Balanced, Compact, Efficient) and the
-  Sonarr anime episode format from the *Sonarr* naming config.
+  as the main Sonarr (1080p Balanced, Compact and Efficient; 2160p
+  Balanced and Efficient) and the Sonarr anime episode format from the
+  *Sonarr* naming config. The main Radarr also has *720p Quality*.
 - **Delay profiles are not synced** (on all four, since 2026-12-06).
   Profilarr's *Sonarr*/*Radarr* delay profile prefers torrents (the old
   360/360 setting); it would undo *Usenet first, torrents as fallback*.
@@ -440,9 +445,10 @@ were deleted from all four instances on 2026-12-06. Do not add them
 again; after a rebuild, delete them once Profilarr has added its profiles.
 
 Jellyfin (on the Mac Mini) has one library per folder: *Movies*,
-*Anime Movies* (`movies-anime`), *Shows*, *Anime* and *Music*. All of
-them are enabled in Seerr (*Settings > Jellyfin > Libraries*), so Seerr
-sees what is available. Add a new library there too.
+*Anime Movies* (`movies-anime`), *Shows*, *Anime* and *Music*. The four
+video libraries are enabled in Seerr (*Settings > Jellyfin > Libraries*),
+so Seerr sees what is available. Seerr does not use *Music*. When you add
+a video library to Jellyfin, enable it in Seerr too.
 
 On 2026-12-06, the 18 anime movies in the main Radarr (genre Animation,
 original language Japanese, the same rule as
@@ -621,7 +627,7 @@ on 2026-12-05 with all its data (5,785 sessions at the move).
 
 | | Value |
 |---|---|
-| Access | LAN only. authentik forward-auth (Lab Admins), then Tracearr's own login. Other users get Rewinderr instead |
+| Access | LAN only. authentik forward-auth (Lab Admins), then Tracearr's own login. Other users get Rewindarr instead |
 | Jellyfin server | "Nikflix", `https://nikflix.ca` (same server ID as before, so history is kept) |
 | Image | `registry.lab.pcenicni.dev/library/tracearr:supervised-3.2.1-novolumes`, pinned by digest |
 | Data | One PVC (`tracearr`, `local-path` on `talos-dev-worker-helium`) at `/data`: `postgres/` (TimescaleDB, PostgreSQL 15), `redis/`, `tracearr/` (JWT and cookie secrets, image cache), `backup/` |
@@ -746,7 +752,8 @@ in this order:
    - Sonarr (anime): sync category 5070.
    - Radarr (anime): sync categories 2000 and 5070.
 3. **Profilarr:** connect all four Sonarr and Radarr instances (URLs
-   `http://<app>:<port>`), select the five quality profiles, naming and
+   `http://<app>:<port>`), select the quality profiles (see
+   [Audio: where the formats live](#audio-where-the-formats-live)), naming and
    quality definitions *Sonarr*/*Radarr*, and **no** delay profile. Then
    sync. The language formats come back with the sync, if Profilarr's own
    data is intact.
@@ -768,7 +775,10 @@ These need someone at the NAS, or an account:
 
 | Item | Why |
 |---|---|
-| Move the legacy stack to the `media` user and group | Step 5 of [NAS user and group](#nas-user-and-group). |
-| Add the root folder `/data/media/movies-anime` to Radarr (anime) | It has no root folder yet. After that, add *Radarr (anime)* to Seerr. |
-| Import the anime series into Sonarr (anime) | Use Library Import with series type *Anime*. |
-| Subtitle providers in both Bazarr instances | Bazarr downloads nothing without them. |
+| Move the legacy stack to the `media` user and group, or stop it | Step 5 of [NAS user and group](#nas-user-and-group). |
+| Subtitle providers in both Bazarr instances | Bazarr downloads nothing without them (no provider is enabled on 2026-12-06). |
+| Decide when Maintainerr's anime rule moves to Sonarr (anime) | The rule still points at the main Sonarr, which has no anime. |
+
+Done on 2026-12-06: the Radarr (anime) root folder and its Seerr server,
+the anime series import into Sonarr (anime), the Prowlarr indexers, and
+the Usenet servers in SABnzbd.

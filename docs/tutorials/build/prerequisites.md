@@ -4,9 +4,9 @@
 
 | Item | Quantity | Notes |
 |---|---|---|
-| Proxmox host (mini PC) | 3 | 6 cores and 15.5 GiB RAM each is enough for the dev cluster. Each needs **two NICs**: one 1GbE and one 2.5GbE. The lab uses HP EliteDesk 800 Minis with a 2.5GbE M.2 (A+E) adapter |
+| Proxmox host (mini PC) | 3 | 6 cores and 16 GB RAM each is enough for the dev cluster. Each needs **three NICs**: one 1GbE (corosync) and two 2.5GbE (management, storage). The lab uses HP EliteDesk 800 Minis with a 2.5GbE M.2 (A+E) adapter and a USB 2.5GbE adapter |
 | Router / gateway with VLAN support | 1 | The lab uses a UniFi Cloud Gateway Fiber |
-| Managed 2.5GbE switch | 2 | One for corosync (VLAN 100), one for management and storage (VLAN 10). The lab uses UniFi Flex 2.5GbE switches |
+| Managed 2.5GbE switch | 2 | One for management (VLAN 10), one for storage (VLAN 110). The lab uses UniFi Flex 2.5G 8 switches. Corosync (VLAN 100) uses three 1GbE ports on the gateway |
 | NAS with NFS | 1 | Holds the media library and download staging |
 | DNS server you control | 1 | The lab uses Pi-hole. Needs wildcard (dnsmasq `address=`) support |
 | Mac Mini or other host | optional | Runs Jellyfin outside the cluster |
@@ -18,6 +18,11 @@
       that zone. cert-manager uses it for Let's Encrypt DNS-01.
 - [ ] A **PIA VPN** account, for the qBittorrent sidecar (optional).
 - [ ] A **Usenet provider** and indexers (optional).
+- [ ] An **SMTP account** for authentik, Seerr and Help Desk email (the
+      lab uses Fastmail, optional).
+- [ ] A **public reverse proxy** and port forwards for the `nikflix.ca`
+      services (optional; see
+      [Public cluster apps](../../reference/networking.md#public-cluster-apps-on-nikflixca)).
 
 ## Workstation tools
 

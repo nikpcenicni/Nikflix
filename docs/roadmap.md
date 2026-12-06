@@ -1,7 +1,7 @@
 # Roadmap
 
 <p class="lead">The state of the lab today, what was finished recently, and
-all the pending work in one list. Last updated 2026-12-05.</p>
+all the pending work in one list. Last updated 2026-12-06.</p>
 
 This page collects the open items from the other pages. The details stay
 on those pages: follow the links. For the long-term plan (production
@@ -21,8 +21,8 @@ cluster, Longhorn, backups), see [Future stack](future/index.md#roadmap).
 | Policy | <span class="pill wip">In progress</span> | Kyverno: 1 policy enforced, 2 in audit mode |
 | Identity (authentik 2026.11) | <span class="pill ok">Done</span> | 51 users migrated from the legacy authentik. Every app restricted to groups. App list grouped (Media, Admin, Apps); lab apps hidden on `auth.nikflix.ca`. Single-page login, password reset by email, pcenicni.dev and Nikflix branding |
 | Jellyfin logins | <span class="pill ok">Done</span> | Jellyfin's LDAP plugin uses the cluster's LDAP outpost (`ldaps://ldap.lab.pcenicni.dev:636`, LAN only) |
-| Public access | <span class="pill wip">In progress</span> | `nikflix.ca` (Jellyfin), `auth`, `help`, `request`, `rewind`, `notify` and `inotify.nikflix.ca` through Nginx Proxy Manager in the DMZ. The old `jellyfin.pcenicni.ca` still works as an alias. Legacy services still on `*.pcenicni.ca` |
-| Media stack | <span class="pill wip">In progress</span> | Sonarr, Radarr and Bazarr (each with an anime instance), Prowlarr, Profilarr, qBittorrent (VPN), SABnzbd, Seerr with the anime request router, Maintainerr, Tracearr and Rewindarr (both moved from the legacy stack 2026-12-05). Not downloading yet: no indexers, no Usenet provider |
+| Public access | <span class="pill wip">In progress</span> | `nikflix.ca` (Jellyfin), `auth`, `help`, `request`, `rewind`, `books`, `dash`, `news`, `notify` and `inotify.nikflix.ca` through Nginx Proxy Manager in the DMZ. `status.nikflix.ca` on a VPS. `pcenicni.ca`, `books.pcenicni.ca` and `rewind.pcenicni.ca` redirect to the new names. The old `jellyfin.pcenicni.ca` still works as an alias. Other legacy services still on `*.pcenicni.ca` |
+| Media stack | <span class="pill wip">In progress</span> | Sonarr, Radarr and Bazarr (each with an anime instance), Prowlarr, Profilarr, qBittorrent (VPN), SABnzbd, Seerr, Maintainerr, Tracearr and Rewindarr. Downloading since 2026-12-06: 13 indexers and 2 Usenet servers copied from the legacy stack, library imported. n8n routes and approves every request. Open: subtitle providers, and the legacy stack still writes to the same NAS |
 | Notifications | <span class="pill ok">Done</span> | Gotify at `notify.nikflix.ca` (authentik sign-in, iGotify for iPhones): Grafana alerts, ArgoCD, authentik, media apps, Proxmox, Help Desk and request updates |
 | Monitoring | <span class="pill ok">Done</span> | Prometheus, Grafana (SSO), alert rules to Gotify |
 | Network (UniFi) | <span class="pill wip">In progress</span> | VLANs, DHCP reservations and device names are correct. All VLANs are still in one firewall zone |
@@ -32,6 +32,23 @@ cluster, Longhorn, backups), see [Future stack](future/index.md#roadmap).
 ## Recently finished
 
 <div class="nf-timeline" markdown>
+
+<div class="step ok" markdown>
+### Media stack downloading <span class="pill ok">Done</span> { data-toc-label="Media stack downloading" }
+Download clients, Usenet servers and Prowlarr indexers copied from the
+legacy stack. The media apps run as the NAS `media` group (1004). Only
+the Dictionarry profiles: 1080p for series and older movies, 2160p
+Efficient for new and Criterion movies. Anime movies moved to Radarr
+(anime). n8n fixes blocked imports. See
+[Media stack settings](services/media-stack.md).
+</div>
+
+<div class="step ok" markdown>
+### Books, newsletter, dashboard and status page <span class="pill ok">Done</span> { data-toc-label="Books, newsletter, dashboard, status" }
+BookOrbit at `books.nikflix.ca` with the legacy data, listmonk at
+`news.nikflix.ca`, the users' dashboard at `dash.nikflix.ca`, and Gatus
+at `status.nikflix.ca` on a VPS. See [Services](services/index.md).
+</div>
 
 <div class="step ok" markdown>
 ### Documentation re-architecture <span class="pill ok">Done</span> { data-toc-label="Documentation re-architecture" }
@@ -78,8 +95,9 @@ Replaced ntfy on 2026-12-05.
 
 <div class="step ok" markdown>
 ### Anime instances and request routing <span class="pill ok">Done</span> { data-toc-label="Anime instances" }
-Sonarr, Radarr and Bazarr for anime. A CronJob moves pending anime
-requests in Seerr to the anime servers. English audio required, French
+Sonarr, Radarr and Bazarr for anime. The n8n workflow *Media: route and
+approve requests* puts each pending request on the anime or main server
+(it replaced a CronJob on 2026-12-06). English audio required, French
 second where possible. See [Media stack settings](services/media-stack.md).
 </div>
 
@@ -111,9 +129,7 @@ that access.
 |---|---|---|
 | Watch Jellyfin logins for 1–2 weeks (users who changed their password on the legacy authentik after 2026-12-05 use the old one or reset it) | — | [After the migration](operations/authentik-user-migration.md#after-the-migration) |
 | Then stop the legacy authentik on `auth1` | `auth1` access | [After the migration](operations/authentik-user-migration.md#after-the-migration) |
-| Delete the LDAPS port forward (WAN 636) and the unused `ldap` forward (WAN 386) | UniFi admin | [Known issues](reference/networking.md#known-issues-unifi-scan-2026-12-05) |
 | Tell users the new Jellyfin address `https://nikflix.ca`, and that passkeys must be registered again. Drafted as the listmonk campaign *Server move and new sign-in (Dec 31 - Jan 2)*, with the other new addresses and the 2026-12-31 to 2027-01-02 downtime | listmonk | [Newsletter](services/newsletter.md) |
-| Move Books to the cluster: deploy [BookOrbit](https://github.com/bookorbit/bookorbit) at `books.nikflix.ca`, with authentik sign-in (OIDC), to replace the legacy `books.pcenicni.ca` before the 2027-01-01 cutover. The cutover email already gives users the new address. Deployed, and the legacy data restored into it on 2026-12-06 (the legacy container is stopped). Still to do: the NPM proxy host, the Pi-hole record, and a redirect from `books.pcenicni.ca` | Nginx Proxy Manager, Pi-hole | [Books](services/books.md#still-to-do-by-hand) |
 | When `auth1` is retired, point the `auth.pcenicni.ca` NPM host (8) at Traefik (the redirect is ready). Decide on the legacy services with no cluster version (Gitea, AdventureLog, Bambuddy, Shelfmark, Aerofoil, Komodo), and delete the disabled NPM hosts | Nginx Proxy Manager | [Legacy names](reference/networking.md#legacy-names) |
 | After 30–60 days, remove the `jellyfin.pcenicni.ca` alias (check Nginx Proxy Manager logs first) | Nginx Proxy Manager | [Public cluster apps](reference/networking.md#public-cluster-apps-on-nikflixca) |
 | Decide what happens to the legacy Seerr (it still uses the old Jellyfin address) | — | — |
@@ -126,11 +142,8 @@ that access.
 | Item | Needs | Details |
 |---|---|---|
 | Move the legacy stack to the `media` user and group, or stop it (the NAS group, folder owners, share permissions and this cluster were done 2026-12-06; the legacy stack cannot write to the media folders until then) | Legacy stack | [Open items](services/media-stack.md#open-items) |
-| Add the Radarr (anime) root folder, and add *Radarr (anime)* to Seerr | Repo (after the NAS step) | [Open items](services/media-stack.md#open-items) |
-| Add indexers to Prowlarr | Indexer accounts | [Open items](services/media-stack.md#open-items) |
-| Add a Usenet provider to SABnzbd | Provider account | [Open items](services/media-stack.md#open-items) |
-| One NAS export for the parent of `torrents`, `usenet` and `media`, so imports are hardlinks | NAS | [Open items](services/media-stack.md#open-items) |
-| Import the anime series into Sonarr (anime) | Repo | [Open items](services/media-stack.md#open-items) |
+| Stop the legacy Sonarr and Radarr from managing the library (this cluster's instances imported it) | Legacy stack | [Sharing the NAS](services/media-stack-deployment.md#sharing-the-nas-with-another-media-stack) |
+| Delete the legacy folders on the NAS shares, after the legacy download clients stop | NAS | [Legacy folders](services/media-stack.md#legacy-folders) |
 | Subtitle providers in both Bazarr instances (the first searches send many *Subtitles* messages to Gotify) | Provider accounts | [Open items](services/media-stack.md#open-items) |
 
 ### 4. Network
@@ -138,8 +151,8 @@ that access.
 | Item | Needs | Details |
 |---|---|---|
 | Firewall zones and rules (today all VLANs are in one zone) | UniFi admin | [Migration from today's setup](reference/networking.md#migration-from-todays-unifi-setup) |
-| VLAN migration: IoT from 40 to 30, Guest on 40, household devices off VLAN 1 | UniFi admin | [Migration from today's setup](reference/networking.md#migration-from-todays-unifi-setup) |
-| Corosync VLAN 100 not routed; Pi-hole DNS on all networks; mDNS only on 20 and 30 | UniFi admin | [Known issues](reference/networking.md#known-issues-unifi-scan-2026-12-05) |
+| VLAN migration: Guest on 40, household devices off VLAN 1 (IoT moved to 30 on 2026-12-06; give Home Assistant a reservation and update the *IoT Only* network list) | UniFi admin | [Migration from today's setup](reference/networking.md#migration-from-todays-unifi-setup) |
+| Replace the `1.1.1.1` backup DNS with the two Pi-hole secondaries | Hardware, UniFi admin | [Known issues](reference/networking.md#known-issues-unifi-scan-2026-12-05) |
 | Wi-Fi: WPA3 transition mode, a guest SSID, printer to IoT | UniFi admin | [Known issues](reference/networking.md#known-issues-unifi-scan-2026-12-05) |
 | Delete about 15 stale DHCP reservations | UniFi admin | [Known issues](reference/networking.md#known-issues-unifi-scan-2026-12-05) |
 | Confirm which WAN uses gateway port 5 | UniFi admin | [Port map: open items](reference/port-map.md#open-items) |
@@ -150,7 +163,6 @@ that access.
 
 | Item | Needs | Details |
 |---|---|---|
-| Correct helium's RAM on the rack page (the node reports 15.5 GiB) | Hands on | [Port map: open items](reference/port-map.md#open-items) |
 | Record `mercury` (rack, hardware) and its VMs | Hands on | [Port map: open items](reference/port-map.md#open-items) |
 | Two Pi-hole secondaries (slots 3–4) with Nebula Sync | Hardware, UniFi | [Port map: open items](reference/port-map.md#open-items) |
 | k3s DMZ cluster (slots 5–8) and the `r1-services` PoE budget check | Hardware, UniFi | [Port map: open items](reference/port-map.md#open-items) |

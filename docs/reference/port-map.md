@@ -34,7 +34,7 @@ what is connected to it.</p>
 | 1 | Default | `192.168.1.0/24` | Switch uplinks, AP ports, gateway port 4, Pi-hole port |
 | 10 | Management | `192.168.10.0/24` | Node `nic1` (`r1-mgmt` ports 1-6) |
 | 20 | Primary | `192.168.20.0/24` | Household wired devices |
-| 40 | IOT | `192.168.40.0/24` | Home Assistant, one media device |
+| 30 | IOT | `192.168.30.0/24` | Home Assistant, one media device |
 | 50 | Internal | `192.168.50.0/24` | Mac mini (core port 1), `mercury` (gateway SFP+ 2) |
 | 60 | DMZ | `192.168.60.0/24` | None (tagged on `mercury`'s link) |
 | 100 | corosync | `10.10.100.0/24` | Node `nic0` (gateway ports 1-3) |
@@ -75,7 +75,7 @@ its default name.
 | Pi-hole | Raspberry Pi 5 (4 GB, PoE), LAN DNS | `192.168.1.127` (reserved) | Flex 2.5G 8 PoE port 2 | Rack 1, U4–U5, slot 2 |
 | Pi-hole secondary × 2 (planned) | Raspberry Pi 5 (2 GB, PoE), backup LAN DNS | TBD (VLAN 1) | Flex 2.5G 8 PoE ports 3, 4 | Rack 1, U4–U5, slots 3–4 |
 | k3s DMZ nodes × 4 (planned) | Raspberry Pi 5 (4 GB, PoE, microSD): 3 servers, 1 agent (slot 8, edge node). Reverse proxy and DMZ services | TBD (VLAN 60) | Flex 2.5G 8 PoE ports 5–8 | Rack 1, U4–U5, slots 5–8 |
-| Home Assistant | Raspberry Pi 4 (4 GB, PoE), home automation | `192.168.40.33` | Flex 2.5G 8 PoE port 1 | Rack 1, U4–U5, slot 1 |
+| Home Assistant | Raspberry Pi 4 (4 GB, PoE), home automation | `192.168.30.228` (DHCP) | Flex 2.5G 8 PoE port 1 | Rack 1, U4–U5, slot 1 |
 | Minisforum MS-03 | Target NAS host | - | Not connected | Rack 2, U3-U4 |
 
 VMs on `mercury` that the lab depends on: the OpenMediaVault NAS
@@ -176,7 +176,7 @@ neither.
 
 | Port | Connected device | Native VLAN | Tagged | Speed |
 |---|---|---|---|---|
-| 1 | Home Assistant (`192.168.40.33`) | 40 (IOT) | All | 1G |
+| 1 | Home Assistant (`192.168.30.228`) | 30 (IOT) | All | 1G |
 | 2 | Pi-hole (`192.168.1.127`) | 1 (Default) | All | 1G |
 | 4 | Free (port set to Internal) | 50 (Internal) | All | - |
 | 7 | Free | 1 (Default) | All | - |
@@ -208,7 +208,7 @@ See [Raspberry Pi hosts](../hardware/rack-1-compute.md#raspberry-pi-hosts).
 | 2 | `ap-livingroom` (U6+, PoE) | 1 (Default) | All | 1G |
 | 4 | Speaker | 20 (Primary) | All | 100M |
 | 5 | Game console | 20 (Primary) | All | 100M |
-| 6 | Media device | 40 (IOT) | All | 1G |
+| 6 | Media device | 30 (IOT) | All | 1G |
 | 7 | TV | 20 (Primary) | All | 100M |
 | 3, 8 | Free | 20 (Primary) | All | - |
 
@@ -221,7 +221,7 @@ See [Raspberry Pi hosts](../hardware/rack-1-compute.md#raspberry-pi-hosts).
       `r1-storage` at U8 (2026-12-05).
 - [ ] Confirm which WAN uses gateway port 5.
 - [ ] Fix the gaps in [Networking: Known issues](networking.md#known-issues-unifi-scan-2026-12-05),
-      including the **LDAPS internet forward that Jellyfin uses**.
+      (the LDAPS forward was deleted on 2026-12-06).
 - [ ] Decide where the `nic0` (corosync) ports of krypton, xenon, radon,
       and oganesson go: the gateway has no free 1G ports.
 - [x] Give `nic2` a job: the storage network, VLAN 110,
@@ -229,8 +229,8 @@ See [Raspberry Pi hosts](../hardware/rack-1-compute.md#raspberry-pi-hosts).
 - [x] Create the storage network in UniFi and move the `r1-storage` ports
       to it (2026-12-05). See [Set up the storage network](networking.md#set-up-the-storage-network).
 - [ ] Fix argon's `nic2` link: 1G, the others are 2.5G. Check the cable.
-- [ ] **helium RAM does not match.** The live node reports 15.5 GiB. Rack
-      1 lists U9 with one 8 GB module. Correct the rack page.
+- [x] helium RAM: one 16 GB module, like neon and argon (`dmidecode`,
+      2026-12-06). The rack page is corrected.
 - [ ] Record `mercury` (rack, hardware) and its VMs.
 - [x] Record the Pi-hole and Home Assistant hardware (2026-12-05). See
       [Raspberry Pi hosts](../hardware/rack-1-compute.md#raspberry-pi-hosts).
@@ -245,8 +245,8 @@ See [Raspberry Pi hosts](../hardware/rack-1-compute.md#raspberry-pi-hosts).
 - [ ] Check the `r1-services` PoE budget in UniFi. The planned load is
       seven Raspberry Pi 5 boards and one Raspberry Pi 4.
 - [ ] Follow the [VLAN migration](networking.md#migration-from-todays-unifi-setup):
-      IoT from 40 to 30, Guest on 40, household devices off VLAN 1, then
-      the firewall zones.
+      IoT on 30 (done 2026-12-06), Guest on 40, household devices off
+      VLAN 1, then the firewall zones.
 - [ ] **Delete the Pangolin `*.pcenicni.dev` wildcard CNAME** in
       Cloudflare. A dangling wildcard allows a subdomain takeover.
 - [x] **Publish `auth`, `help` and `request.nikflix.ca`** (2026-12-05, see

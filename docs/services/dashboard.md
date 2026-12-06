@@ -53,5 +53,4 @@ public `nikflix.ca` apps that every user may open.
 ## Public name
 
 `dash.nikflix.ca`: NPM proxy host to `http://192.168.10.240:80`
-(WebSockets, Force SSL, HSTS, Let's Encrypt). The `*.nikflix.ca` wildcard
-covers the DNS name.
+(WebSockets, Force SSL, HSTS, Let's Encrypt). DNS: a Cloudflare `CNAME` record to `nikflix.ca` (DNS only).

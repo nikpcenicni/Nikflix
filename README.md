@@ -36,6 +36,8 @@ The site source is in [`docs/`](docs). It publishes from `main` through
 | [`terraform/`](terraform) | Production VM definitions (scaffold, not applied) |
 | [`argocd/`](argocd) | App-of-apps tree: `bootstrap/`, `shared/`, `dev/`, `prod/` |
 | [`docs/`](docs) | Documentation site: build guide, disaster recovery, networking, architecture |
+| [`scripts/`](scripts) | Helper scripts: docs stack map, n8n workflows, authentik and Help Desk setup, media cleanup analysis |
+| [`vps/status/`](vps/status) | The status page (Gatus + Caddy) on the VPS, deployed with Ansible |
 
 ## Build order
 
@@ -62,7 +64,10 @@ the full commands and checks for each step.
   Maintainerr, Tracearr, Rewindarr. Jellyfin runs on a Mac Mini outside
   the cluster.
 - **User services:** Help Desk (Frappe Helpdesk), Gotify notifications,
-  n8n for request approvals. Users reach them on `nikflix.ca`.
+  Books (BookOrbit), email announcements (listmonk), and a users'
+  dashboard. Users reach them on `nikflix.ca`. n8n carries out Help Desk
+  requests and routes Seerr requests. A status page (Gatus) runs on a VPS
+  outside the home network.
 - **Other:** Homepage, Vikunja, OpenGym.
 
 The [applications reference](https://pcenicni.dev/Nikflix/current/apps/)

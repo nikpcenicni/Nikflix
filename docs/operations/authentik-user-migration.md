@@ -12,7 +12,7 @@ into the cluster's authentik on 2026-12-05, and how to do it again.</p>
 
 The legacy authentik still runs, but nothing should use it: since
 2026-12-05 Jellyfin signs in through this authentik's LDAP outpost. Its
-LDAPS port forward is still open (see [Networking: Known issues](../reference/networking.md#known-issues-unifi-scan-2026-12-05)).
+LDAPS port forward was deleted on 2026-12-06.
 
 ## Result
 
@@ -162,5 +162,5 @@ lockouts. The SSH log on `auth1` (`journalctl -u ssh`) shows each attempt.
 - Done 2026-12-05: Jellyfin signs in through the
   [Jellyfin LDAP outpost](../services/identity.md#jellyfin-ldap)
   on this authentik. After one to two weeks without problems, retire the
-  legacy authentik and remove its LDAPS port forward.
+  legacy authentik (its LDAPS port forward is already deleted).
 - Tell users that passkeys must be registered again.

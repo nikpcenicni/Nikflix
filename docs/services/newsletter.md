@@ -116,7 +116,7 @@ These steps are outside the repository. Do them one time:
 - **Pi-hole:** add a local DNS record for `news.nikflix.ca` to
   `192.168.60.20`.
 
-The Cloudflare wildcard `*.nikflix.ca` already covers the DNS name.
+DNS: a Cloudflare `CNAME` record to `nikflix.ca` (DNS only). `nikflix.ca` has no wildcard since 2026-12-06.
 
 ## Troubleshooting
 

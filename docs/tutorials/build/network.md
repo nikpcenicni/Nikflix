@@ -1,9 +1,9 @@
 # 1. Network
 
-This step creates the two node networks and sets the switch ports.
+This step creates the three node networks and sets the switch ports.
 Ansible assumes this step is complete. It does not configure switches.
 
-Each node has two cluster NICs, each on its own switch. In this lab:
+Each node has three NICs. Each NIC is on its own switch and carries one native VLAN. In this lab:
 
 | NIC | Connects to | Native VLAN | Carries |
 |---|---|---|---|
@@ -19,7 +19,7 @@ Each node has two cluster NICs, each on its own switch. In this lab:
     | Name | VLAN ID | Subnet | DHCP |
     |---|---|---|---|
     | Management | 10 | `192.168.10.0/24` | On, pool `.130`-`.159` only (turn off *Auto-Scale Network* to edit it). This keeps the nodes, VMs, API address and MetalLB pool outside the pool |
-    | Corosync | 100 | `10.10.100.0/24` | Off |
+    | Corosync | 100 | `10.10.100.0/24` | Off. Router: *Third-party Gateway* (VLAN only, not routed). Create it this way from the start: an existing network that you change keeps its subnet |
     | storage | 110 | `10.10.110.0/24` | Off. Router: *Third-party Gateway* (VLAN only, not routed) |
 
 2. Set the native VLAN of each node-facing port, as in the
@@ -30,8 +30,9 @@ Each node has two cluster NICs, each on its own switch. In this lab:
     - `nic2` ports → native VLAN **110**, tagged VLANs **Block All**.
 
 3. Cable each node: `nic0` (1GbE onboard) to a corosync port, `nic1`
-   (2.5GbE M.2) to the management switch. Use the same port number for
-   the Nth node on each switch.
+   (2.5GbE M.2) to the management switch, and `nic2` (USB 2.5GbE) to the
+   storage switch. Use the same port number for the Nth node on each
+   switch.
 
 4. Record each cable on the rack page (see
    [Racks](../../hardware/README.md)), and the native VLAN of each port in
@@ -56,5 +57,5 @@ ping -c1 192.168.10.10 && ping -c1 192.168.10.20 && ping -c1 192.168.10.30
 
 !!! note "Change for your lab"
     VLAN IDs and subnets are in `ansible/inventory/group_vars/all.yml`
-    (`pve_corosync_vlan`) and
+    (`pve_corosync_vlan`, `pve_storage_vlan`) and
     `ansible/inventory/host_vars/*.yml`.

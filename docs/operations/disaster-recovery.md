@@ -24,6 +24,8 @@ uses.
 | authentik `akadmin` password | Password manager | Reset with `ak create_recovery_key` in the authentik worker pod |
 | Help Desk knowledge base export (`helpdesk-kb-<date>.json`) | Your workstation, after each article change | Every user guide must be written again. See [Export the articles](../services/help-desk.md#export-the-articles) |
 | NAS data (media library) | NAS | Not recoverable from this repository |
+| Hand-set network records: Nginx Proxy Manager proxy hosts, Pi-hole local records and wildcard, UniFi DHCP reservations and port forwards | NPM, Pi-hole, UniFi | Set them again from [Networking](../reference/networking.md). Back up the NPM and Pi-hole settings (both have an export) |
+| `~/.ssh/id_ed25519` (status VPS) | Workstation | Use the VPS provider's console to add a new key |
 
 !!! danger "Application data is not backed up by this repository"
     Every app (authentik's PostgreSQL, the *arr databases, Vikunja,
@@ -32,7 +34,10 @@ uses.
     If you lose a VM disk, you lose that data. Longhorn and its S3
     backups are planned but not built. Until then, back up the
     important apps' own exports (for example Sonarr/Radarr
-    *System → Backup*) to the NAS. The media apps' settings are recorded
+    *System → Backup*) to the NAS. Harbor's registry is on `local-path`
+    too: the Tracearr image exists only there, so after a loss make it
+    again with `scripts/registry/strip_volumes.py` (see
+    [Tracearr: Upgrade](../services/media-stack.md#upgrade)). The media apps' settings are recorded
     in [Media stack settings](../services/media-stack.md), with the order to set them
     up again. The Help Desk settings that are not in git are listed in
     [Help Desk](../services/help-desk.md#settings-that-are-not-in-git).
@@ -65,7 +70,10 @@ The cluster keeps running with two of three control-plane nodes.
 3. Apply the saved config with its patch, as in
    [step 4.3](../tutorials/build/talos.md#procedure). **Do not run `talosctl bootstrap`.**
    The node joins the existing etcd.
-4. Pods that used `local-path` volumes on that node start with empty
+4. The new VM has a new MAC address. Update its fixed-IP reservation in
+   UniFi, or the node gets a new address (for `talos-dev-cp-helium`,
+   `192.168.10.160` is the API endpoint).
+5. Pods that used `local-path` volumes on that node start with empty
    data. Restore their data from the app's own backup.
 
 ## B. Replace one Proxmox node
@@ -79,7 +87,8 @@ The Proxmox cluster keeps quorum with two of three nodes.
    `50-pmx-nic0.link` or `50-pmx-nic1.link` does not match the right NIC
    (`nic0` = 1GbE onboard, `nic1` = 2.5GbE M.2), set
    `pve_nic_mac_overrides` in `ansible/inventory/host_vars/<name>.yml`
-   and reboot after the network stage.
+   and reboot after the network stage. Always set the new MAC of the USB
+   adapter for `nic2` there.
 4. Remove the old host key: `ssh-keygen -R 192.168.10.<x>`.
 5. Run Ansible against only the new node, then join it:
 
@@ -128,14 +137,22 @@ changes:
 
 ## E. Network replacement
 
-1. Re-create VLANs 10, 80, and 100 with the same subnets
+1. Re-create VLANs 10, 100 and 110 (and the other networks) with the
+   same subnets (100 and 110 as VLAN-only networks, with no gateway) and the VLAN 10 DHCP pool `.130`-`.159`
    ([VLANs](../reference/networking.md#vlans)).
-2. Set every node-facing port to the **native** VLAN in the
+2. Re-create the fixed-IP reservations of the Talos VMs
+   ([Talos VMs](../reference/networking.md#talos-vms-development-cluster)).
+   `192.168.10.160` must go to `talos-dev-cp-helium`.
+3. Set every node-facing port to the **native** VLAN in the
    [port map](../reference/networking.md#per-node-cabling). Tagged ports
    do not work.
-3. Re-add the Pi-hole wildcard
-   `address=/.lab.pcenicni.dev/192.168.10.240`.
-4. Check corosync on a node: `pvecm status` shows `Quorate: Yes` and
+4. Re-add the Pi-hole wildcard
+   `address=/.lab.pcenicni.dev/192.168.10.240`, and the Pi-hole local
+   records for the public names.
+5. Re-add the port forwards (WAN 80 and 443 to Nginx Proxy Manager,
+   TCP/UDP 51820 to `192.168.10.244`). See
+   [Inbound from the internet](../reference/networking.md#inbound-from-the-internet).
+6. Check corosync on a node: `pvecm status` shows `Quorate: Yes` and
    both links up (`corosync-cfgtool -s`).
 
 ## Terraform state is lost
@@ -161,7 +178,7 @@ Do this drill twice a year. A recovery plan that nobody tested does not
 work.
 
 - [ ] Decrypt one secret with the saved key: `SOPS_AGE_KEY_FILE=<saved> sops -d argocd/dev/manifests/secrets/pihole.yaml`
-- [ ] `talosctl --talosconfig <saved> -n 192.168.10.121 version` works
+- [ ] `talosctl --talosconfig <saved> -n 192.168.10.160 version` works
 - [ ] `ssh -i <saved key> root@192.168.10.10 pvecm status` works
 - [ ] `terraform plan` in `development/terraform/` shows no changes
 - [ ] The NAS has an app backup newer than 7 days for each important app

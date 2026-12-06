@@ -7,10 +7,11 @@ of them. For the settings inside each app, see
 <a href="../../reference/architecture/media-stack/">media stack architecture</a>.</p>
 
 `seerr`, `sonarr`, `radarr`, `sonarr-anime`, `radarr-anime`, `prowlarr`,
-`qbittorrent`, `sabnzbd`, `bazarr`, `bazarr-anime`, and `profilarr` (all in the `media` namespace) are the Talos-side
-half of [docs/architecture/media-stack.md](../reference/architecture/media-stack.md).
+`qbittorrent`, `sabnzbd`, `bazarr`, `bazarr-anime`, `profilarr`,
+`maintainerr`, `tracearr` and `rewindarr` (all in the `media` namespace) are the Talos-side
+half of the [media stack architecture](../reference/architecture/media-stack.md).
 Jellyfin itself runs on a Mac Mini outside the cluster and outside this
-GitOps tree entirely - see that doc for why. All eleven Applications use the
+GitOps tree entirely - see that doc for why. All fourteen Applications use the
 generic [bjw-s/app-template](https://github.com/bjw-s-labs/helm-charts)
 chart, since none of these images ship an official Helm chart.
 
@@ -46,43 +47,28 @@ mappings).
 | `/export/usenet` | `/data/usenet` | sabnzbd, sonarr, radarr, both anime instances |
 | `/export/media` | `/data/media` | sonarr, radarr, both anime instances, bazarr, bazarr-anime |
 
-```
-data
-├── torrents        (qBittorrent categories: tv, movies, music, books)
-│   ├── books  ├── movies  ├── music  └── tv
-├── usenet
-│   ├── incomplete
-│   └── complete    (SABnzbd categories: tv, movies, music, books)
-│       ├── books  ├── movies  ├── music  └── tv
-└── media           (shared library roots)
-    ├── books  ├── movies  ├── music  └── tv
-```
+The folder tree, the category folders and the reasons for separate
+shares are in
+[Media stack settings: Folders and download clients](media-stack.md#folders-and-download-clients).
 
-**Hardlinks need one NAS change.** The three shares are separate NFS
-exports, so an import is a full copy, not a hardlink. They all live
-under the same directory on the NAS (`/srv/mergerfs/Pool/Data`). Add an
-OMV shared folder + NFS export for that parent directory (e.g.
-`/export/data`, same client network and options as the others), then
-replace the three mounts in `sonarr`/`radarr`/`qbittorrent`/`sabnzbd`/
-`bazarr`-values.yaml with one `/data` mount (download clients can keep
-mounting only their subfolder). App settings stay as they are.
+**Copies, not hardlinks.** The three shares are separate NFS exports,
+so an import is a full copy, not a hardlink. This is on purpose: Sonarr
+and Radarr copy each download into `/data/media`, then remove the
+download (torrents do not seed). See
+[Copies, not hardlinks](media-stack.md#copies-not-hardlinks).
 
-Sonarr and Radarr each mount all three, since either can import from
-either download client, then move the finished file into `/media` (see
-[media-stack.md's storage section](../reference/architecture/media-stack.md#storage-shared-nas-library)
-for why the design moves completed downloads into the library instead of
-hardlinking them). Sonarr's and Radarr's root folders are the shared
-library: `/data/media/tv` and `/data/media/movies`. `192.168.10.0/24` (the Talos VMs'
-actual network) is already permitted on all three exports per
-`/etc/exports` on the NAS - confirm against that file directly if a mount
-ever fails unexpectedly.
+Sonarr's and Radarr's root folders are the shared library:
+`/data/media/tv` and `/data/media/movies` (and `/data/media/anime`,
+`/data/media/movies-anime` for the anime instances). `192.168.10.0/24`
+(the Talos VMs' network) is permitted on all three exports in
+`/etc/exports` on the NAS. Check that file if a mount fails.
 
-`PUID`/`PGID` on every container are `1004`/`100` today: the NAS's
-`media` account and the shared `users` group. `UMASK=002` keeps new files
-group-writable. The target is a dedicated `media` group (`1004`), used by
-this stack and the legacy stack. The OpenMediaVault steps (create the user
-and group, fix ownership, change `PGID`, move the legacy stack) are in
+`PUID`/`PGID` on every media container that writes to the NAS are
+`1004`/`1004` (the NAS's `media` user and group) since 2026-12-06.
+`UMASK=002` keeps new files group-writable. The OpenMediaVault steps and
+the open step for the legacy stack are in
 [Media stack settings: NAS user and group](media-stack.md#nas-user-and-group).
+Rewindarr does not use the NAS and keeps `1000`/`100`.
 
 ## Sharing the NAS with another media stack
 
@@ -90,11 +76,10 @@ Another media stack (outside this cluster) also downloads into these
 shares and manages the existing library. Both stacks use the same TRaSH
 folders. Things to know:
 
-- Dev's Sonarr/Radarr use the shared library roots but have **not**
-  imported the existing shows/movies (793 and 2,542 unmapped folders on
-  2026-12-04). Importing hands dev control of those files (renames,
-  upgrades, deletes - and Maintainerr's rules), so only do it once the
-  other stack stops managing them.
+- This cluster's Sonarr and Radarr have imported the existing library
+  (526 series and 1,905 movies on 2026-12-06), so they now rename,
+  upgrade and delete those files. Stop the legacy Sonarr and Radarr, or
+  set them to not touch the files, so the two stacks do not fight.
 - The other stack's SABnzbd uses `usenet/completed`; dev uses
   `usenet/complete` per the TRaSH layout.
 
@@ -103,14 +88,14 @@ in git:
 
 | App | Setting |
 |---|---|
-| qBittorrent | default save path `/data/torrents`, automatic torrent management on, categories `tv`/`movies`/`music`/`books` |
+| qBittorrent | default save path `/data/torrents`, automatic torrent management on, categories `tv`, `movies`, `tv-anime` (saves to `torrents/tv`), `movies-anime` (saves to `torrents/movies`), plus the legacy `music`, `books` and `prowlarr` |
 | SABnzbd | `/data/usenet/incomplete`, `/data/usenet/complete`, categories `tv`/`movies`/`music`/`books` |
 | Sonarr / Radarr | root `/data/media/tv` / `/data/media/movies`; qBittorrent + SABnzbd download clients, category `tv` / `movies` |
 | Seerr | Sonarr/Radarr servers defaulting to those roots, profile 1080p Balanced |
 | Sonarr naming (TRaSH, Plex/Emby id style - matches the existing library) | series `{Series TitleYear} {tvdb-{TvdbId}}`, `Season {season:00}`, standard/daily/anime episode formats from TRaSH (anime: absolute number, bit depth, audio languages), multi-episode *Prefixed Range*, smart colon replacement |
 | Radarr naming (TRaSH) | folder `{Movie CleanTitle} ({Release Year}) {tmdb-{TmdbId}}`, file with `{tmdb-}`, `{edition-}`, custom formats, quality, HDR, audio, codec, release group |
-| Sonarr / Radarr media management | rename on, import extra files (`srt`), propers/repacks *Do not prefer* (custom formats decide), hardlinks preferred (copies until the single `/data` export exists) |
-| Anime roots | Sonarr `/data/media/anime`. Radarr `/data/media/movies-anime` is **not added yet**: the NAS folder is `root:root 755`. Fixed by the [NAS user and group](media-stack.md#nas-user-and-group) steps; then add the root folder |
+| Sonarr / Radarr media management | rename on, import extra files (`srt`), propers/repacks *Do not prefer* (custom formats decide), *Use Hardlinks instead of Copy* off (see [Copies, not hardlinks](media-stack.md#copies-not-hardlinks)) |
+| Anime roots | Sonarr (anime) `/data/media/anime`, Radarr (anime) `/data/media/movies-anime` |
 
 ### Download client settings
 
@@ -257,7 +242,7 @@ the Prowlarr indexers were copied from the legacy stack on 2026-12-06 (see
   `192.168.50.110`) on 2026-12-05. See
   [Media stack settings: Tracearr](media-stack.md#tracearr).
   - `tracearr.lab.pcenicni.dev`, LAN only, authentik forward-auth (Lab
-    Admins) plus Tracearr's own login. Other users get Rewinderr, not
+    Admins) plus Tracearr's own login. Other users get Rewindarr, not
     Tracearr.
   - Image: `registry.lab.pcenicni.dev/library/tracearr:supervised-3.2.1-novolumes`,
     a copy of the upstream `supervised-3.2.1` with its four `VOLUME`
@@ -277,9 +262,9 @@ the Prowlarr indexers were copied from the legacy stack on 2026-12-06 (see
   - Seerr: this cluster's (`http://seerr.media.svc.cluster.local:5055`,
     API key from Seerr's Settings > General). Changed from the other
     stack's Seerr on 2026-12-05.
-  - Sonarr/Radarr: this cluster's (`Sonarr (dev)`, `Radarr (dev)`, in-cluster
-    Service URLs). They manage none of the Nikflix library, so any
-    Sonarr/Radarr action would find nothing to act on.
+  - Sonarr/Radarr: this cluster's main instances (in-cluster Service
+    URLs). They own the imported library, so a rule action that deletes
+    goes through them.
   - Rules, all **review only** (action *Do nothing*, Jellyfin conditions
     only, collections not shown on the home screen):
     - *Movies not watched in a year* - added > 365 days ago and never
@@ -300,8 +285,8 @@ the Prowlarr indexers were copied from the legacy stack on 2026-12-06 (see
   `sabnzbd.media.svc.cluster.local:8080`.
 - **Bazarr** - connect Bazarr to Sonarr and Radarr, through Bazarr's own
   Settings page.
-- **Seerr** - connect Seerr to Sonarr and Radarr, and to
-  Jellyfin on the Mac Mini (point it at the SMB library share).
+- **Seerr** - connect Seerr to the four Sonarr and Radarr servers, and to
+  Jellyfin at `https://nikflix.ca` (port 443, SSL).
   Seerr's first-run flow needs an interactive admin account (Plex
   OAuth or a local user), so a scripted bootstrap could never cover this
   app.
@@ -362,7 +347,8 @@ sops argocd/dev/manifests/secrets/authentik-outpost-media-token.yaml
 ```
 
 CAUTION: `!KeyOf` inside a list item (e.g. `providers: [!KeyOf some-id]`)
-hits a real bug in authentik 2026.5.6's blueprint importer - it crashes
+hit a real bug in authentik 2026.5.6's blueprint importer (the version
+in use when this was written) - it crashes
 trying to *log* the resulting `EntryInvalidError` instead of reporting it
 cleanly, which makes the failure look like nothing in both the admin UI
 and the worker's logs. Use `!Find` (a live DB lookup by field match)

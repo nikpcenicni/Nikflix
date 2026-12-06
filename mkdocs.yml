@@ -127,6 +127,7 @@ nav:
       - Help Desk: services/help-desk.md
       - Help Desk requests: services/help-desk-requests.md
       - Notifications (Gotify): services/notifications.md
+      - Automation (n8n): services/automation.md
       - Newsletter (listmonk): services/newsletter.md
       - Books (BookOrbit): services/books.md
       - Status page (Gatus): services/status.md

@@ -116,21 +116,24 @@ dedicated VLAN at that time. Do not pre-isolate the traffic for a load
 that does not exist yet.
 
 `talosctl` and `kubectl` access, and the Kubernetes API endpoint, all
-live on this same VLAN 10 range. Longhorn traffic uses it too. See
+live on this same VLAN 10 range. Longhorn traffic uses it too, until
+the VMs join the storage network (VLAN 110). See
 [Storage](#storage-longhorn-on-dedicated-per-node-ssds).
 
 ## Storage: Longhorn on dedicated per-node SSDs
 
 Kubernetes persistent storage uses Longhorn, replicated across all seven
 VMs. This includes the control-plane nodes, not just the four workers.
-Replication runs over VLAN 10, on each node's 2.5GbE `nic1`. The
-Proxmox nodes have two NICs, and the 1GbE NIC is reserved for corosync
-(see [proxmox.md](proxmox.md#per-node-network-layout)). So Longhorn
-shares the 2.5GbE link with management, API, and pod traffic.
-Replication and rebuild traffic can be bursty. If it competes with the
-Kubernetes API and etcd, limit Longhorn's rebuild concurrency, or add a
-faster NIC. An earlier design used a separate storage network on VLAN 80
-and a third NIC per node. That design is retired.
+Each Proxmox node has three NICs (see
+[proxmox.md](proxmox.md#per-node-network-layout)): corosync on the 1GbE
+`nic0`, management and the VMs on the 2.5GbE `nic1`, and the storage
+network (VLAN 110) on the USB 2.5GbE `nic2`. Longhorn replication goes on
+VLAN 110 when the VMs join it (`nic2` then becomes a bridge, `vmbr1`).
+Until then, replication shares `nic1` (VLAN 10) with management, API,
+and pod traffic. Replication and rebuild traffic can be bursty. If it
+competes with the Kubernetes API and etcd, limit Longhorn's rebuild
+concurrency. See
+[Networking: Storage traffic and the NAS](../networking.md#storage-traffic-and-the-nas).
 
 Every node gets a dedicated SSD, separate from the Proxmox boot /
 local-lvm disk and the 32 GiB Talos boot disk. Longhorn receives this
@@ -237,7 +240,7 @@ described above.
 | cert-manager | Issues and renews TLS certificates used by Traefik | No (no UI) | No |
 | Authentik | Single sign-on (SSO) and identity provider for the platform UIs | Yes (UI) | Yes — PostgreSQL data |
 | MetalLB | Assigns LoadBalancer IP addresses to in-cluster services, such as Traefik | No (no UI) | No |
-| external-dns | Creates and updates Domain Name System (DNS) records for Ingress hosts automatically | No (no UI) | No |
+| external-dns | Creates and updates Domain Name System (DNS) records for Ingress hosts automatically. Removed from the development cluster: a Pi-hole wildcard covers the lab names (see [Networking: DNS](../networking.md#the-pi-hole-wildcard-and-external-dns)) | No (no UI) | No |
 | Prometheus | Scrapes and stores cluster + workload metrics | Optional (usually queried via Grafana instead) | Yes |
 | Loki | Aggregates logs shipped from a per-node collector | No (queried via Grafana) | Yes |
 | Grafana | Dashboards querying Prometheus (metrics) and Loki (logs) | Yes (UI) | Yes — dashboard/config state |

@@ -89,5 +89,5 @@ and run the playbook. To make a new Gotify token, create the application
 ## DNS
 
 `status.nikflix.ca`: Cloudflare `A` record to `104.129.28.176`, **DNS
-only**, set by hand. It overrides the `*.nikflix.ca` wildcard, which points
-at the home WAN.
+only**, set by hand. The other `nikflix.ca` names are CNAMEs to the apex
+(the home WAN). There is no `*.nikflix.ca` wildcard.

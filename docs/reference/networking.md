@@ -17,25 +17,45 @@ why the cluster network has this design.
 ## VLANs
 
 These are the networks configured in UniFi today (VLAN 110 since
-2026-12-05).
+2026-12-05; IoT moved to VLAN 30 and mDNS narrowed on 2026-12-06).
 
 | VLAN | UniFi name | Subnet | DHCP pool | DNS handed out | mDNS | Carries |
 |---|---|---|---|---|---|---|
-| 1 | Default | `192.168.1.0/24` | `.6`-`.254` | Gateway | On | UniFi devices, Pi-hole `192.168.1.127` |
-| 10 | Management | `192.168.10.0/24` | `.130`-`.159` | Gateway | Off | Proxmox hosts (`nic1`), Talos VMs, Kubernetes, MetalLB, storage traffic, corosync `link1` |
-| 20 | Primary | `192.168.20.0/24` | `.6`-`.254` | Gateway | On | Household computers, phones, TVs |
-| 40 | IOT | `192.168.40.0/24` | `.6`-`.100` | Gateway | On | Smart-home devices, Home Assistant `192.168.40.33` |
+| 1 | Default | `192.168.1.0/24` | `.6`-`.254` | Pi-hole, then `1.1.1.1` | Off | UniFi devices, Pi-hole `192.168.1.127` |
+| 10 | Management | `192.168.10.0/24` | `.130`-`.159` | Pi-hole, then `1.1.1.1` | Off | Proxmox hosts (`nic1`), Talos VMs, Kubernetes, MetalLB, storage traffic, corosync `link1` |
+| 20 | Primary | `192.168.20.0/24` | `.6`-`.254` | Pi-hole, then `1.1.1.1` | On | Household computers, phones, TVs |
+| 30 | IOT | `192.168.30.0/24` | `.100`-`.254` | Pi-hole, then `1.1.1.1` | On | Smart-home devices, Home Assistant (`192.168.30.228`, DHCP) |
 | 50 | Internal | `192.168.50.0/24` | `.6`-`.95` | Pi-hole, then `1.1.1.1`; domain `lab.pcenicni.dev` | Off | Servers outside the cluster: the `mercury` Proxmox host and its VMs (OMV NAS, legacy authentik, legacy media stack), Mac mini |
-| 60 | DMZ | `192.168.60.0/24` | `.6`-`.254` | Pi-hole | On | Nginx Proxy Manager `192.168.60.20` (public reverse proxy) |
-| 100 | corosync | `10.10.100.0/24` | DHCP off | - | Off | Proxmox cluster heartbeat (`link0`, `nic0`) |
+| 60 | DMZ | `192.168.60.0/24` | `.6`-`.254` | Pi-hole, then `1.1.1.1` | Off | Nginx Proxy Manager `192.168.60.20` (public reverse proxy) |
+| 100 | corosync | `10.10.100.0/24` (set on the hosts) | VLAN only: no gateway, no DHCP | - | Off | Proxmox cluster heartbeat (`link0`, `nic0`). Not routed since 2026-12-06 |
 | 110 | storage | `10.10.110.0/24` (set on the hosts) | VLAN only: no gateway, no DHCP | - | - | Storage traffic between the Proxmox hosts (`nic2`). See [Set up the storage network](#set-up-the-storage-network) |
 
-- There is no VLAN 30 and no guest network. VLAN 80 (storage) is
-  deleted.
+- VLAN 40 is free (the IoT network moved to VLAN 30 on 2026-12-06) and
+  there is no guest network yet. VLAN 80 (storage) is deleted.
+- mDNS: the gateway's mDNS proxy covers only Primary (20) and IOT (30)
+  (*Settings → Networks → Gateway mDNS Proxy*, Custom).
 - *Auto-Scale Network* is off for Management (VLAN 10), IOT and Internal,
   so their DHCP ranges can be edited. It is on for the other networks.
-- Every network has internet access on, corosync included, and every
-  network except storage (VLAN only) has a gateway address at `.1`.
+- Every network has internet access on and a gateway address at `.1`,
+  except corosync and storage. Both are VLAN-only networks (UniFi Router
+  setting *Third-party Gateway*): not routed, so no other VLAN can reach
+  them.
+- DNS: every network with DHCP hands out Pi-hole first and `1.1.1.1` as
+  the backup (since 2026-12-06), until the two Pi-hole secondaries exist.
+  Clients do not use the second server only as a fallback: some lookups
+  go to `1.1.1.1` while Pi-hole is up. Those lookups skip ad-blocking,
+  cannot resolve `*.lab.pcenicni.dev`, and get the WAN IP for the
+  `nikflix.ca` names.
+
+!!! danger "Domain name: only Internal has `lab.pcenicni.dev`"
+    The network's *Domain Name* becomes the clients' DNS search domain.
+    Pi-hole answers every `*.lab.pcenicni.dev` name with Traefik
+    (`192.168.10.240`). Never set `lab.pcenicni.dev` on Management
+    (VLAN 10): Kubernetes copies the nodes' search domains into every pod,
+    and pods try the search domains first, so `api.github.com` would
+    resolve to Traefik and pods would lose their internet access. Leave the
+    domain empty on every network except Internal (50). If you want
+    device names, use `home.arpa` with conditional forwarding in Pi-hole.
 - Two WAN connections: **Ebox** (PPPoE, primary) and **Internet 2**
   (DHCP).
 
@@ -54,7 +74,7 @@ the SSIDs.
 | SSID | Network | Security | Bands |
 |---|---|---|---|
 | Household SSID | Primary (20) | WPA2 | 2.4 and 5 GHz |
-| IoT SSID | IOT (40) | WPA2 | 2.4 GHz |
+| IoT SSID | IOT (30) | WPA2 | 2.4 GHz |
 | Printer SSID (hidden) | Internal (50) | WPA2 | 2.4 GHz |
 
 ### Networks per node
@@ -115,7 +135,7 @@ not, and the UniFi gateway answers NXDOMAIN (it has one lab record,
 | VPN | Clients | DNS the clients use | What makes lab names work |
 |---|---|---|---|
 | UniFi Teleport (WiFiman app) | `192.168.3.0/24`, "Vpn" zone (allowed to Internal) | The gateway | A gateway DNS record of type *Forward Domain*: `lab.pcenicni.dev` → `192.168.1.127` |
-| WireGuard (wg-easy, `wg.lab.pcenicni.dev`) | `10.8.0.0/24`, NAT to the node's address | The Pi-hole (`WG_DEFAULT_DNS`) | Nothing else. Download the config again after a DNS change |
+| WireGuard (wg-easy, `wg.lab.pcenicni.dev`) | `10.8.0.0/24`, NAT to the node's address | The Pi-hole (`WG_DEFAULT_DNS`) | Nothing else. Download the config again after a DNS change. The port forward exists, and a peer connected on 2026-12-05 |
 
 Port forwards on the gateway:
 
@@ -123,8 +143,7 @@ Port forwards on the gateway:
 |---|---|---|---|---|
 | http | TCP | 80 | `192.168.60.20:80` (Nginx Proxy Manager) | On |
 | https | TCP | 443 | `192.168.60.20:443` (Nginx Proxy Manager) | On |
-| ldaps | TCP/UDP | 636 | `192.168.50.190:636` (legacy authentik LDAP outpost) | On: Jellyfin needs it (see [Known issues](#known-issues-unifi-scan-2026-12-05)) |
-| ldap | TCP/UDP | 386 | `192.168.50.190:386` | Off |
+| Wireguard | TCP/UDP | 51820 | `192.168.10.244:51820` (wg-easy) | On |
 
 ## VLAN layout
 
@@ -153,11 +172,13 @@ is the DHCP pool. VLAN 10 keeps its own pool (`.130`-`.159`, see
 VLAN 10 and VLAN 100 do not change: renumbering them means new addresses
 for the whole cluster. Do the steps in this order:
 
-1. **Create VLAN 30 (IoT)**, `192.168.30.0/24`. Point the IoT SSID at it.
-   Devices on DHCP move on their next lease. Update any DHCP reservations
-   and any IP addresses that Home Assistant or other integrations use.
-2. **Delete the old IoT network (VLAN 40)** when no device is left on it.
-   Then **create VLAN 40 (Guest)**, `192.168.40.0/24`, with UniFi guest
+1. **Move IoT to VLAN 30**, `192.168.30.0/24`. Done 2026-12-06: the
+   existing IOT network was changed to VLAN 30 and the new subnet. Wi-Fi
+   devices move on their next DHCP lease (up to a day). Home Assistant
+   is on `192.168.30.228` by DHCP: give it a fixed-IP reservation below
+   `.100` (for example `.33`), and update the IP addresses that its
+   integrations and the *IoT Only* network list use.
+2. **Create VLAN 40 (Guest)**, `192.168.40.0/24`, with UniFi guest
    isolation and a guest SSID.
 3. **Move household devices off VLAN 1.** Set the switch port profiles of
    wired household devices to Primary (VLAN 20). Keep UniFi devices and
@@ -276,10 +297,10 @@ UniFi can show `.244` against a Talos worker's MAC address.
 | Pi-hole (primary) | `192.168.1.127` (reserved) | Flex 2.5G 8 PoE, port 2 | LAN DNS. Holds the `*.lab.pcenicni.dev` → `192.168.10.240` wildcard. Raspberry Pi 5, 4 GB, PoE |
 | `mercury` (Proxmox host) | `192.168.50.100` | Cloud Gateway Fiber, SFP+ 2 (10G) | Runs the servers outside the cluster: the OMV NAS, legacy authentik, the legacy media stack, Nginx Proxy Manager, and others |
 | Interim NAS (OpenMediaVault VM) | `192.168.50.105` (reserved) | VM on `mercury` | NFS exports `/export/media`, `/export/torrents`, `/export/usenet` for the media stack |
-| Legacy authentik (`auth1`) | `192.168.50.190` | VM on `mercury` | Docker host for the legacy authentik and its LDAP outposts. Jellyfin signs in through it |
+| Legacy authentik (`auth1`) | `192.168.50.190` | VM on `mercury` | Docker host for the legacy authentik and its LDAP outposts. Legacy apps (Komodo) still sign in through it. Jellyfin does not since 2026-12-05 |
 | Nginx Proxy Manager | `192.168.60.20` (reserved) | VM on `mercury` | Public reverse proxy: WAN 80 and 443 go here |
 | Mac mini | `192.168.50.155` (reserved, VLAN 50) | Core switch port 1 (10G) | Runs Jellyfin outside the cluster |
-| Home Assistant | `192.168.40.33` (VLAN 40) | Flex 2.5G 8 PoE, port 1 | Home automation. Raspberry Pi 4, 4 GB, PoE |
+| Home Assistant | `192.168.30.228` (VLAN 30, DHCP; reservation to add) | Flex 2.5G 8 PoE, port 1 | Home automation. Raspberry Pi 4, 4 GB, PoE |
 | Pi-hole (secondary × 2, planned) | TBD (VLAN 1) | Flex 2.5G 8 PoE, ports 3 and 4 | Backup LAN DNS. Raspberry Pi 5, 2 GB, PoE. Settings copied from the primary with Nebula Sync |
 | k3s DMZ cluster (4 × Raspberry Pi 5 4 GB, planned) | TBD (VLAN 60), plus one proxy virtual IP | Flex 2.5G 8 PoE, ports 5–8 | Public reverse proxy and DMZ services. Replaces Nginx Proxy Manager |
 | Minisforum MS-03 ([Rack 2](../hardware/rack-2-nas.md)) | TBD (VLAN 10 planned) | Not connected yet | Target NAS: 24-bay SAS shelves through an LSI 9400-16e HBA |
@@ -307,6 +328,22 @@ UniFi (*Client Devices*, filter *Fixed IP*).
   tagged VLANs blocked.
 - The storage network (VLAN 110, VLAN only) exists, and the `r1-storage`
   ports carry only it, untagged.
+- The `ldaps` (WAN 636) and `ldap` (WAN 386) port forwards to the legacy
+  authentik are deleted (2026-12-06).
+- Corosync (VLAN 100) is VLAN-only, not routed (2026-12-06). The network
+  was deleted and created again: changing an existing network to
+  *Third-party Gateway* keeps its old subnet, and the gateway keeps
+  routing it. To do this again, move gateway ports 1-3 to the storage
+  network for a moment (the nodes still reach each other there), delete
+  and recreate the network as VLAN-only, VLAN 100, then move the ports
+  back.
+- Every network hands out Pi-hole, with `1.1.1.1` as the backup
+  (2026-12-06).
+- `nikflix.ca` in Cloudflare: the `*.nikflix.ca` wildcard is replaced by
+  one CNAME per public name (2026-12-06).
+- mDNS is off for Default and DMZ (2026-12-06). Only Primary and IOT
+  have it.
+- IoT moved from VLAN 40 to VLAN 30 (2026-12-06).
 - The UniFi devices have names by job (`r1-core`, `r1-mgmt`,
   `r1-storage`, `r1-services`, ...). Before, both cluster Flex switches
   were called `USW Flex 2.5G 8`, which led to a change on the wrong
@@ -316,13 +353,8 @@ UniFi (*Client Devices*, filter *Fixed IP*).
 
 | Issue | Why it matters | Fix |
 |---|---|---|
-| **LDAPS is forwarded from the internet:** WAN 636 → `192.168.50.190` (legacy authentik) | Any host on the internet can reach the legacy LDAP server. Since 2026-12-05 Jellyfin uses the cluster's LDAP outpost (`ldaps://ldap.lab.pcenicni.dev:636` via Traefik, LAN only, allow-listed to the Mac mini), so nothing needs this forward | Delete the forward when the legacy authentik is retired (after one to two weeks without Jellyfin login problems) |
-| The `ldap` forward (WAN 386) still exists, turned off | Nothing listens on 386 (plain LDAP is on 389) | Delete it |
 | All VLANs are in one firewall zone ("Internal") | Nothing in [Access between networks](#access-between-networks) is enforced: IoT and the DMZ can reach Management and the NAS | Create the zones and rules, after the [migration](#migration-from-todays-unifi-setup) |
-| Corosync (VLAN 100) is routed (gateway `.1`, internet on) | The design says not routed | Turn off internet access for the network, or block it in the firewall |
-| DNS: only Internal and DMZ hand out Pi-hole | Default, Management, Primary and IOT hand out the gateway | Turn on the DNS override for the networks that need Pi-hole |
 | Wi-Fi is WPA2 only; no guest SSID; the printer SSID is on the server VLAN 50 | Weaker Wi-Fi security; printer on the server network | WPA3 (transition mode), guest SSID, move the printer to IoT |
-| mDNS is on for Default, Primary, IOT and DMZ | The design says 20 and 30 only | Turn it off for Default and DMZ |
 | About 15 stale DHCP reservations | Old Talos VMs and old node addresses on VLANs 1 and 50. For example, "Krypton" `192.168.1.70` is helium's `nic0` MAC | Delete them |
 | Argon's `nic2` links at 1 Gb/s | The others link at 2.5 Gb/s | Check the cable |
 | Gateway port 5 has a 10G link, but UniFi shows no LAN device or client on it | It is the gateway's 10G RJ45 port, the usual WAN port on this model, so it is probably the Ebox or Internet 2 uplink | Confirm which WAN uses it, then record it |
@@ -499,8 +531,7 @@ Do not touch the `r1-mgmt` ports: they carry management and the VMs.
 
 | Who asks | Resolver | How `*.lab.pcenicni.dev` resolves |
 |---|---|---|
-| Clients on Internal (50) and DMZ (60) | Pi-hole `192.168.1.127` (Internal also gets `1.1.1.1`) | dnsmasq wildcard `address=/.lab.pcenicni.dev/192.168.10.240`. Exact local records win over the wildcard |
-| Clients on Default, Management, Primary, IOT | The gateway | Only through the gateway's upstream DNS. See [Known issues](#known-issues-unifi-scan-2026-12-05) |
+| Clients on every network with DHCP | Pi-hole `192.168.1.127`, then `1.1.1.1` | dnsmasq wildcard `address=/.lab.pcenicni.dev/192.168.10.240`. Exact local records win over the wildcard. A lookup that goes to `1.1.1.1` does not resolve lab names |
 | Pods | CoreDNS | `argocd/dev/manifests/coredns/` points selected hosts straight at Traefik |
 | kube-apiserver (host network) | Node resolver | `StaticHostConfig` in each `cp-*.yaml` patch maps `auth.lab.pcenicni.dev` → `192.168.10.240` |
 
@@ -541,12 +572,11 @@ record to pi-hole's `hosts` list for each one - fully superseded now by
 the wildcard above for anything reachable only on the LAN. The plan
 going forward is a split between internal-only apps (covered by the
 wildcard, same as today) and a small set of externally-exposed apps
-(starting with authentik, meant to be reachable from outside the LAN
-under `auth.pcenicni.dev` and, with dual tenancy, `auth.nikflix.ca`) -
-`external-dns` (or an equivalent) is expected to come back scoped to
-just that second, smaller set once that work is actually planned out.
-Until then, nothing in this repo manages individual pi-hole records -
-the wildcard is the whole story. The removed Application's old
+(today the `nikflix.ca` names in
+[Public cluster apps on nikflix.ca](#public-cluster-apps-on-nikflixca),
+whose Pi-hole records are set by hand). `external-dns` (or an
+equivalent) can come back scoped to that second set. Until then, nothing
+in this repo manages individual pi-hole records. The removed Application's old
 `policy: upsert-only`/`registry: noop` reasoning (this pi-hole has many
 hand-managed entries with no per-record ownership tracking to safely
 diff against) still applies whenever it comes back.
@@ -563,9 +593,8 @@ comes back.
 
 | WAN port | Goes to | What it is |
 |---|---|---|
-| TCP 80, 443 | `192.168.60.20` | Nginx Proxy Manager (a VM on `mercury`, DMZ VLAN 60). It publishes the legacy stack's web services, for example `auth.pcenicni.ca`, `nikflix.ca` (Jellyfin) and `jellyfin.pcenicni.ca` |
-| TCP/UDP 636 | `192.168.50.190` | LDAPS for Jellyfin's logins (to fix later) |
-| UDP 51820 | `192.168.10.244` | WireGuard VPN. **Needs a port forward** (UDP 51820 → `192.168.10.244:51820`). On 2026-12-05 there was only a firewall policy, which does not forward the port, so no WireGuard peer had ever connected |
+| TCP 80, 443 | `192.168.60.20` | Nginx Proxy Manager (a VM on `mercury`, DMZ VLAN 60). It publishes Jellyfin (`nikflix.ca`), the cluster apps on `nikflix.ca` (see [Published services](#published-services)), and the [legacy names](#legacy-names) on `pcenicni.ca` |
+| UDP 51820 | `192.168.10.244` | WireGuard VPN. Port forward `Wireguard` (TCP/UDP 51820) plus the `Wireguard` firewall policy. Checked 2026-12-06 |
 
 The DMZ network is in the same firewall zone as everything else, so the
 proxy can reach every internal network today. That is the gap
@@ -587,14 +616,20 @@ proxy can reach every internal network today. That is the gap
 | `status.nikflix.ca` | Gatus status page | RackNerd VPS `104.129.28.176` (Caddy :443) | Not through NPM: its own `A` record, DNS only, so it stays up when home is down |
 | `books.nikflix.ca` | BookOrbit (Books; Kobo and OPDS endpoints on the same name) | Traefik `192.168.10.240:80` → `bookorbit:3000` | Through Nginx Proxy Manager, WebSockets on. Sign-in with authentik (OIDC). Replaces the legacy `books.pcenicni.ca`. The Ingress is in `manifests/bookorbit/ingress.yaml` |
 | `pcenicni.ca` | Redirect to `https://request.nikflix.ca/` (302) | Traefik `192.168.10.240:80`, Middleware `media/pcenicni-ca-to-request` | Through Nginx Proxy Manager (its existing `pcenicni.ca` proxy host). The Ingress is in `public-nikflix-ca.yaml` |
-| `nikflix.ca` (planned) | Jellyfin | Mac mini (`192.168.50.155`), port `8096` | Jellyfin handles its own login, so its apps keep working. The proxy does not add authentik forward-auth |
+| `nikflix.ca` | Jellyfin | Mac mini (`192.168.50.155`), port `8096` | Through Nginx Proxy Manager. Jellyfin handles its own login (LDAP to the cluster authentik), so its apps keep working. The proxy does not add authentik forward-auth |
 
 ### Public cluster apps on nikflix.ca
 
 `auth`, `help`, `request`, `rewind`, `news`, `books`, `dash`, `notify` and `inotify.nikflix.ca` reach the cluster through Nginx
 Proxy Manager:
 
-1. Cloudflare `A` records (DNS only) point the names at the WAN IP.
+1. Cloudflare records (DNS only) point the names at the WAN IP: the
+   `nikflix.ca` apex `A` record (`cf-ddns` keeps it current), and one
+   `CNAME` to `nikflix.ca` for each name: `auth`, `help`, `request`,
+   `rewind`, `books`, `dash`, `news`, `notify`, `inotify`. There is no
+   `*.nikflix.ca` wildcard (deleted 2026-12-06), so a name without a
+   record returns NXDOMAIN. `status` is an `A` record to the VPS. The
+   `pcenicni.ca` zone keeps its wildcard for the legacy services.
 2. WAN TCP 80 and 443 go to Nginx Proxy Manager (`192.168.60.20`). It
    holds a Let's Encrypt certificate for each name (HTTP-01), and forwards
    plain HTTP to Traefik `192.168.10.240:80` with WebSockets on.
@@ -603,8 +638,12 @@ Proxy Manager:
    authentik sees the real client IP.
 4. The Ingresses are in `argocd/dev/manifests/ingress-apps/public-nikflix-ca.yaml`.
    They listen only on the `web` entrypoint and have no TLS section.
-5. Pi-hole local records send the names to `192.168.60.20`, so LAN
-   clients take the same path. CoreDNS sends `auth.nikflix.ca` to
+5. Pi-hole local records send every name above (and `nikflix.ca`
+   itself) to `192.168.60.20`, so LAN clients go straight to the proxy
+   and not through the gateway. The last six (`nikflix.ca`, `books`,
+   `dash`, `news`, `notify`, `inotify`) were added on 2026-12-06. Clients
+   that use the gateway's DNS instead of Pi-hole still get the WAN IP
+   and go through hairpin NAT. CoreDNS sends `auth.nikflix.ca` to
    `192.168.60.20` for pods (Helpdesk's OIDC token exchange).
 
 Helpdesk's authentik login (its Social Login Key, in Frappe's database)
@@ -632,7 +671,7 @@ without an enabled NPM host gets NPM's "Default Site" page.
 | `gitea.pcenicni.ca` (15) | Gitea, `192.168.50.203:3000` | none | Not in the cluster |
 | `adventure.pcenicni.ca`, `adventure-api.pcenicni.ca` (10, 11) | `192.168.50.140:8015`, `:8016` | none | Not in the cluster |
 | `bambuddy.pcenicni.ca` (6) | `192.168.50.130:8870` (3D printer) | none | Not in the cluster |
-| `shelfmark.pcenicni.ca` (14) | Shelfmark, arrs VM `192.168.50.120:8084` | BookOrbit book requests (not set up) | Not in the cluster |
+| `shelfmark.pcenicni.ca` (14) | Shelfmark, arrs VM `192.168.50.120:8084` | BookOrbit book requests (not set up) | Not in the cluster. Returns 502 on 2026-12-06 (Shelfmark is down) |
 | `shop.pcenicni.ca` (17) | Aerofoil, `media-server` `192.168.50.150:8465` | none | Not in the cluster |
 | `status.pcenicni.ca` (redirection host 1, Cloudflare-proxied) | NPM redirect | `status.nikflix.ca` (Gatus on the RackNerd VPS) | Redirect (302). The old target `192.168.20.16:8081` was down |
 
@@ -690,15 +729,23 @@ the replica on a server node continues to receive traffic.
 
 | Who asks | Record | Points at |
 |---|---|---|
-| Internet | `nikflix.ca` `A` record (planned) | The WAN IP address. Set it **DNS only**, not proxied: Cloudflare's proxy does not allow video streaming |
-| LAN clients | Pi-hole local record for `nikflix.ca` (planned) | The reverse proxy, so LAN traffic does not leave through the gateway and come back |
+| Internet | `nikflix.ca` apex `A` record; one `CNAME` to the apex per public name (no wildcard) | The WAN IP address (`cf-ddns` keeps the apex current). Keep every record **DNS only**, not proxied: Cloudflare's proxy does not allow video streaming. `status.nikflix.ca` has its own `A` record (the VPS) |
+| LAN clients | Pi-hole local record for each public name, `nikflix.ca` included | The reverse proxy (`192.168.60.20`), so LAN traffic does not leave through the gateway and come back |
 
 ### Add another public service
 
 1. Add a proxy host for the new name in Nginx Proxy Manager.
 2. Add one firewall rule: the proxy's address to the service's address
    and port only (after the DMZ is its own zone).
-3. Add the public DNS record and the Pi-hole local record.
+3. Add the public DNS record: a `CNAME` to `nikflix.ca`, DNS only. There
+   is no wildcard, so without it the name does not resolve. Then add the
+   Pi-hole local record (*Settings →
+   Local DNS Records*). Then check the answer with
+   `dig @192.168.1.127 <name> +short`: it must be only `192.168.60.20`.
+   If the name still comes back as a CNAME or with the WAN IP, restart
+   Pi-hole's DNS (*Settings → System → Restart DNS resolver*). On
+   2026-12-06, records added through the API were saved, but Pi-hole
+   did not use them until a restart.
 4. Add a row to [Published services](#published-services).
 
 ### Hardening

@@ -24,8 +24,8 @@ items.
 | Filament | Polymaker Fiberon PETG-rCF08 (PETG-CF), black, HDT 69 °C |
 | Compute nodes | 7 × HP EliteDesk 800 Mini (U9–U15) |
 | Other hosts | 8 × Raspberry Pi (U4–U5): 2 in place, 6 planned |
-| Total node RAM | 168 GB |
-| Raw storage | 5.8 TB before RAID: 1.8 TB NVMe (7 × 256 GB) + 4 TB SATA SSD (4 × 1 TB) |
+| Total node RAM | 176 GB |
+| Raw storage | 7.8 TB before RAID: 1.8 TB NVMe (7 × 256 GB) + 6 TB SATA SSD (6 × 1 TB: U9, U11, U12–U15) |
 | Maximum power | 995.5 W |
 | Cables | 54 (51 × Cat6, 1 × SFP+ DAC, 1 × LC-LC fiber, 1 × external fiber trunk) |
 
@@ -43,9 +43,9 @@ Front view. U1 is at the top.
  U6   | UniFi USW-Flex-2.5G-8 (r1-mgmt)     -> nic1, VLAN 10 |
  U7   | Patch panel B, 16 keystones (switch | node side)     |
  U8   | UniFi USW-Flex-2.5G-8 (r1-storage)  -> nic2, VLAN 110|
- U9   | HP EliteDesk 800 Mini   8 GB    256 GB               |
+ U9   | HP EliteDesk 800 Mini  16 GB    256 GB + 1 TB SATA   |
  U10  | HP EliteDesk 800 Mini  16 GB    256 GB               |
- U11  | HP EliteDesk 800 Mini  16 GB    256 GB               |
+ U11  | HP EliteDesk 800 Mini  16 GB    256 GB + 1 TB SATA   |
  U12  | HP EliteDesk 800 Mini  32 GB    256 GB + 1 TB SATA   |
  U13  | HP EliteDesk 800 Mini  32 GB    256 GB + 1 TB SATA   |
  U14  | HP EliteDesk 800 Mini  32 GB    256 GB + 1 TB SATA   |
@@ -128,7 +128,7 @@ the board in slot N to `r1-services` port N.
 
 | Slot | Role | Board | RAM | Address | `r1-services` port | Status |
 | ---- | ---- | ----- | --- | ------- | ------------------ | ------ |
-| 1 | Home Assistant | Raspberry Pi 4 | 4 GB | `192.168.40.33` | 1 | In place |
+| 1 | Home Assistant | Raspberry Pi 4 | 4 GB | `192.168.30.228` (DHCP) | 1 | In place |
 | 2 | Pi-hole (primary) | Raspberry Pi 5 | 4 GB | `192.168.1.127` | 2 | In place |
 | 3 | Pi-hole (secondary) | Raspberry Pi 5 | 2 GB | TBD (VLAN 1) | 3 | Planned |
 | 4 | Pi-hole (secondary) | Raspberry Pi 5 | 2 GB | TBD (VLAN 1) | 4 | Planned |
@@ -210,12 +210,18 @@ the IP address of each NIC.
 Each node has one M.2 NVMe drive. U12 to U15 also have one 2.5-inch SATA
 SSD in the drive bay: a 1 TB TEAMGROUP T-Force Vulcan Z, model
 T253TZ001T0C101 ([product page](https://www.amazon.ca/dp/B09WMP5B5N)).
+helium and argon have a 1 TB SATA SSD too (it reports the model
+`SSD1TB`). The SSD in argon has write errors. neon has no SATA SSD that
+the node detects. See [Hardware: Disks](../current/hardware.md#disks).
+
+The RAM and drives of helium, neon and argon come from `dmidecode` and
+`lsblk` on each node (2026-12-06).
 
 | U | Host name | RAM | Storage | 1GbE NIC port (corosync) | 2.5GbE NIC port (management) |
 | - | --------- | --- | ---- | ---------------- | ------------------ |
-| U9 | helium | 8 GB (1 × 8 GB Kingston DDR4-3200) | 256 GB Patriot P300 NVMe | Gateway, port 1 | `r1-mgmt`, port 1 |
-| U10 | neon | 16 GB (2 × 8 GB Kingston DDR4-3200) | 256 GB Patriot P300 NVMe | Gateway, port 2 | `r1-mgmt`, port 2 |
-| U11 | argon | 16 GB (2 × 8 GB Kingston DDR4-3200) | 256 GB Patriot P300 NVMe | Gateway, port 3 | `r1-mgmt`, port 3 |
+| U9 | helium | 16 GB (1 × 16 GB Samsung DDR4-2666 SO-DIMM) | 256 GB Patriot P320 NVMe + 1 TB SATA SSD | Gateway, port 1 | `r1-mgmt`, port 1 |
+| U10 | neon | 16 GB (1 × 16 GB Samsung DDR4-2666 SO-DIMM) | 256 GB Patriot P320 NVMe | Gateway, port 2 | `r1-mgmt`, port 2 |
+| U11 | argon | 16 GB (1 × 16 GB Micron DDR4-2666 SO-DIMM) | 256 GB Patriot P320 NVMe + 1 TB SATA SSD | Gateway, port 3 | `r1-mgmt`, port 3 |
 | U12 | krypton (planned) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Not connected | Not connected |
 | U13 | xenon (planned) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Not connected | Not connected |
 | U14 | radon (planned) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Not connected | Not connected |
@@ -408,9 +414,9 @@ Close each item, then remove it from this list.
 
 ### Not standard
 
-1. **The U9 memory does not agree with the live node.** The builder
-   plan gives U9 one 8 GB module (single-channel). helium (U9) reports
-   15.5 GiB, the same as neon and argon. Correct the RAM for U9.
+1. **U9 to U11 have one 16 GB module each** (single-channel), not the
+   modules in the builder plan. `dmidecode` on each node shows this
+   (2026-12-06). The tables on this page show the installed modules.
 
 ## 3D-printed mounts
 

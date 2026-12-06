@@ -35,7 +35,7 @@ which forwards to the same Traefik address. See
     |---|---|
     | **Talos Linux** `v1.13.7` | Immutable, API-managed OS for every Kubernetes node. No SSH |
     | **ArgoCD** | App-of-apps GitOps. Manages itself and every other Application |
-    | **Renovate** | Opens dependency PRs. CI then auto-merges them |
+    | **Renovate** | Opens dependency PRs. The auto-merge workflow merges every PR at once |
     | **Ballast** | Rightsizes CPU and memory requests for opted-in apps |
     | **Harbor** | Container registry at `registry.lab.pcenicni.dev` |
 

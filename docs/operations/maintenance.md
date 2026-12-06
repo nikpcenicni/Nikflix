@@ -8,7 +8,7 @@
 |---|---|---|
 | Proxmox security updates | Automatic, daily | `unattended-upgrades` (installed by Ansible) |
 | Proxmox full upgrade | Monthly | [Patch Proxmox](#patch-proxmox) |
-| Charts, images, Terraform providers, Actions | As PRs arrive | Renovate opens a PR. CI passes, then it auto-merges |
+| Charts, images, Terraform providers, Actions | As PRs arrive | Renovate opens a PR. The auto-merge workflow merges it at once, without waiting for CI |
 | Talos and Kubernetes | Each Talos minor release | [Upgrade Talos](../tutorials/upgrade-talos.md) |
 | Check ArgoCD and certificates | Weekly | [Quick health check](index.md#quick-health-check) |
 | App data backup to the NAS | Weekly | Each app's own backup/export |
@@ -41,8 +41,9 @@ the cluster runs on the other two nodes for a short time.
 
 !!! note "Docs deploys after auto-merge"
     Merges done by the workflow's `GITHUB_TOKEN` do not trigger other
-    workflows. After a docs PR is auto-merged, run
-    `gh workflow run pages.yml` to publish the site.
+    workflows. So `auto-merge.yml` runs `gh workflow run pages.yml` itself
+    when the PR changed a docs-site path. If the site does not update,
+    run that command by hand.
 
 ## Re-run Ansible after a config change
 
@@ -50,4 +51,6 @@ the cluster runs on the other two nodes for a short time.
 |---|---|
 | Hardening variables | `ansible-playbook playbooks/harden.yml` |
 | Corosync or storage IPs | `ansible-playbook playbooks/bootstrap.yml --tags network` |
+| Proxmox notifications (Gotify token) | `GOTIFY_PROXMOX_TOKEN=<token> ansible-playbook playbooks/notifications.yml` |
+| The status page (`vps/status/`) | `ansible-playbook playbooks/status_vps.yml` (see [Status page](../services/status.md#change-the-checks)) |
 | Packages or repos | `ansible-playbook playbooks/update.yml` |

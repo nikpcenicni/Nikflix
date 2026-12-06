@@ -100,15 +100,22 @@ an admin. To make an admin: the person signs in with **Nikflix** one
 time, then `admin` sets them as superuser (**Admin → Users**, or
 `PUT /api/v1/users/<id>/superuser`).
 
-## Still to do by hand
+## Public name
 
-1. In Nginx Proxy Manager, add a proxy host for `books.nikflix.ca` to
-   `http://192.168.10.240:80`. Turn on WebSockets, Force SSL and HSTS,
-   and get a Let's Encrypt certificate.
-2. In Pi-hole, add a local record `books.nikflix.ca` to `192.168.60.20`.
-3. In Nginx Proxy Manager, point the legacy `books.pcenicni.ca` at the
-   new address (redirect to `https://books.nikflix.ca`), because the
-   legacy app is stopped.
+Set by hand, the same as the other
+[public cluster apps](../reference/networking.md#public-cluster-apps-on-nikflixca):
+
+- Nginx Proxy Manager proxy host `books.nikflix.ca` to
+  `http://192.168.10.240:80` (WebSockets, Force SSL, HSTS, Let's
+  Encrypt).
+- Pi-hole local record `books.nikflix.ca` to `192.168.60.20` (added
+  2026-12-06).
+- The legacy `books.pcenicni.ca` NPM host points at Traefik, which
+  redirects it (302, path kept) to `https://books.nikflix.ca`
+  (`argocd/dev/manifests/ingress-apps/legacy-redirects.yaml`).
+
+Not set up: BookOrbit's own book requests (Shelfmark served them for the
+legacy app). See [Legacy names](../reference/networking.md#legacy-names).
 
 ## Network
 

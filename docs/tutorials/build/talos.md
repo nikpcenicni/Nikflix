@@ -12,12 +12,12 @@ full reference is
 | CNI | Cilium, with kube-proxy replacement. Talos's own Flannel and kube-proxy are off (`patches/cilium.yaml`) |
 
 !!! warning "The `192.168.10.160` endpoint"
-    The patches in git do not define `192.168.10.160`. It must reach a
-    control-plane node before `kubectl` works. The usual Talos method is
-    a shared VIP in the control-plane config, for example a patch with
-    `machine.network.interfaces[].vip.ip: 192.168.10.160`. Check how your
-    saved `controlplane.yaml` sets it, and keep that file with your
-    secrets.
+    `192.168.10.160` is the address of `talos-dev-cp-helium` (its UniFi
+    DHCP reservation). It is not a shared VIP. The patches in git do not
+    define it. If `talos-dev-cp-helium` is down, `kubectl` with the
+    endpoint fails until you point it at another control plane (`-e`, or
+    the `server:` line in `kubeconfig`). Cilium uses KubePrism
+    (`localhost:7445`), so the pods keep working.
 
 ## Procedure
 
@@ -33,8 +33,9 @@ All commands run from `development/talos/`.
     This writes `controlplane.yaml`, `worker.yaml`, and `talosconfig`.
     They are git-ignored. **Save all three in your password manager now.**
 
-2. **Find each VM's current IP** from its Proxmox console (maintenance
-   mode shows it).
+2. **Find each VM's IP.** Use the DHCP reservations from
+   [step 3](vms.md#check). The Proxmox console in maintenance mode also
+   shows it.
 
 3. **Apply configs.** For each control-plane VM:
 
@@ -42,7 +43,8 @@ All commands run from `development/talos/`.
     talosctl apply-config --insecure -n <vm-ip> \
       -f controlplane.yaml --config-patch @patches/cp-<node>.yaml \
       --config-patch @patches/cilium.yaml \
-      --config-patch @patches/kubelet-image-gc.yaml
+      --config-patch @patches/kubelet-image-gc.yaml \
+      --config-patch @patches/harbor-host.yaml
     ```
 
     For each worker VM:
@@ -51,19 +53,20 @@ All commands run from `development/talos/`.
     talosctl apply-config --insecure -n <vm-ip> \
       -f worker.yaml --config-patch @patches/worker-<node>.yaml \
       --config-patch @patches/cilium.yaml \
-      --config-patch @patches/kubelet-image-gc.yaml
+      --config-patch @patches/kubelet-image-gc.yaml \
+      --config-patch @patches/harbor-host.yaml
     ```
 
 4. **Bootstrap etcd, once, on one control-plane node only:**
 
     ```sh
-    talosctl --talosconfig talosconfig bootstrap -n 192.168.10.121 -e 192.168.10.121
+    talosctl --talosconfig talosconfig bootstrap -n 192.168.10.160 -e 192.168.10.160
     ```
 
 5. **Get the kubeconfig:**
 
     ```sh
-    talosctl --talosconfig talosconfig kubeconfig ./kubeconfig -n 192.168.10.121 -e 192.168.10.121
+    talosctl --talosconfig talosconfig kubeconfig ./kubeconfig -n 192.168.10.160 -e 192.168.10.160
     export KUBECONFIG=$PWD/kubeconfig
     ```
 

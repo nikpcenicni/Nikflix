@@ -36,7 +36,7 @@ Desk, notifications) are under [Services](../services/index.md).
 ## Quick health check
 
 ```sh
-ssh root@192.168.10.10 pvecm status | grep -E 'Quorate|Nodes'
+ssh -i ~/.ssh/id_ed25519_proxmox root@192.168.10.10 pvecm status | grep -E 'Quorate|Nodes'
 kubectl get nodes
 kubectl -n argocd get applications | grep -v 'Synced.*Healthy'
 kubectl get certificates -A | grep -v True
