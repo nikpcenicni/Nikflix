@@ -870,8 +870,11 @@ return [{ json: { type, user: u.username } }];
 # and approves every pending request:
 #   1. Find the first rule in ROUTES that matches the title on TMDB (read
 #      through Seerr); no match means the default server for the media type.
-#   2. Put the request on that server, with the server's profile and root
-#      folder (Seerr settings).
+#   2. Put the request on that server, with the server's root folder and a
+#      quality profile: series always get the server's 1080p profile. Movies
+#      released in the last 10 years (or not released yet), and movies in
+#      CRITERION, get MOVIE_4K_PROFILE (4K preferred, 1080p accepted when
+#      there is no 4K release); older movies get the server's 1080p profile.
 #   3. Approve it. Seerr then sends it to Sonarr/Radarr.
 # Triggers: "Notify: Seerr request updates" forwards each MEDIA_PENDING
 # webhook (one request), and a sweep every 15 minutes handles every pending
@@ -891,6 +894,16 @@ const ROUTES = [
   { name: 'Anime series', mediaType: 'tv', server: 'Sonarr (anime)', any: ANIME },
   { name: 'Anime movies', mediaType: 'movie', server: 'Radarr (anime)', any: ANIME },
 ];
+// Movies get this Radarr profile when they are new or in CRITERION. It
+// prefers 2160p and accepts 1080p (one quality group, ranked by custom
+// format scores). Everything else gets the server's default profile in
+// Seerr (1080p).
+const MOVIE_4K_PROFILE = '2160p Balanced';
+const NEW_MOVIE_YEARS = 10;
+// TMDB movie ids of Criterion Collection films that get MOVIE_4K_PROFILE
+// even when they are older. TMDB has no reliable Criterion marker, so the
+// list is kept here.
+const CRITERION = new Set([]);
 const seerr = (method, path, body) => this.helpers.httpRequest({
   method, url: `${$env.SEERR_URL}/api/v1/${path}`, body, json: true,
   headers: { 'X-Api-Key': $env.SEERR_API_KEY },
@@ -940,9 +953,27 @@ for (const id of ids) {
     out.push({ id, title, skipped: 'no server' });
     continue;
   }
-  if (req.serverId !== server.id || req.rootFolder !== server.activeDirectory || req.profileId !== server.activeProfileId) {
+  let profileId = server.activeProfileId;
+  let profileName = server.activeProfileName;
+  let why = kind === 'tv' ? 'series' : 'older movie';
+  if (kind === 'movie') {
+    const cutoff = new Date();
+    cutoff.setFullYear(cutoff.getFullYear() - NEW_MOVIE_YEARS);
+    const released = details.releaseDate ? new Date(details.releaseDate) : null;
+    const isNew = !released || released >= cutoff;
+    const isCriterion = CRITERION.has(Number(details.id));
+    if (isNew || isCriterion) {
+      const svc = await seerr('GET', `service/radarr/${server.id}`);
+      const p = (svc.profiles || []).find((x) => x.name === MOVIE_4K_PROFILE);
+      if (!p) throw new Error(`${server.name} has no profile "${MOVIE_4K_PROFILE}"`);
+      profileId = p.id;
+      profileName = p.name;
+      why = isCriterion ? 'Criterion' : 'new movie';
+    }
+  }
+  if (req.serverId !== server.id || req.rootFolder !== server.activeDirectory || req.profileId !== profileId) {
     const body = {
-      mediaType: kind, serverId: server.id, profileId: server.activeProfileId,
+      mediaType: kind, serverId: server.id, profileId,
       rootFolder: server.activeDirectory, tags: server.tags || [], userId: req.requestedBy.id,
     };
     if (kind === 'tv') {
@@ -952,7 +983,8 @@ for (const id of ids) {
     await seerr('PUT', `request/${id}`, body);
   }
   await seerr('POST', `request/${id}/approve`);
-  out.push({ id, title, route: route ? route.name : 'default', server: server.name, folder: server.activeDirectory });
+  out.push({ id, title, route: route ? route.name : 'default', server: server.name, folder: server.activeDirectory,
+            profile: profileName, why });
 }
 return out.map((json) => ({ json }));
 """
