@@ -123,6 +123,7 @@ stay on the TRaSH layout above, not the legacy paths.
 | SABnzbd servers | `news.newsdemon.com` and `news.eweka.nl`, port 563, SSL, 50 connections each, priority 0. The account credentials are only in SABnzbd's config. |
 | SABnzbd switches | direct unpack on, flat unpack on, duplicate and smart-duplicate detection *Tag job* (`4`), safe filenames on, SFV check off, NZB backup folder `nzb-backup`, the legacy unwanted-extensions list (action: none) |
 | qBittorrent | upload limit 1 MiB/s including overhead, seeding stops at ratio 0, category paths in manual mode, removing a torrent deletes its files |
+| Delay profiles (all four Sonarr/Radarr) | Usenet preferred; torrents are the fallback. Torrent delay = Usenet delay + 60 min (main: 360/420 min, anime: 0/60 min), so a Usenet release is always grabbed first. The arrs rank quality and custom-format score before protocol, so the delay is what makes torrents a fallback - "preferred protocol" alone does not. *Bypass if highest quality* (anime) applies only to the preferred protocol. |
 | qBittorrent VPN | PIA region `CA Toronto` (`SERVER_REGIONS` in `qbittorrent-values.yaml`) |
 
 Not copied: legacy SABnzbd `permissions = 777` (this stack uses
