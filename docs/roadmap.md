@@ -112,7 +112,8 @@ that access.
 | Watch Jellyfin logins for 1–2 weeks (users who changed their password on the legacy authentik after 2026-12-05 use the old one or reset it) | — | [After the migration](operations/authentik-user-migration.md#after-the-migration) |
 | Then stop the legacy authentik on `auth1` | `auth1` access | [After the migration](operations/authentik-user-migration.md#after-the-migration) |
 | Delete the LDAPS port forward (WAN 636) and the unused `ldap` forward (WAN 386) | UniFi admin | [Known issues](reference/networking.md#known-issues-unifi-scan-2026-12-05) |
-| Tell users the new Jellyfin address `https://nikflix.ca`, and that passkeys must be registered again | — | — |
+| Tell users the new Jellyfin address `https://nikflix.ca`, and that passkeys must be registered again. Drafted as the listmonk campaign *Server move and new sign-in (Dec 31 - Jan 2)*, with the other new addresses and the 2026-12-31 to 2027-01-02 downtime | listmonk | [Newsletter](services/newsletter.md) |
+| Move Books to the cluster: deploy [BookOrbit](https://github.com/bookorbit/bookorbit) at `books.nikflix.ca`, with authentik sign-in (OIDC), to replace the legacy `books.pcenicni.ca` before the 2027-01-01 cutover. The cutover email already gives users the new address | Repo, Nginx Proxy Manager | — |
 | After 30–60 days, remove the `jellyfin.pcenicni.ca` alias (check Nginx Proxy Manager logs first) | Nginx Proxy Manager | [Public cluster apps](reference/networking.md#public-cluster-apps-on-nikflixca) |
 | Decide what happens to the legacy Seerr (it still uses the old Jellyfin address) | — | — |
 | Later, delete the stopped legacy Rewindarr container and its Komodo stack on the arrs VM (its config stays in `/mnt/config/rewindarr`) | arrs VM | [Rewindarr](services/media-stack.md#rewindarr) |
