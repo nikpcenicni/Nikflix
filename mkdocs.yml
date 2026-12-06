@@ -157,6 +157,7 @@ nav:
       - Disaster recovery: operations/disaster-recovery.md
       - Maintenance: operations/maintenance.md
       - Completed migrations:
+          - Legacy stack migration: operations/legacy-migration.md
           - authentik user migration: operations/authentik-user-migration.md
           - Cilium migration: operations/cilium-migration.md
   - Reference:

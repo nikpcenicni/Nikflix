@@ -50,7 +50,7 @@ Admins are made by hand, not from authentik groups. See [OIDC provider](#oidc-pr
 
 ## Data from the legacy app
 
-On 2026-12-06 the legacy BookOrbit (`books.pcenicni.ca`, Komodo stack
+On 2026-12-05 the legacy BookOrbit (`books.pcenicni.ca`, Komodo stack
 `bookorbit` on the `media-server` VM, `192.168.50.150`, BookOrbit 3.10)
 was copied into the cluster:
 

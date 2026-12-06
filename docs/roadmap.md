@@ -125,6 +125,9 @@ that access.
 
 ### 2. Retire the legacy stack
 
+What moved, and what still runs on each legacy host, is on
+[Legacy stack migration](operations/legacy-migration.md).
+
 | Item | Needs | Details |
 |---|---|---|
 | Watch Jellyfin logins for 1–2 weeks (users who changed their password on the legacy authentik after 2026-12-05 use the old one or reset it) | — | [After the migration](operations/authentik-user-migration.md#after-the-migration) |
