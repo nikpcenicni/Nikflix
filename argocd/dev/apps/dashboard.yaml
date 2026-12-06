@@ -1,0 +1,32 @@
+# Dashboard - the users' Homepage at dash.nikflix.ca: every public Nikflix
+# app in one place. Values in ../values/dashboard-values.yaml. Sign-in:
+# authentik forward-auth through the Nikflix outpost
+# (../manifests/authentik-outpost/nikflix.yaml), application "Dashboard".
+# The admin dashboard is the separate `homepage` app (dash.lab.pcenicni.dev).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: dashboard
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://bjw-s-labs.github.io/helm-charts
+      chart: app-template
+      targetRevision: 5.0.1
+      helm:
+        valueFiles:
+          - $values/argocd/dev/values/dashboard-values.yaml
+    - repoURL: https://github.com/nikpcenicni/Nikflix.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: dashboard
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

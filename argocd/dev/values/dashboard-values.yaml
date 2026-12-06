@@ -1,0 +1,194 @@
+# Dashboard - the users' Homepage at dash.nikflix.ca, values for the
+# bjw-s/app-template chart. See ../apps/dashboard.yaml and
+# docs/services/dashboard.md.
+#
+# Lists the public Nikflix apps only (the admin dashboard is
+# dash.lab.pcenicni.dev). Plain links, no widgets: the pod has no egress
+# except DNS (../manifests/network-policies/dashboard.yaml), so it calls no
+# app. Whether an app is up is on the Status tile (status.nikflix.ca).
+#
+# Sign-in: authentik forward-auth, Middleware nikflix-forward-auth below ->
+# the Nikflix outpost. Every Nikflix user may open it (application
+# "Dashboard", no policy binding).
+#
+# Public through Nginx Proxy Manager like the other nikflix.ca names: NPM
+# terminates TLS, so the Ingress listens only on `web` and has no tls.
+controllers:
+  main:
+    containers:
+      main:
+        image:
+          repository: ghcr.io/gethomepage/homepage
+          tag: v2.9.1
+        env:
+          TZ: "Etc/UTC"
+          HOMEPAGE_ALLOWED_HOSTS: "dash.nikflix.ca"
+        resources:
+          requests:
+            cpu: 10m
+            memory: 128Mi
+          limits:
+            memory: 320Mi
+
+service:
+  main:
+    controller: main
+    ports:
+      http:
+        port: 3000
+
+ingress:
+  main:
+    className: traefik
+    annotations:
+      traefik.ingress.kubernetes.io/router.entrypoints: web
+      traefik.ingress.kubernetes.io/router.middlewares: dashboard-nikflix-forward-auth@kubernetescrd,dashboard-dashboard-no-cache@kubernetescrd
+    hosts:
+      - host: dash.nikflix.ca
+        paths:
+          - path: /
+            pathType: Prefix
+            service:
+              identifier: main
+              port: http
+
+persistence:
+  config:
+    enabled: true
+    type: configMap
+    identifier: dashboard-config
+    globalMounts:
+      - path: /app/config/settings.yaml
+        subPath: settings.yaml
+        readOnly: true
+      - path: /app/config/services.yaml
+        subPath: services.yaml
+        readOnly: true
+      - path: /app/config/widgets.yaml
+        subPath: widgets.yaml
+        readOnly: true
+      - path: /app/config/bookmarks.yaml
+        subPath: bookmarks.yaml
+        readOnly: true
+      - path: /app/config/custom.css
+        subPath: custom.css
+        readOnly: true
+  # Homepage writes its logs and a copy of the config here.
+  logs:
+    enabled: true
+    type: emptyDir
+    globalMounts:
+      - path: /app/config/logs
+
+rawResources:
+  forwardAuth:
+    forceRename: nikflix-forward-auth
+    manifest:
+      apiVersion: traefik.io/v1alpha1
+      kind: Middleware
+      metadata:
+        name: nikflix-forward-auth
+      spec:
+        forwardAuth:
+          address: http://authentik-outpost-nikflix.authentik.svc.cluster.local:9000/outpost.goauthentik.io/auth/traefik
+          trustForwardHeader: true
+          authResponseHeaders:
+            - Set-Cookie
+            - X-authentik-username
+            - X-authentik-name
+            - X-authentik-email
+            - X-authentik-groups
+            - X-authentik-uid
+  noCacheMiddleware:
+    forceRename: dashboard-no-cache
+    manifest:
+      apiVersion: traefik.io/v1alpha1
+      kind: Middleware
+      metadata:
+        name: dashboard-no-cache
+      spec:
+        headers:
+          customResponseHeaders:
+            Cache-Control: "no-cache, no-store, must-revalidate"
+
+configMaps:
+  dashboard-config:
+    data:
+      settings.yaml: |
+        title: Nikflix
+        description: All Nikflix apps in one place
+        favicon: https://auth.nikflix.ca/static/dist/assets/nikflix/favicon.svg
+        theme: dark
+        color: neutral
+        headerStyle: clean
+        cardStyle: hairline
+        iconStyle: theme
+        hideVersion: true
+        useEqualHeights: true
+        target: _blank
+        quicklaunch:
+          searchDescriptions: true
+          hideInternetSearch: true
+          hideVisitURL: true
+        layout:
+          Watch:
+            style: row
+            columns: 3
+          Read:
+            style: row
+            columns: 3
+          Account and help:
+            style: row
+            columns: 4
+      services.yaml: |
+        - Watch:
+            - Nikflix:
+                icon: jellyfin.png
+                href: https://nikflix.ca
+                description: Watch movies and shows (Jellyfin)
+            - Requests:
+                icon: jellyseerr.png
+                href: https://request.nikflix.ca
+                description: Ask for a movie or a show
+            - Rewind:
+                icon: mdi-chart-timeline-variant
+                href: https://rewind.nikflix.ca
+                description: Your watch statistics and yearly rewind
+        - Read:
+            - Books:
+                icon: mdi-book-open-page-variant
+                href: https://books.nikflix.ca
+                description: Ebooks, comics and audiobooks (BookOrbit)
+        - Account and help:
+            - Nikflix account:
+                icon: authentik.png
+                href: https://auth.nikflix.ca/if/user/
+                description: Password, two-factor and your apps
+            - Help Desk:
+                icon: mdi-lifebuoy
+                href: https://help.nikflix.ca/helpdesk
+                description: Get help, ask for access, invite someone
+            - Notifications:
+                icon: gotify.png
+                href: https://notify.nikflix.ca/setup
+                description: Get Nikflix notifications on your phone
+            - Status:
+                icon: gatus.png
+                href: https://status.nikflix.ca
+                description: Is something down? Check here first
+      widgets.yaml: |
+        - logo:
+            icon: https://auth.nikflix.ca/static/dist/assets/nikflix/email-logo.png
+        - greeting:
+            text_size: xl
+            text: Welcome to Nikflix
+      bookmarks.yaml: |
+        - Account:
+            - Sign out:
+                - icon: mdi-logout
+                  href: https://dash.nikflix.ca/outpost.goauthentik.io/sign_out
+                  target: _self
+      custom.css: |
+        /* Nikflix accent (the blue of the account emails and the login). */
+        :root { --color-nikflix: 37 99 235; }
+        #information-widgets { border-bottom: none; }
