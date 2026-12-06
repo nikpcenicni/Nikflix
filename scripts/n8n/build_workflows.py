@@ -558,6 +558,16 @@ const already = !!(target && group && (target.groups_obj || []).some((g) => g.pk
 if (already) problems.push(`${target.username} can already use ${t.nf_app}.`);
 if (target && !target.is_active) problems.push(`${target.username} is closed (inactive).`);
 const rel = await relation(by, target);
+// Only admins may ask for an account that is not their own and not in one
+// of their family groups. Anyone else is turned down here, without asking
+// an admin.
+if (target && rel.warn && !isAdminAccount(by)) {
+  await comment(t.name, `<p>Turned down by n8n: ${esc(rel.text)} Only admins may ask for app access for other people.</p>`);
+  await reply(t.name, '<p>You can ask for app access only for your own account, or for someone in your family group. '
+    + 'For anyone else, the person can open the request themselves, or ask their family contact.</p>');
+  await setTicket(t.name, { status: 'Closed' });
+  return [{ json: { ticket: t.name, result: 'refused', reason: rel.text } }];
+}
 if (rel.warn) problems.push(rel.text);
 const who = target ? `${target.name} (${target.username})` : t.nf_account || '?';
 return [{ json: {
