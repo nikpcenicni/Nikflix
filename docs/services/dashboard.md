@@ -33,6 +33,66 @@ flowchart LR
 - **Network:** the pod has no egress except DNS, so it calls no app. The
   tiles are plain links. The **Status** tile goes to
   [`status.nikflix.ca`](status.md).
+- **Look:** `custom.css` (the "late show" theme: dark background, glass
+  cards, a glow in the colours of the season) and `custom.js`. The script
+  runs in the browser of the user. It adds the seasonal effects and
+  greeting, the **Planned maintenance** panel, and the footer link to this
+  repository.
+
+## Planned maintenance
+
+The panel under the header shows each maintenance window that has not
+ended. Before the start it shows "In N days". During the window it shows
+"In progress". After the end, the window is not shown. With no window, the
+panel shows "No maintenance planned".
+
+To announce a window, edit the list `NIKFLIX_MAINTENANCE` at the top of
+`custom.js` in the values file, then merge the PR:
+
+```js
+{
+  title: "Server move and new sign-in",
+  start: "2026-12-31",          // all day, in the calendar of the user
+  end: "2027-01-02",            // the last day, included
+  details: "What is offline and what changes.",
+  link: "https://help.nikflix.ca/helpdesk",
+  linkText: "What changes for you"
+}
+```
+
+For a window with times, use a full time with the offset, for example
+`"2027-02-14T22:00:00-05:00"`. Remove old windows when you next edit the
+list. Also tell users with a listmonk campaign: the panel is not a
+notification.
+
+## Seasonal effects
+
+The date in the browser of the user selects the season. An event has
+priority over the season that it is in.
+
+| Name | Dates | Effect |
+|---|---|---|
+| `newyear` | Dec 31 - Jan 2 | Fireworks |
+| `holidays` | Dec 1 - 30 | Snow |
+| `valentine` | Feb 12 - 14 | Hearts |
+| `stpat` | Mar 15 - 17 | Clovers |
+| `easter` | Good Friday - Easter Monday | Petals |
+| `canada` | Jun 29 - Jul 1 | Maple leaves and fireworks |
+| `thanksgiving` | Saturday - second Monday of October | Leaves |
+| `halloween` | Oct 24 - 31 | Bats |
+| `remembrance` | Nov 11 | No animation, muted colours |
+| `winter` | Jan 3 - Mar 19 | Light snow |
+| `spring` | Mar 20 - Jun 20 | Petals |
+| `summer` | Jun 21 - Sep 21 | Fireflies |
+| `autumn` | Sep 22 - Nov 30 | Leaves |
+
+- The effects are on a canvas behind the cards. They stop when the tab is
+  not visible.
+- **Effects: on/off** (bottom left) turns them off. The browser keeps the
+  choice. If the device is set to reduce motion, the effects are off until
+  the user turns them on.
+- To see a season, add `?season=<name>` to the address, for example
+  `https://dash.nikflix.ca/?season=halloween`.
 
 ## Apps on the page
 
@@ -46,6 +106,8 @@ flowchart LR
 | Account and help | Help Desk | `https://help.nikflix.ca/helpdesk` |
 | Account and help | Notifications | `https://notify.nikflix.ca/setup` |
 | Account and help | Status | `https://status.nikflix.ca` |
+| Under the hood (bookmark) | Source code | `https://github.com/nikpcenicni/Nikflix` |
+| Under the hood (bookmark) | How it works | `https://pcenicni.dev/Nikflix/` |
 
 To add an app, add a tile to `services.yaml` in the values file. Add only
 public `nikflix.ca` apps that every user may open.
