@@ -30,8 +30,8 @@ All dates are local time (Eastern).
 | Library management | Legacy Sonarr and Radarr | Sonarr, Radarr and their anime instances | 2026-12-06 | The existing library imported: 526 series, 48 anime series, 1,905 movies, 18 anime movies | Turned off 2026-12-06. Only the cluster manages the files now | [Media stack settings](../services/media-stack.md#instances) |
 | NAS ownership | Legacy stack writes as `1000:100` | Cluster writes as `media` (`1004:1004`) | 2026-12-06 | Group, folder owners and share permissions on the NAS | Not needed: the legacy stack is turned off | [NAS user and group](../services/media-stack.md#nas-user-and-group) |
 | Status page | Status page on `192.168.20.16:8081` (down) | Gatus on a VPS, `status.nikflix.ca` | 2026-12-05 | New checks (nothing copied) | `status.pcenicni.ca` redirects | [Status page](../services/status.md) |
-| Live TV (Dispatcharr) | Komodo on the arrs VM, `192.168.50.120:1866` | Dispatcharr, Jellyfin tuner `192.168.10.241:9191`, UI `dispatcharr.lab.pcenicni.dev` | 2026-12-06 | All of `/data` (database, 2,184 channels, plugins, logos); Jellyfin tuner and guide URLs changed | Container stopped, volume kept | [Live TV](../services/media-stack.md#live-tv-dispatcharr-and-m3u-editor) |
-| m3u-editor | Komodo on the arrs VM, `192.168.50.120:36400` | m3u-editor, `m3u.lab.pcenicni.dev` | 2026-12-06 | All three volumes (database, config with the app key, storage) | Container stopped, volumes kept | [Live TV](../services/media-stack.md#live-tv-dispatcharr-and-m3u-editor) |
+| Live TV (Dispatcharr) | Komodo on the arrs VM, `192.168.50.120:1866` | Dispatcharr, Jellyfin tuner `192.168.10.241:9191`, UI `dispatcharr.lab.pcenicni.dev` | 2026-12-06 | All of `/data` (database, 2,184 channels, plugins, logos); Jellyfin tuner and guide URLs changed | Container stopped, volume kept | [Live TV](../services/media-stack.md#live-tv-dispatcharr) |
+| m3u-editor | Komodo on the arrs VM, `192.168.50.120:36400` | Removed 2026-12-06 after the move: nothing used it (no consumer, last viewer activity 2026-05-13, playlist refresh failing) | 2026-12-06 | - | Container stopped, volumes kept | [Live TV](../services/media-stack.md#live-tv-dispatcharr) |
 
 New services with no legacy version (not migrations): Help Desk, Gotify,
 n8n, listmonk and the users' dashboard. See [Services](../services/index.md).
@@ -72,7 +72,7 @@ Problems found on the way:
 - **Sign-in links.** BookOrbit users who had signed in through the legacy
   authentik were linked again to the cluster authentik by their subject
   ID, so they kept their accounts.
-- **No subPath on local-path.** m3u-editor first mounted one PVC with
+- **No subPath on local-path.** m3u-editor (later removed) first mounted one PVC with
   three subPaths. On Talos the kubelet cannot see the local-path folders,
   so it made the subPaths in its own filesystem and the app started on a
   new, empty database. Use one PVC per folder.

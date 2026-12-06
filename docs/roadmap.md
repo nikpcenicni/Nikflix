@@ -35,9 +35,10 @@ cluster, Longhorn, backups), see [Future stack](future/index.md#roadmap).
 
 <div class="step ok" markdown>
 ### Live TV moved to the cluster <span class="pill ok">Done</span> { data-toc-label="Live TV moved" }
-Dispatcharr (Jellyfin's tuner and guide, at `192.168.10.241:9191`) and
-m3u-editor, with all their data, on 2026-12-06. See
-[Live TV](services/media-stack.md#live-tv-dispatcharr-and-m3u-editor).
+Dispatcharr (Jellyfin's tuner and guide, at `192.168.10.241:9191`) with
+all its data, on 2026-12-06. m3u-editor was moved too, then removed:
+nothing used it. See
+[Live TV](services/media-stack.md#live-tv-dispatcharr).
 </div>
 
 <div class="step ok" markdown>
