@@ -580,8 +580,10 @@ On 2026-12-05, the 184 requests from the legacy stack's Seerr
 - A copy of the database before the import is on Seerr's volume:
   `/app/config/db/backup-before-request-import-1796479551883.sqlite3`.
 
-Requests made later in the legacy Seerr are not copied. If you import
-again, skip the requests that are already here, or they are duplicated.
+The legacy Seerr was turned off on 2026-12-06. Its old address,
+`pcenicni.ca`, redirects to `request.nikflix.ca`. If you ever import from
+its database again, skip the requests that are already here, or they are
+duplicated.
 
 ## Maintainerr
 

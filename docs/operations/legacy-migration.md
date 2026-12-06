@@ -9,7 +9,7 @@ The **legacy stack** is the set of Docker hosts on `mercury` (VLAN 50)
 that ran the household services before the cluster: `auth1` (authentik),
 `monitor` (Komodo, Tracearr), the arrs VM (the *arr apps, the download
 clients, Rewindarr), `media-server` (BookOrbit and others), and the
-legacy Seerr. Komodo manages the Docker stacks on these hosts. Users
+legacy Seerr (turned off 2026-12-06). Komodo manages the Docker stacks on these hosts. Users
 reached them on `*.pcenicni.ca` through Nginx Proxy Manager.
 
 ## Summary
@@ -21,7 +21,7 @@ All dates are local time (Eastern).
 | Accounts (authentik) | authentik 2026.8 on `auth1` | authentik 2026.11, `auth.nikflix.ca` | 2026-12-05 | 51 users with their password hashes, groups, memberships | Runs until about 2026-12-19 (legacy apps such as Komodo sign in there) | [authentik user migration](authentik-user-migration.md) |
 | Jellyfin sign-in | LDAP outpost on `auth1`, LDAPS forwarded from the internet | LDAP outpost in the cluster, `ldaps://ldap.lab.pcenicni.dev:636`, LAN only | 2026-12-05 | Jellyfin's LDAP plugin settings (group **Jellyfin Users**) | Legacy outpost not used; its port forward deleted 2026-12-06 | [Identity: Jellyfin LDAP](../services/identity.md#jellyfin-ldap) |
 | Jellyfin address | `jellyfin.pcenicni.ca` | `nikflix.ca` (Jellyfin stays on the Mac Mini) | 2026-12-05 | Seerr, Maintainerr, Tracearr and Rewindarr point at `https://nikflix.ca` | `jellyfin.pcenicni.ca` stays as an alias for 30-60 days | [Public cluster apps](../reference/networking.md#public-cluster-apps-on-nikflixca) |
-| Requests (Seerr) | Legacy Seerr (`pcenicni.ca`) | Seerr, `request.nikflix.ca` | 2026-12-05 | 184 requests with requester, date and status; 10 missing users from Jellyfin | Still runs (see [Open decisions](#open-decisions)). `pcenicni.ca` redirects to `request.nikflix.ca` | [Request history](../services/media-stack.md#request-history) |
+| Requests (Seerr) | Legacy Seerr (`pcenicni.ca`) | Seerr, `request.nikflix.ca` | 2026-12-05 | 184 requests with requester, date and status; 10 missing users from Jellyfin | Turned off 2026-12-06. `pcenicni.ca` redirects (302) to `request.nikflix.ca` | [Request history](../services/media-stack.md#request-history) |
 | Tracearr | Komodo on `monitor` (`192.168.50.110`) | Tracearr, `tracearr.lab.pcenicni.dev` (admins, LAN only) | 2026-12-05 | All data: 5,785 sessions, same server ID | Container stopped, volumes kept | [Tracearr: How it was moved](../services/media-stack.md#how-it-was-moved) |
 | Rewindarr | Komodo on the arrs VM | Rewindarr, `rewind.nikflix.ca` | 2026-12-05 | `/app/config` (settings, sign-in secret, caches) | Container stopped; config stays in `/mnt/config/rewindarr`. `rewind.pcenicni.ca` redirects | [Rewindarr](../services/media-stack.md#rewindarr) |
 | Books (BookOrbit) | BookOrbit 3.10, Komodo on `media-server` (`192.168.50.150`) | BookOrbit 3.12, `books.nikflix.ca` | 2026-12-05 | PostgreSQL dump, app data, the book-request encryption key; sign-ins relinked to the cluster authentik | Container stopped, volumes kept. `books.pcenicni.ca` redirects | [Books: Data from the legacy app](../services/books.md#data-from-the-legacy-app) |
@@ -100,13 +100,9 @@ On 2026-12-06:
 | `monitor` (`192.168.50.110`) | Komodo | Tracearr container and volumes |
 | arrs VM (`192.168.50.120`) | Nothing that answers on the app ports (checked 2026-12-06). The VM itself is up | The legacy *arr apps and download clients (turned off 2026-12-06); Rewindarr (config in `/mnt/config/rewindarr`); Shelfmark |
 | `media-server` (`192.168.50.150`) | Aerofoil, the `jellyfin-dev` test Jellyfin, a Pangolin site (`newt-media`) | BookOrbit (volumes `bookorbit-data`, `bookorbit-postgres-data`); empty Komodo stacks |
-| Legacy Seerr | Running, with the old Jellyfin address | - |
 
 ## Open decisions
 
-- **Legacy Seerr.** Users now request on `request.nikflix.ca`. Requests
-  made in the legacy Seerr after 2026-12-05 are not copied. Stop it, or
-  import the new requests first.
 - **Legacy services with no cluster version:** Gitea, AdventureLog,
   Bambuddy, Shelfmark, Aerofoil, Komodo and `jellyfin-dev`. Move, keep or
   retire each one.
@@ -120,7 +116,8 @@ Do these in order. Each item is also on the [Roadmap](../roadmap.md).
    [legacy folders](../services/media-stack.md#legacy-folders) on the NAS.
    Do not start the legacy apps again: they would change the files that
    the cluster now manages.
-2. Decide on the legacy Seerr, and stop it.
+2. The legacy Seerr is turned off (done 2026-12-06). `pcenicni.ca`
+   redirects to `request.nikflix.ca`.
 3. About 2026-12-19, when Jellyfin sign-ins have had no problems for two
    weeks: stop the legacy authentik on `auth1`, and point the
    `auth.pcenicni.ca` NPM host at Traefik.
