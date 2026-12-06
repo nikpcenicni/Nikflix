@@ -20,6 +20,11 @@ settings are not in git, and the knowledge base.</p>
 
 - **Users** sign in with their Nikflix account. Helpdesk creates their
   profile at the first sign-in (a *Website User*, matched by email).
+  On 2026-12-06 a profile was made in advance for every account that
+  existed then (role *HD Customer*, a contact, and the authentik login
+  linked by the user's authentik `uid`, no welcome email), so agents can
+  open tickets for these users. Accounts made later get a profile at
+  their first sign-in.
 - **Agents** are added by hand in *Helpdesk > Admin > Agents*.
 - **n8n** works on tickets as the agent `n8n@example.com` (API key only).
   See [Help Desk requests](help-desk-requests.md).
