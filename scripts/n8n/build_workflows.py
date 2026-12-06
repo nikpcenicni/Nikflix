@@ -1243,10 +1243,13 @@ LEAVING_SOON_JS = r"""
 // Maintainerr's "Leaving Soon: ..." collections stay on "Do nothing", so the
 // lists stay up to date (Maintainerr's rule handler, every 8 hours) and
 // nothing is deleted. On each delete day (START, then every EVERY_DAYS
-// days) this workflow switches them to "Delete", starts Maintainerr's
-// collection handler, and switches them back when it is done. Only items
+// days) this workflow refreshes the lists, switches them to "Delete",
+// starts Maintainerr's collection handler, and switches them back when it
+// is done. The refresh runs just before the delete, so anything played
+// (even unfinished) up to then drops off its list and is kept. Only items
 // that have been on a list for GRACE_DAYS or more are deleted; newer ones
-// wait for the next delete day. Runs every hour; each run does one step.
+// wait for the next delete day. Runs every 15 minutes; each run does one
+// step.
 const START = '2026-12-31';
 const EVERY_DAYS = 90;
 const GRACE_DAYS = 14;
@@ -1313,7 +1316,7 @@ const summary = async () => Object.fromEntries((await mt('GET', 'collections'))
 const gs = await groups();
 if (!gs.length) throw new Error('No Maintainerr rule named "Leaving Soon ..." found');
 
-// Step 2: a cleanup was started. When the handler is done, switch back.
+// Step 3: a cleanup was started. When the handler is done, switch back.
 if (state.running) {
   if (await busy()) return [{ json: { step: 'waiting for the collection handler', run: state.running } }];
   for (const g of gs) if (g.collection.arrAction !== DO_NOTHING) await setAction(g, DO_NOTHING);
@@ -1341,15 +1344,22 @@ if (wrong.length) {
       + 'Deletes only happen on the cleanup days (n8n "Media: Leaving Soon cleanup").' });
 }
 
-// Step 1: on a delete day, after the morning rule run, start the cleanup.
+// Step 1: on a delete day, after the morning rule run, refresh the lists.
+// Step 2: when the refresh is done, start the cleanup.
 if (isDeleteDay && state.lastRun !== today) {
   if (!lateEnough || await busy()) return [{ json: { step: 'delete day, waiting for Maintainerr', today } }];
+  if (state.refreshed !== today) {
+    await mt('POST', 'rules/execute');
+    state.refreshed = today;
+    return [{ json: { step: 'refreshing the lists', today } }];
+  }
   state.before = await summary();
   for (const g of gs) await setAction(g, DELETE);
   await mt('POST', 'collections/handle');
   state.running = today;
   await notifyAdmins({ title: 'Leaving Soon cleanup started', priority: 3, click: UI,
-    message: `Deleting the items that have been on a Leaving Soon list for ${GRACE_DAYS} days or more.` });
+    message: `Lists refreshed. Deleting the items that have been on a Leaving Soon list for ${GRACE_DAYS} days `
+      + 'or more and were not played since.' });
   return [{ json: { step: 'started', today } }];
 }
 
@@ -1359,7 +1369,8 @@ if (daysToNext === WARN_DAYS && state.warned !== today && lateEnough) {
   state.warned = today;
   await notifyAdmins({ title: `Leaving Soon cleanup on ${nextDelete}`, priority: 3, click: UI,
     message: `${s.map((c) => `${c.title}: ${c.count} listed (${tb(c.bytes)})`).join('\n')}\n`
-      + `Items listed for ${GRACE_DAYS} days or more by then are deleted. Exclude anything to keep in Maintainerr.` });
+      + `Items listed for ${GRACE_DAYS} days or more by then are deleted, unless someone plays them first. `
+      + 'Exclude anything to keep in Maintainerr.' });
 }
 return [{ json: { step: 'idle', today, nextDelete } }];
 """
@@ -1424,9 +1435,9 @@ def main():
         "Every 15 minutes": {"main": [[{"node": "Route and approve", "type": "main", "index": 0}]]},
     }
     leaving = workflow("nfLeavingSoon001", "Media: Leaving Soon cleanup", [
-        {"id": "every-hour", "name": "Every hour", "type": "n8n-nodes-base.scheduleTrigger",
+        {"id": "every-15-minutes", "name": "Every 15 minutes", "type": "n8n-nodes-base.scheduleTrigger",
          "typeVersion": 1.2, "position": [0, 0],
-         "parameters": {"rule": {"interval": [{"field": "hours", "hoursInterval": 1, "triggerAtMinute": 20}]}}},
+         "parameters": {"rule": {"interval": [{"field": "minutes", "minutesInterval": 15}]}}},
         code("Clean up", LEAVING_SOON_JS, 220),
     ])
     newer = {}

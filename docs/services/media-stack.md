@@ -601,9 +601,13 @@ It has three rules. Each fills a Jellyfin collection with the same name:
 
 | Rule and collection | Library | Lists | Deletes through |
 |---|---|---|---|
-| *Leaving Soon: Movies* | Movies | Not played for a year, or added a year ago and never played | Radarr |
-| *Leaving Soon: Shows* | Shows | No episode played for 6 months, or added 6 months ago and never played | Sonarr |
+| *Leaving Soon: Movies* | Movies | Not finished by anyone for a year, or added a year ago and never finished; and not played at all (even unfinished) for a year | Radarr |
+| *Leaving Soon: Shows* | Shows | No episode finished for 6 months, or added 6 months ago with no episode finished; and no episode played at all (even unfinished) for 6 months | Sonarr |
 | *Leaving Soon: Anime* | Anime | Same as Shows | Sonarr (anime) |
+
+Plays count for all users. The last condition ("Last play date
+(including unfinished)") keeps a title that someone started but did not
+finish.
 
 Maintainerr updates the lists with its rule handler every 8 hours. To
 show the collections on the Jellyfin home screen, use the Home Screen
@@ -622,8 +626,12 @@ Soon cleanup* (`scripts/n8n/build_workflows.py`) controls it:
 2. 3 days before a cleanup day, the admins get a Gotify message with the
    size of each list.
 3. On the cleanup day, after Maintainerr's 08:00 UTC rule run, the workflow
-   sets the action to *Delete* and starts Maintainerr's collection handler.
-4. When the handler stops, the workflow sets *Do nothing* again and sends
+   refreshes the lists. Titles that someone played (even unfinished) since
+   they were listed drop off and are kept.
+4. When the refresh is done (the workflow checks every 15 minutes), it sets
+   the action to *Delete* and starts Maintainerr's collection handler.
+   Maintainerr skips titles that are playing at that moment.
+5. When the handler stops, the workflow sets *Do nothing* again and sends
    the admins the number of deleted items.
 
 Only items that are on a list for 14 days or more (the rules' "take
