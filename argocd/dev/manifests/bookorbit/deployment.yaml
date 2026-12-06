@@ -1,0 +1,147 @@
+# BookOrbit (https://github.com/bookorbit/bookorbit) - ebooks, comics and
+# audiobooks for Nikflix users, with reading progress, Kobo and KOReader
+# sync, OPDS and Send-to-Kindle. Replaces the legacy books.pcenicni.ca.
+#
+# Library: the NAS folder media/books (192.168.50.105:/export/media/books),
+# mounted READ-ONLY at /books. BookOrbit supports a network library only
+# read-only (docs/STORAGE.md upstream), so in BookOrbit the library must
+# have "Read-only library" on: metadata and cover edits stay in BookOrbit's
+# database and are not written into the files.
+#
+# Runs as the NAS media account (UID 1004, GID 100), like the media stack.
+# The image's entrypoint drops from root with su-exec only when it starts
+# as root; started as a non-root user it checks that /data is writable,
+# runs the database migrations, then starts the server.
+#
+# Sign-in: "Nikflix" (authentik, application "Books", slug bookorbit). The
+# OIDC provider is a setting in BookOrbit's database (Settings ->
+# Authentication), not an env var - see docs/services/books.md. The first
+# admin is created with the setup wizard, which needs
+# SETUP_BOOTSTRAP_TOKEN from the bookorbit Secret.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bookorbit
+  labels:
+    app.kubernetes.io/name: bookorbit
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate  # data volume is ReadWriteOnce
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: bookorbit
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: bookorbit
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1004
+        runAsGroup: 100
+        fsGroup: 100
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: bookorbit
+          image: ghcr.io/bookorbit/bookorbit:3.12.0
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: PORT
+              value: "3000"
+            - name: TZ
+              value: Etc/UTC
+            - name: APP_URL
+              value: https://books.nikflix.ca
+            # Only Traefik reaches the pod (NetworkPolicy), and Traefik
+            # trusts X-Forwarded-* only from Nginx Proxy Manager.
+            - name: TRUST_PROXY
+              value: "true"
+            # auth.nikflix.ca resolves to Nginx Proxy Manager
+            # (192.168.60.20) inside the cluster (CoreDNS hosts). BookOrbit
+            # refuses an issuer on a private address unless this is on.
+            - name: OIDC_ALLOW_LOCAL_ISSUERS
+              value: "true"
+            # The library folder picker starts at /books.
+            - name: LIBRARY_BROWSE_ROOT
+              value: /books
+            - name: POSTGRES_HOST
+              value: bookorbit-postgres
+            - name: POSTGRES_PORT
+              value: "5432"
+            - name: POSTGRES_USER
+              value: bookorbit
+            - name: POSTGRES_DB
+              value: bookorbit
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: bookorbit, key: POSTGRES_PASSWORD}}
+            - name: JWT_SECRET
+              valueFrom: {secretKeyRef: {name: bookorbit, key: JWT_SECRET}}
+            - name: SETUP_BOOTSTRAP_TOKEN
+              valueFrom: {secretKeyRef: {name: bookorbit, key: SETUP_BOOTSTRAP_TOKEN}}
+            # Encrypt credentials that BookOrbit keeps in its database: the
+            # SMTP login (Send-to-Kindle), migration sources (the legacy
+            # app) and book-request download clients.
+            - name: EMAIL_ENCRYPTION_KEY
+              valueFrom: {secretKeyRef: {name: bookorbit, key: EMAIL_ENCRYPTION_KEY}}
+            - name: MIGRATION_ENCRYPTION_KEY
+              valueFrom: {secretKeyRef: {name: bookorbit, key: MIGRATION_ENCRYPTION_KEY}}
+            - name: BOOK_REQUEST_ENCRYPTION_KEY
+              valueFrom: {secretKeyRef: {name: bookorbit, key: BOOK_REQUEST_ENCRYPTION_KEY}}
+            # The Node heap size comes from the memory limit below (65%).
+            - name: NODE_MAX_OLD_SPACE_SIZE
+              value: auto
+          ports:
+            - name: http
+              containerPort: 3000
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: books
+              mountPath: /books
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+          # The first start runs every database migration.
+          startupProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 384Mi
+            limits:
+              memory: 1536Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: bookorbit-data
+        - name: books
+          nfs:
+            server: 192.168.50.105
+            path: /export/media/books
+            readOnly: true
+        - name: tmp
+          emptyDir: {}

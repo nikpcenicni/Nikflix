@@ -1,0 +1,25 @@
+# BookOrbit - the Books app for Nikflix users at books.nikflix.ca
+# (../manifests/bookorbit/). Replaces the legacy books.pcenicni.ca. Needs
+# the bookorbit SopsSecret (../manifests/secrets/bookorbit.yaml); pods wait
+# in CreateContainerConfigError until it exists. The authentik blueprint
+# (../values/authentik-values.yaml) holds the "Books" OIDC application.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: bookorbit
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/nikpcenicni/Nikflix.git
+    targetRevision: main
+    path: argocd/dev/manifests/bookorbit
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: bookorbit
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

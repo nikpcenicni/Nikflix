@@ -16,7 +16,8 @@
 #
 # notify and inotify.nikflix.ca (Gotify) have their Ingress in
 # ../gotify/ingress.yaml, and news.nikflix.ca (listmonk) in
-# ../listmonk/ingress.yaml - same path and the same NPM setup.
+# ../listmonk/ingress.yaml, and books.nikflix.ca (BookOrbit) in
+# ../bookorbit/ingress.yaml - same path and the same NPM setup.
 #
 # The *.lab.pcenicni.dev Ingresses stay as they are for LAN/admin use.
 # See docs/reference/networking.md#published-services.

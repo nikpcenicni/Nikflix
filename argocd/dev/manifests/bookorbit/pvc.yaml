@@ -1,0 +1,15 @@
+# BookOrbit's app data (/data): cached covers, thumbnails and the book
+# bucket. Local storage, as BookOrbit requires for writable paths
+# (https://github.com/bookorbit/bookorbit/blob/main/docs/STORAGE.md).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: bookorbit-data
+  labels:
+    app.kubernetes.io/name: bookorbit
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 5Gi

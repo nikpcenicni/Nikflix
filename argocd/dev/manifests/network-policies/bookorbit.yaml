@@ -1,0 +1,105 @@
+# bookorbit namespace - Books (BookOrbit). Deny by default, then allow:
+#   in:  Traefik (books.nikflix.ca) to BookOrbit; BookOrbit to PostgreSQL
+#   out: Nginx Proxy Manager (auth.nikflix.ca for OIDC, and other
+#        *.nikflix.ca / *.pcenicni.ca names such as the legacy Books app
+#        for a migration), HTTPS on the internet (metadata providers,
+#        Hardcover/StoryGraph sync, release notes), SMTP 587
+#        (Send-to-Kindle), PostgreSQL in the namespace
+# The NAS library is an NFS volume: the node mounts it, not the pod, so it
+# needs no rule here.
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: bookorbit
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns-egress
+  namespace: bookorbit
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - {port: 53, protocol: UDP}
+        - {port: 53, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-bookorbit-ingress
+  namespace: bookorbit
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: bookorbit
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+      ports:
+        - {port: 3000, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-postgres-ingress
+  namespace: bookorbit
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: bookorbit-postgres
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: bookorbit
+      ports:
+        - {port: 5432, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-bookorbit-egress
+  namespace: bookorbit
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: bookorbit
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: bookorbit-postgres
+      ports:
+        - {port: 5432, protocol: TCP}
+    # Inside the cluster, auth.nikflix.ca resolves (CoreDNS hosts) to Nginx
+    # Proxy Manager in the DMZ: OIDC discovery, token exchange and JWKS go
+    # there.
+    - to:
+        - ipBlock:
+            cidr: 192.168.60.20/32
+      ports:
+        - {port: 443, protocol: TCP}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+      ports:
+        - {port: 443, protocol: TCP}
+        # Fastmail SMTP (smtp.fastmail.com, STARTTLS) for Send-to-Kindle.
+        - {port: 587, protocol: TCP}
