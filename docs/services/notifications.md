@@ -35,18 +35,22 @@ flowchart LR
   create an application in someone else's account. So the lab senders
   post to applications of the built-in admin **`lab`**, and
   **gotify-bridge** copies each message to the people who should get it:
-    - lab applications → every admin's **Lab alerts** application, with
-      the stream's tag (`[Grafana]`, `[Media: downloads]`, …) before the
-      title;
+    - lab applications → the admin's application for the stream's group,
+      **Lab: Media**, **Lab: Infrastructure** or **Lab: Accounts &
+      automation**, with the stream's tag (`[Grafana]`, `[Media:
+      downloads]`, …) before the title;
     - **Announcements** → every user's **Nikflix** application;
     - personal updates from n8n → that user's **Nikflix** application.
 - Every message belongs to a **stream**, and each user chooses per stream
   how it reaches them (see [Streams and levels](#streams-and-levels)).
 - **notify.nikflix.ca/setup** is the bridge's setup page. It signs the user in
   through Gotify's own OIDC flow for native apps, which gives it a Gotify
-  client for that user. With it the bridge creates **Nikflix** (and **Lab
-  alerts** for admins), keeps only those application tokens, and deletes
-  the client again.
+  client for that user. With it the bridge creates **Nikflix** (and the
+  three **Lab: …** applications for admins), keeps only those application
+  tokens, and deletes the client again. Admins who set up before the
+  groups existed (2026-12-06) keep getting lab alerts in their old **Lab
+  alerts** application until they sign in to the setup page again; after
+  that they can delete *Lab alerts*.
 - **iGotify Notification Assistant** (`inotify.nikflix.ca`) pushes to
   iPhones through Apple's APNs, using the SecNtfy service of the iGotify
   author. The message is end-to-end encrypted on that path.
@@ -72,6 +76,13 @@ The bridge puts every message in a stream. The streams are in
 stream whose lab application matches and whose title pattern (if it has
 one) matches its title. Personal notifications from n8n name their stream
 (`my-tickets`, `my-requests`).
+
+Each admin group has its own Gotify application (`groups` in
+`streams.json`). In the iPhone app (iGotify) every message is pushed,
+whatever its priority: the iGotify Notification Assistant forwards every
+message and has no priority filter. On iPhone, quiet a group by muting its
+application in iGotify, or set the stream to **Off**. Silent and Low work
+as described below on the Gotify Android app.
 
 On the setup page (**Choose your notifications**) each user picks a level
 per stream. Users see the *Nikflix* streams; admins also see the lab

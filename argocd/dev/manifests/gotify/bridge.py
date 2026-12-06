@@ -9,8 +9,9 @@ service fills the gaps:
    through Gotify's own OIDC flow for native apps (Gotify -> authentik).
    That gives a Gotify client token for the user, with their consent. With
    it, the bridge creates (or finds) the user's application "Nikflix", and
-   for Gotify admins also "Lab alerts", and keeps only those applications'
-   tokens. The temporary client is deleted again.
+   for Gotify admins one application per stream group ("Lab: Media",
+   "Lab: Infrastructure", ... - the `groups` in streams.json), and keeps
+   only those applications' tokens. The temporary client is deleted again.
 
 2. Forwarder. Lab senders (Grafana, ArgoCD, authentik, the media apps,
    Proxmox, n8n approvals) post to applications of the service user `lab`
@@ -20,8 +21,10 @@ service fills the gaps:
    and imports") and sends it:
      - a "user" stream (Announcements): to every set-up user's "Nikflix"
        application;
-     - an "admin" stream: to every set-up admin's "Lab alerts" application,
-       with "[<stream tag>]" before the title.
+     - an "admin" stream: to every set-up admin's application for the
+       stream's group ("Lab: Media", ...), with "[<stream tag>]" before the
+       title. Admins who set up before the groups existed get it in their
+       old "Lab alerts" application until they sign in again.
    Each user chooses a level per stream on the setup page (off, silent,
    low, normal, urgent, the sender's priority); it sets the Gotify
    priority, which decides how the phone alerts.
@@ -83,21 +86,27 @@ LEVEL_LABELS = [("off", "Off"), ("silent", "Silent: in the app, no alert"), ("lo
 
 
 def load_streams(path):
-    """streams.json -> list of streams; title regexes compiled (case-insensitive)."""
+    """streams.json -> (streams with compiled title regexes, {admin group: its Gotify application})."""
     import re
     with open(path, encoding="utf-8") as f:
-        streams = json.load(f)["streams"]
+        data = json.load(f)
+    groups = {k: v for k, v in data.get("groups", {}).items() if not k.startswith("_")}
+    streams = data["streams"]
     ids = set()
     for s in streams:
         if s["id"] in ids or s.get("default") not in LEVELS or s.get("who") not in ("user", "admin"):
             raise ValueError(f"streams.json: bad stream {s.get('id')}")
+        if s["who"] == "admin" and s.get("group") not in groups:
+            raise ValueError(f"streams.json: stream {s['id']}: group {s.get('group')!r} is not in groups")
         ids.add(s["id"])
         s["title_re"] = re.compile(s["title"], re.I) if s.get("title") else None
-    return streams
+    return streams, groups
 
 
-STREAMS = load_streams(STREAMS_PATH)
+STREAMS, GROUPS = load_streams(STREAMS_PATH)
 STREAM_BY_ID = {s["id"]: s for s in STREAMS}
+# The admin's Gotify applications, one per group ("Lab: Media", ...).
+GROUP_APPS = [g["app"] for g in GROUPS.values()]
 
 
 def classify(app_name, title):
@@ -174,6 +183,10 @@ class Store:
                 username text primary key, user_id integer, admin integer not null default 0,
                 user_token text, admin_token text, updated_at real)""")
             self.db.execute("create table if not exists state (key text primary key, value text)")
+            # Tokens of the admin's per-group applications ("Lab: Media", ...).
+            self.db.execute("""create table if not exists app_tokens (
+                username text not null, app text not null, token text not null,
+                primary key (username, app))""")
             self.db.execute("""create table if not exists prefs (
                 username text not null, stream text not null, level text not null,
                 primary key (username, stream))""")
@@ -212,6 +225,26 @@ class Store:
         with self.lock, self.db:
             self.db.execute("delete from registrations where username=?", (username,))
             self.db.execute("delete from prefs where username=?", (username,))
+            self.db.execute("delete from app_tokens where username=?", (username,))
+
+    def app_tokens(self, username):
+        with self.lock:
+            return dict(self.db.execute("select app, token from app_tokens where username=?", (username,)).fetchall())
+
+    def all_app_tokens(self):
+        with self.lock:
+            rows = self.db.execute("select username, app, token from app_tokens").fetchall()
+        out = {}
+        for user, app, token in rows:
+            out.setdefault(user, {})[app] = token
+        return out
+
+    def set_app_token(self, username, app, token):
+        with self.lock, self.db:
+            if token:
+                self.db.execute("insert or replace into app_tokens values (?, ?, ?)", (username, app, token))
+            else:
+                self.db.execute("delete from app_tokens where username=? and app=?", (username, app))
 
     def prefs(self, username):
         """{stream id: level} that the user chose; streams not in it use the default."""
@@ -281,27 +314,42 @@ def forward(msg, app_name):
     if stream is None:
         log.info("message %s from %s matches no stream; not forwarded", msg["id"], app_name)
         return
+    # targets: (registration, token, where the token is kept)
     if stream["who"] == "user":
-        targets = [(r, "user_token") for r in regs if r["user_token"]]
+        targets = [(r, r["user_token"], "user_token") for r in regs if r["user_token"]]
         title = msg.get("title") or "Nikflix"
     else:
-        targets = [(r, "admin_token") for r in regs if r["admin"] and r["admin_token"]]
+        group_app = GROUPS[stream["group"]]["app"]
+        tokens = STORE.all_app_tokens()
+        targets = []
+        for r in regs:
+            if not r["admin"]:
+                continue
+            # The group's own application; until the admin signs in again, the old "Lab alerts".
+            tok = tokens.get(r["username"], {}).get(group_app)
+            if tok:
+                targets.append((r, tok, group_app))
+            elif r["admin_token"]:
+                targets.append((r, r["admin_token"], "admin_token"))
         tag = stream.get("tag") or app_name
         title = f"[{tag}] {msg.get('title') or ''}".strip()
     prefs = STORE.all_prefs()
     sent = muted = 0
-    for reg, field in targets:
+    for reg, token, where in targets:
         priority = priority_for(stream, prefs.get(reg["username"]), msg.get("priority"))
         if priority is None:
             muted += 1
             continue
-        status = send(reg[field], title, msg.get("message"), priority, extras)
+        status = send(token, title, msg.get("message"), priority, extras)
         if status == 200:
             sent += 1
         elif status == 401:
             # The user deleted the application: forget it until they set up again.
-            log.warning("%s: %s token rejected; cleared", reg["username"], field)
-            STORE.update(reg["username"], **{field: None})
+            log.warning("%s: %s token rejected; cleared", reg["username"], where)
+            if where in ("user_token", "admin_token"):
+                STORE.update(reg["username"], **{where: None})
+            else:
+                STORE.set_app_token(reg["username"], where, None)
         else:
             log.warning("%s: send failed HTTP %s", reg["username"], status)
     log.info("forwarded message %s from %s (stream %s) to %d of %d (%d turned it off)",
@@ -399,10 +447,15 @@ def set_up_user(client_token, user):
     known = STORE.registration(user["name"]) or {}
     user_token = ensure_app(client_token, USER_APP, "Your Nikflix notifications: tickets, requests, announcements",
                             known.get("user_token"))
-    admin_token = None
+    # The old single "Lab alerts" application is no longer created; its token
+    # is kept only as the fallback for groups without their own application.
+    admin_token = known.get("admin_token")
     if user.get("admin"):
-        admin_token = ensure_app(client_token, ADMIN_APP, "Lab alerts for admins (Grafana, ArgoCD, ...)",
-                                 known.get("admin_token"))
+        have = STORE.app_tokens(user["name"])
+        for name, g in GROUPS.items():
+            tok = ensure_app(client_token, g["app"], f"Lab alerts: {name} ({g.get('description', '')})",
+                             have.get(g["app"]))
+            STORE.set_app_token(user["name"], g["app"], tok)
     STORE.register(user["name"], user.get("id"), bool(user.get("admin")), user_token, admin_token)
     # The client the flow created is not needed any more.
     status, clients = as_client(client_token, "GET", "/client")
@@ -450,8 +503,13 @@ def home_page(session, notice=""):
     if not reg or not reg["user_token"]:
         status = f"<p>Not set up yet. <a class=btn href='{BASE}/login'>Set up again</a></p>"
     else:
-        extra = (f"<li><strong>{e(ADMIN_APP)}</strong>: alerts from the lab (you are an admin)</li>"
-                 if reg["admin"] and reg["admin_token"] else "")
+        apps = STORE.app_tokens(reg["username"])
+        extra = "".join(f"<li><strong>{e(g['app'])}</strong>: lab alerts, {e(name.lower())} "
+                        f"({e(g.get('description', ''))})</li>" for name, g in GROUPS.items()
+                        if reg["admin"] and g["app"] in apps)
+        if reg["admin"] and not apps:
+            extra = (f"<li><strong>{e(ADMIN_APP)}</strong>: all lab alerts. <a href='{BASE}/login'>Sign in "
+                     f"again</a> to split them into one application per group.</li>")
         status = (f"<p class=ok><strong>You are set up.</strong> Your Gotify account has:</p><ul>"
                   f"<li><strong>{e(USER_APP)}</strong>: replies on your Help Desk tickets, your media requests, "
                   f"and server announcements</li>{extra}</ul>"
@@ -478,7 +536,7 @@ then <em>Login with Nikflix</em>.</p>
 
 def visible_streams(reg):
     """The streams this user can choose: everyone's, plus the lab streams for admins."""
-    admin = bool(reg["admin"] and reg["admin_token"])
+    admin = bool(reg["admin"] and (reg["admin_token"] or STORE.app_tokens(reg["username"])))
     return [s for s in STREAMS if s["who"] == "user" or admin]
 
 
