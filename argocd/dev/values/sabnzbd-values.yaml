@@ -30,12 +30,16 @@ controllers:
           UMASK: "002"
           # Adjust to your local timezone.
           TZ: "Etc/UTC"
+        # 2Gi: with both Usenet servers (100 connections) SABnzbd was
+        # OOM-killed at 1Gi during downloads (2026-12-06). Its article cache
+        # (Config > General, cache_limit) is 256M - keep it well under the
+        # limit, SABnzbd's own default (~1/4 of host RAM) does not fit.
         resources:
           requests:
             cpu: 25m
-            memory: 128Mi
+            memory: 256Mi
           limits:
-            memory: 1Gi
+            memory: 2Gi
 
 service:
   main:
@@ -69,6 +73,11 @@ ingress:
 # side, so imports are copies; once the NAS exports the parent directory as
 # one share, swap them for a single /data mount and imports become hardlinks
 # with no app reconfiguration. See ../../README.md "Storage".
+# Host whitelist: SABnzbd refuses any Host header not in
+# Config > Special > host_whitelist ("Hostname verification failed").
+# Set on its PVC (not in git) to: sabnzbd.lab.pcenicni.dev,
+# sabnzbd.media.svc.cluster.local, sabnzbd.media.svc, sabnzbd.media, sabnzbd.
+# Add a name there before you add a new ingress host.
 persistence:
   config:
     enabled: true
