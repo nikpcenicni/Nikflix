@@ -583,12 +583,13 @@ proxy can reach every internal network today. That is the gap
 | `inotify.nikflix.ca` | iGotify Notification Assistant (iPhones) | Traefik `192.168.10.240:80` → `igotify:80` | Through Nginx Proxy Manager, WebSockets on |
 | `rewind.nikflix.ca` | Rewindarr | Traefik `192.168.10.240:80` → `rewindarr:8383` | Through Nginx Proxy Manager (published 2026-12-05). Rewindarr's own sign-in, no forward-auth |
 | `news.nikflix.ca` | listmonk (email announcements; unsubscribe links, admin UI at `/admin`) | Traefik `192.168.10.240:80` → `listmonk:9000` | Through Nginx Proxy Manager. Admin sign-in with authentik (Lab Admins). The Ingress is in `manifests/listmonk/ingress.yaml` |
+| `books.nikflix.ca` | BookOrbit (Books; Kobo and OPDS endpoints on the same name) | Traefik `192.168.10.240:80` → `bookorbit:3000` | Through Nginx Proxy Manager, WebSockets on. Sign-in with authentik (OIDC). Replaces the legacy `books.pcenicni.ca`. The Ingress is in `manifests/bookorbit/ingress.yaml` |
 | `pcenicni.ca` | Redirect to `https://request.nikflix.ca/` (302) | Traefik `192.168.10.240:80`, Middleware `media/pcenicni-ca-to-request` | Through Nginx Proxy Manager (its existing `pcenicni.ca` proxy host). The Ingress is in `public-nikflix-ca.yaml` |
 | `nikflix.ca` (planned) | Jellyfin | Mac mini (`192.168.50.155`), port `8096` | Jellyfin handles its own login, so its apps keep working. The proxy does not add authentik forward-auth |
 
 ### Public cluster apps on nikflix.ca
 
-`auth`, `help`, `request`, `rewind`, `news`, `notify` and `inotify.nikflix.ca` reach the cluster through Nginx
+`auth`, `help`, `request`, `rewind`, `news`, `books`, `notify` and `inotify.nikflix.ca` reach the cluster through Nginx
 Proxy Manager:
 
 1. Cloudflare `A` records (DNS only) point the names at the WAN IP.

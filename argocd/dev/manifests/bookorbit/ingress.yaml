@@ -1,0 +1,32 @@
+# books.nikflix.ca - public, through Nginx Proxy Manager, the same path as
+# the other public names (../ingress-apps/public-nikflix-ca.yaml): NPM
+# terminates TLS, so this Ingress listens only on `web` and has no tls
+# section. BookOrbit's OIDC callback is <APP_URL>/oauth2-callback, and the
+# Kobo and OPDS endpoints are on the same name.
+#
+# Outside this repo (by hand), as for the other public names: an NPM proxy
+# host for books.nikflix.ca -> http://192.168.10.240:80 (WebSockets on,
+# Force SSL, HSTS, Let's Encrypt), and a Pi-hole local record ->
+# 192.168.60.20. The wildcard *.nikflix.ca CNAME in Cloudflare already
+# covers the DNS name.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: bookorbit-public
+  labels:
+    app.kubernetes.io/name: bookorbit
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: books.nikflix.ca
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: bookorbit
+                port:
+                  name: http
