@@ -464,6 +464,24 @@ To start deleting, change a rule's action. Deletes go through Sonarr and
 Radarr, so those must be the instances that own the files. The anime rule
 still points at the main Sonarr.
 
+### Find unwatched media
+
+`scripts/media/cleanup_analysis.py` lists cleanup candidates: titles that
+were never played, not played for 180 days, requested but never played,
+and large 4K movies with few plays. It reads Tracearr sessions, Jellyfin
+played history (with the Jellyfin token that Tracearr stores), Radarr,
+Sonarr and Seerr. It changes nothing.
+
+```bash
+export KUBECONFIG=development/talos/kubeconfig
+python3 -I scripts/media/cleanup_analysis.py --out /tmp/media-cleanup
+```
+
+It writes `candidates.csv` and `summary.json` to `--out`. Keep them out of
+git: the CSV names the requesters. Claude Code runs it with the skill
+`media-cleanup-analysis` (`.claude/skills/`), which also explains the
+limits of the data. Delete through Maintainerr rules, not by hand.
+
 ## Tracearr
 
 Tracearr (`tracearr.lab.pcenicni.dev`) monitors playback on Jellyfin:
