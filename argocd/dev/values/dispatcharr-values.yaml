@@ -1,0 +1,116 @@
+# Dispatcharr - values for the bjw-s/app-template Helm chart. See
+# ../apps/dispatcharr.yaml.
+#
+# Jellyfin Live TV (on the Mac mini) uses Dispatcharr as its tuner and
+# guide: M3U http://192.168.10.241:9191/output/m3u/AmberBaby and XMLTV
+# http://192.168.10.241:9191/output/epg/AmberBaby. That is the `tuner`
+# LoadBalancer Service below: a fixed IP, so Jellyfin does not depend on
+# DNS for lab names. The network policy allow-jellyfin-dispatcharr
+# (../manifests/network-policies/media.yaml) lets only the Mac mini in.
+# Admins use the web UI at dispatcharr.lab.pcenicni.dev (authentik
+# forward-auth, then Dispatcharr's own login).
+#
+# The all-in-one image runs its own PostgreSQL 17 and Redis. All state is
+# in /data (db/, the JWT key, logos, plugins, recordings, backups), copied
+# from the legacy container with tar --numeric-owner. The image declares no
+# VOLUMEs; it starts as root and runs the app as `dispatch` (1000:1000).
+
+controllers:
+  main:
+    # 0 until the legacy /data is copied into the PVC: on an empty volume
+    # Dispatcharr would create a new, empty database.
+    replicas: 0
+    strategy: Recreate
+    containers:
+      main:
+        image:
+          repository: ghcr.io/dispatcharr/dispatcharr
+          # The legacy container's exact image (by digest), so no database
+          # migration runs during the move.
+          tag: latest@sha256:3716ebb0aba133fe8b3d311505dc49966b7fddff742d9ab710ccd19d04658195
+        env:
+          TZ: "Canada/Eastern"
+        probes:
+          startup:
+            enabled: true
+            custom: true
+            spec:
+              tcpSocket:
+                port: 9191
+              periodSeconds: 10
+              failureThreshold: 60
+          liveness:
+            enabled: true
+            custom: true
+            spec:
+              tcpSocket:
+                port: 9191
+              periodSeconds: 30
+          readiness:
+            enabled: true
+            custom: true
+            spec:
+              tcpSocket:
+                port: 9191
+              periodSeconds: 15
+        resources:
+          requests:
+            cpu: 100m
+            memory: 1Gi
+          # The legacy container used about 1.1 GiB (PostgreSQL, Redis,
+          # Celery, uWSGI, the stream proxy).
+          limits:
+            memory: 3Gi
+
+service:
+  main:
+    controller: main
+    ports:
+      http:
+        port: 9191
+  tuner:
+    controller: main
+    type: LoadBalancer
+    annotations:
+      metallb.universe.tf/loadBalancerIPs: 192.168.10.241
+    # Keeps the client IP, so the network policy can allow only the Mac mini.
+    externalTrafficPolicy: Local
+    ports:
+      http:
+        port: 9191
+
+ingress:
+  main:
+    className: traefik
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-prod
+      traefik.ingress.kubernetes.io/router.middlewares: media-authentik-forward-auth@kubernetescrd
+    hosts:
+      - host: dispatcharr.lab.pcenicni.dev
+        paths:
+          - path: /
+            pathType: Prefix
+            service:
+              identifier: main
+              port: http
+    tls:
+      - hosts: ["dispatcharr.lab.pcenicni.dev"]
+        secretName: dispatcharr-tls
+
+persistence:
+  data:
+    enabled: true
+    type: persistentVolumeClaim
+    accessMode: ReadWriteOnce
+    # About 0.5 GiB on 2026-12-06. Recordings also go here.
+    size: 10Gi
+    storageClass: local-path
+    globalMounts:
+      - path: /data
+  shm:
+    enabled: true
+    type: emptyDir
+    medium: Memory
+    sizeLimit: 256Mi
+    globalMounts:
+      - path: /dev/shm

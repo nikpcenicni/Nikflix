@@ -1,0 +1,29 @@
+# m3u-editor - IPTV playlist and guide editor (admins only).
+# Values in ../values/m3u-editor-values.yaml. Moved from the legacy stack (arrs
+# VM) on 2026-12-06: see docs/operations/legacy-migration.md.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: m3u-editor
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://bjw-s-labs.github.io/helm-charts
+      chart: app-template
+      targetRevision: 5.0.1
+      helm:
+        valueFiles:
+          - $values/argocd/dev/values/m3u-editor-values.yaml
+    - repoURL: https://github.com/nikpcenicni/Nikflix.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: media
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
