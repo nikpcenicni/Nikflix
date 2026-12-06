@@ -8,10 +8,11 @@ of them. For the settings inside each app, see
 
 `seerr`, `sonarr`, `radarr`, `sonarr-anime`, `radarr-anime`, `prowlarr`,
 `qbittorrent`, `sabnzbd`, `bazarr`, `bazarr-anime`, `profilarr`,
-`maintainerr`, `tracearr` and `rewindarr` (all in the `media` namespace) are the Talos-side
+`maintainerr`, `tracearr`, `rewindarr`, `dispatcharr` and `m3u-editor` (all in the
+`media` namespace) are the Talos-side
 half of the [media stack architecture](../reference/architecture/media-stack.md).
 Jellyfin itself runs on a Mac Mini outside the cluster and outside this
-GitOps tree entirely - see that doc for why. All fourteen Applications use the
+GitOps tree entirely - see that doc for why. All sixteen Applications use the
 generic [bjw-s/app-template](https://github.com/bjw-s-labs/helm-charts)
 chart, since none of these images ship an official Helm chart.
 

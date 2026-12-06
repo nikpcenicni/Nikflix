@@ -30,6 +30,8 @@ All dates are local time (Eastern).
 | Library management | Legacy Sonarr and Radarr | Sonarr, Radarr and their anime instances | 2026-12-06 | The existing library imported: 526 series, 48 anime series, 1,905 movies, 18 anime movies | Turned off 2026-12-06. Only the cluster manages the files now | [Media stack settings](../services/media-stack.md#instances) |
 | NAS ownership | Legacy stack writes as `1000:100` | Cluster writes as `media` (`1004:1004`) | 2026-12-06 | Group, folder owners and share permissions on the NAS | Not needed: the legacy stack is turned off | [NAS user and group](../services/media-stack.md#nas-user-and-group) |
 | Status page | Status page on `192.168.20.16:8081` (down) | Gatus on a VPS, `status.nikflix.ca` | 2026-12-05 | New checks (nothing copied) | `status.pcenicni.ca` redirects | [Status page](../services/status.md) |
+| Live TV (Dispatcharr) | Komodo on the arrs VM, `192.168.50.120:1866` | Dispatcharr, Jellyfin tuner `192.168.10.241:9191`, UI `dispatcharr.lab.pcenicni.dev` | 2026-12-06 | All of `/data` (database, 2,184 channels, plugins, logos); Jellyfin tuner and guide URLs changed | Container stopped, volume kept | [Live TV](../services/media-stack.md#live-tv-dispatcharr-and-m3u-editor) |
+| m3u-editor | Komodo on the arrs VM, `192.168.50.120:36400` | m3u-editor, `m3u.lab.pcenicni.dev` | 2026-12-06 | All three volumes (database, config with the app key, storage) | Container stopped, volumes kept | [Live TV](../services/media-stack.md#live-tv-dispatcharr-and-m3u-editor) |
 
 New services with no legacy version (not migrations): Help Desk, Gotify,
 n8n, listmonk and the users' dashboard. See [Services](../services/index.md).
@@ -70,6 +72,10 @@ Problems found on the way:
 - **Sign-in links.** BookOrbit users who had signed in through the legacy
   authentik were linked again to the cluster authentik by their subject
   ID, so they kept their accounts.
+- **No subPath on local-path.** m3u-editor first mounted one PVC with
+  three subPaths. On Talos the kubelet cannot see the local-path folders,
+  so it made the subPaths in its own filesystem and the app started on a
+  new, empty database. Use one PVC per folder.
 - **Requests written directly.** The Seerr requests were written into
   Seerr's database, so Seerr did not send them to Sonarr and Radarr
   again. A backup of the database before the import is on Seerr's volume.
@@ -98,7 +104,7 @@ On 2026-12-06:
 |---|---|---|
 | `auth1` (`192.168.50.190`) | Legacy authentik (Komodo signs in there), `pangolin-site` | - |
 | `monitor` (`192.168.50.110`) | Komodo | Tracearr container and volumes |
-| arrs VM (`192.168.50.120`) | Nothing that answers on the app ports (checked 2026-12-06). The VM itself is up | The legacy *arr apps and download clients (turned off 2026-12-06); Rewindarr (config in `/mnt/config/rewindarr`); Shelfmark |
+| arrs VM (`192.168.50.120`) | Nothing that answers on the app ports (checked 2026-12-06). The VM itself is up | The legacy *arr apps and download clients (turned off 2026-12-06); Rewindarr (config in `/mnt/config/rewindarr`); Dispatcharr and m3u-editor (stopped 2026-12-06, volumes kept); Shelfmark |
 | `media-server` (`192.168.50.150`) | Aerofoil, the `jellyfin-dev` test Jellyfin, a Pangolin site (`newt-media`) | BookOrbit (volumes `bookorbit-data`, `bookorbit-postgres-data`); empty Komodo stacks |
 
 ## Open decisions
@@ -121,8 +127,8 @@ Do these in order. Each item is also on the [Roadmap](../roadmap.md).
 3. About 2026-12-19, when Jellyfin sign-ins have had no problems for two
    weeks: stop the legacy authentik on `auth1`, and point the
    `auth.pcenicni.ca` NPM host at Traefik.
-4. Delete the stopped copies: Tracearr on `monitor`, Rewindarr on the arrs
-   VM, BookOrbit on `media-server`, with their Komodo stacks and volumes.
+4. Delete the stopped copies: Tracearr on `monitor`, Rewindarr,
+   Dispatcharr and m3u-editor on the arrs VM, BookOrbit on `media-server`, with their Komodo stacks and volumes.
 5. Delete the disabled NPM hosts (`tracearr`, `tube`, `panel`), and set
    NPM's default site to 404.
 6. After 30-60 days, remove the `jellyfin.pcenicni.ca` alias. Check the

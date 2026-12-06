@@ -34,6 +34,13 @@ cluster, Longhorn, backups), see [Future stack](future/index.md#roadmap).
 <div class="nf-timeline" markdown>
 
 <div class="step ok" markdown>
+### Live TV moved to the cluster <span class="pill ok">Done</span> { data-toc-label="Live TV moved" }
+Dispatcharr (Jellyfin's tuner and guide, at `192.168.10.241:9191`) and
+m3u-editor, with all their data, on 2026-12-06. See
+[Live TV](services/media-stack.md#live-tv-dispatcharr-and-m3u-editor).
+</div>
+
+<div class="step ok" markdown>
 ### Media stack downloading <span class="pill ok">Done</span> { data-toc-label="Media stack downloading" }
 Download clients, Usenet servers and Prowlarr indexers copied from the
 legacy stack. The media apps run as the NAS `media` group (1004). Only
@@ -192,6 +199,7 @@ kept, anonymized. Go-live: end of Q1 2027.
 
 | Item | Status | Details |
 |---|---|---|
+| **Prometheus data is not on its PVCs.** Both Prometheus instances (`kube-prometheus-stack` and the 400-day SLA one) mount their PVC with `subPath: prometheus-db`, which does not work with `local-path` on Talos: the data is in the kubelet's filesystem and is lost when the kubelet restarts (for example a Talos upgrade). Set `storageSpec.disableMountSubPath: true` for both. The history that exists now is lost once, either way | <span class="pill plan">Planned</span> | [Add an app](tutorials/add-an-app.md#2-write-the-values) |
 | Enforce the two Kyverno audit policies, then make the Trivy CI scan fail the build | <span class="pill wip">In progress</span> | [Security](current/security.md#kyverno-policies) |
 | Phase 1: Longhorn on today's nodes (fix the SSDs on neon and argon first) | <span class="pill plan">Planned</span> | [Future stack](future/index.md#roadmap) |
 | Phase 2: add krypton, xenon, radon and oganesson | <span class="pill plan">Planned</span> | [Add a Proxmox node](tutorials/add-a-node.md) |

@@ -93,7 +93,9 @@ persistence:
       - path: /data
 ```
 
-1. Optional. Lets Ballast rightsize the pod.
+1. Do not add this. Ballast sized pods from idle use and caused OOM kills, so
+   no workload is enrolled since 2026-12-05 (see the `ballast` row in the
+   argocd README). Set requests and limits yourself instead.
 2. Pin an exact tag. Renovate opens PRs for new versions.
 3. Kyverno reports containers without a memory limit.
 4. Puts authentik in front of the app. Leave this out if the app has its
@@ -102,6 +104,14 @@ persistence:
 
 No DNS work is needed. The Pi-hole wildcard already sends
 `myapp.lab.pcenicni.dev` to Traefik.
+
+!!! danger "Do not use `subPath` on a `local-path` volume"
+    On Talos the kubelet runs in its own container and cannot see
+    `/opt/local-path-provisioner`. A `subPath` mount on a `local-path`
+    PVC is created in the kubelet's filesystem, not on the PVC: the app
+    writes outside its volume, and the data is lost when the kubelet
+    restarts. Give each folder its own PVC and mount it whole. A `subPath`
+    from a ConfigMap or Secret is fine.
 
 ## 3. Add NetworkPolicies
 
