@@ -391,15 +391,25 @@ Test results with each app's parser:
 
 ### Audio: where the formats live
 
-- **Main Sonarr and Radarr:** Profilarr manages these. The two formats,
+- **All four Sonarr and Radarr instances:** Profilarr manages these (the
+  anime instances since 2026-12-06). The two formats,
   the regular expressions *Dubbed* and *French Release Tags*, and their
   scores are local changes on Profilarr's Dictionarry database. They are
   rows in Profilarr's `pcd_ops` table with origin `user`, so a Profilarr
   sync keeps them. Edit them in Profilarr, not in Sonarr or Radarr: the
   next sync overwrites changes made in the apps. Profilarr syncs Radarr
-  every night; the Sonarr sync is manual.
-- **Anime instances:** Profilarr does not manage them. The two formats
-  were added by hand through each app's API.
+  and both anime instances every night; the main Sonarr sync is manual.
+  Naming, quality definitions and media settings sync every Sunday.
+- **Anime profiles:** the Dictionarry database has no anime-specific
+  quality profiles, so the anime instances get the same five profiles
+  as the main ones (1080p/2160p Balanced, Compact, Efficient) and the
+  Sonarr anime episode format from the *Sonarr* naming config.
+- **Delay profiles are not synced** (on all four, since 2026-12-06).
+  Profilarr's *Sonarr*/*Radarr* delay profile prefers torrents (the old
+  360/360 setting); it would undo *Usenet first, torrents as fallback*.
+  Profilarr also writes its default delay profile into an instance when
+  you **add** it there (General settings: *apply default delay
+  profiles*). After adding an instance, set its delay profile again.
 
 ### Subtitles
 
@@ -696,11 +706,14 @@ in this order:
 2. **Prowlarr:** add each Sonarr and Radarr as an application.
    - Sonarr (anime): sync category 5070.
    - Radarr (anime): sync categories 2000 and 5070.
-3. **Profilarr:** connect to the main Sonarr and Radarr, then sync. The
-   language formats come back with the sync, if Profilarr's own data is
-   intact.
-4. **Anime instances:** add the two [language custom formats](#audio-custom-formats)
-   by hand and score them in every profile.
+3. **Profilarr:** connect all four Sonarr and Radarr instances (URLs
+   `http://<app>:<port>`), select the five quality profiles, naming and
+   quality definitions *Sonarr*/*Radarr*, and **no** delay profile. Then
+   sync. The language formats come back with the sync, if Profilarr's own
+   data is intact.
+4. **Delay profiles:** adding an instance to Profilarr overwrites its
+   delay profile. Set it again: Usenet preferred, torrent delay = Usenet
+   delay + 60 minutes (main 360/420, anime 0/60).
 5. **Bazarr (both):** connect to the matching Sonarr and Radarr, create
    the *English + French* language profile, and set it as the default.
 6. **Seerr:** connect to Jellyfin, add the [servers](#servers), and put the
