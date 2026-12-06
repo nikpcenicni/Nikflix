@@ -583,6 +583,7 @@ proxy can reach every internal network today. That is the gap
 | `inotify.nikflix.ca` | iGotify Notification Assistant (iPhones) | Traefik `192.168.10.240:80` → `igotify:80` | Through Nginx Proxy Manager, WebSockets on |
 | `rewind.nikflix.ca` | Rewindarr | Traefik `192.168.10.240:80` → `rewindarr:8383` | Through Nginx Proxy Manager (published 2026-12-05). Rewindarr's own sign-in, no forward-auth |
 | `news.nikflix.ca` | listmonk (email announcements; unsubscribe links, admin UI at `/admin`) | Traefik `192.168.10.240:80` → `listmonk:9000` | Through Nginx Proxy Manager. Admin sign-in with authentik (Lab Admins). The Ingress is in `manifests/listmonk/ingress.yaml` |
+| `status.nikflix.ca` | Gatus status page | RackNerd VPS `104.129.28.176` (Caddy :443) | Not through NPM: its own `A` record, DNS only, so it stays up when home is down |
 | `books.nikflix.ca` | BookOrbit (Books; Kobo and OPDS endpoints on the same name) | Traefik `192.168.10.240:80` → `bookorbit:3000` | Through Nginx Proxy Manager, WebSockets on. Sign-in with authentik (OIDC). Replaces the legacy `books.pcenicni.ca`. The Ingress is in `manifests/bookorbit/ingress.yaml` |
 | `pcenicni.ca` | Redirect to `https://request.nikflix.ca/` (302) | Traefik `192.168.10.240:80`, Middleware `media/pcenicni-ca-to-request` | Through Nginx Proxy Manager (its existing `pcenicni.ca` proxy host). The Ingress is in `public-nikflix-ca.yaml` |
 | `nikflix.ca` (planned) | Jellyfin | Mac mini (`192.168.50.155`), port `8096` | Jellyfin handles its own login, so its apps keep working. The proxy does not add authentik forward-auth |
@@ -632,14 +633,12 @@ without an enabled NPM host gets NPM's "Default Site" page.
 | `bambuddy.pcenicni.ca` (6) | `192.168.50.130:8870` (3D printer) | none | Not in the cluster |
 | `shelfmark.pcenicni.ca` (14) | Shelfmark, arrs VM `192.168.50.120:8084` | BookOrbit book requests (not set up) | Not in the cluster |
 | `shop.pcenicni.ca` (17) | Aerofoil, `media-server` `192.168.50.150:8465` | none | Not in the cluster |
-| `status.pcenicni.ca` (2, Cloudflare-proxied) | `192.168.20.16:8081`, **down** (502) | none public | Broken |
+| `status.pcenicni.ca` (redirection host 1, Cloudflare-proxied) | NPM redirect | `status.nikflix.ca` (Gatus on the RackNerd VPS) | Redirect (302). The old target `192.168.20.16:8081` was down |
 
 Gaps:
 
-- **No public status page.** `status.pcenicni.ca` gives 502: the host
-  `192.168.20.16` is up, but nothing listens on port 8081. The cluster's
-  Grafana **Uptime & SLA** is admin only. Fix the old service, publish a
-  new status page and redirect to it, or delete the NPM host and record.
+- **Status page:** done. Gatus on the RackNerd VPS at `status.nikflix.ca`
+  ([Status page](../services/status.md)).
 - **Legacy services with no cluster version:** Gitea, AdventureLog
   (`adventure`), Bambuddy, Shelfmark, Aerofoil (`shop`), Komodo, and the
   `jellyfin-dev` test Jellyfin on `media-server`. Decide to move, keep or
