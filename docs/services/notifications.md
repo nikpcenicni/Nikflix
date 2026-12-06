@@ -208,6 +208,40 @@ unset TOKEN
 The bridge sends it to every user within a few seconds. It shows in the
 `lab` account as well.
 
+## Troubleshooting: no notifications on an iPhone
+
+First find out whether the server sent the push. Each message goes
+Gotify → iGotify Notification Assistant → SecNtfy → Apple → the phone.
+
+```sh
+export KUBECONFIG=development/talos/kubeconfig
+kubectl -n gotify logs deploy/igotify --since=15m | grep -E "Message received|SecNtfy response"
+```
+
+- `Message received` and then `SecNtfy response ... "Message is sent!"`
+  for the message: the server side works. The problem is on the phone,
+  see below.
+- No `Message received`: the message did not reach the user's Gotify
+  account. Check the bridge log (`kubectl -n gotify logs
+  deploy/gotify-bridge`) and the user's level for the stream on the setup
+  page (*Off* is not sent).
+
+On the phone, in this order:
+
+1. **In iGotify, turn off *Show notifications*** (in the iGotify app's own
+   settings). With it on, pushes that the server sent did not appear on
+   the phone; turning it off fixed it (2026-12-06).
+2. iOS *Settings → Notifications → iGotify*: notifications allowed, with
+   banners and sounds. A reinstall or reset of iGotify can turn this off.
+3. No Focus mode or scheduled summary holds iGotify back.
+4. Send a test from the setup page (**Send me a test notification**).
+
+Old iPhone registrations stay in the assistant after a reinstall: its log
+then shows `Connecting` for several `client=gtfy...` values, and the user's
+Gotify *Clients* list has old iOS clients. They can cause duplicate or
+missing pushes. Delete the old clients in Gotify (*Clients*), not the one
+the phone uses now.
+
 ## The `lab` account
 
 `lab` is Gotify's built-in admin. Its password is
