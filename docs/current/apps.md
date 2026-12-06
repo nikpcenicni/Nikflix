@@ -69,7 +69,6 @@ on `local-path`. Media and downloads are NFS from `192.168.50.105`.
 | profilarr | Quality profiles | `profilarr.` | forward-auth |
 | tracearr | Playback monitoring for Jellyfin (streams, history) | `tracearr.` | forward-auth (Lab Admins) |
 | dispatcharr | IPTV tuner and guide for Jellyfin Live TV. Jellyfin uses `192.168.10.241:9191` (LoadBalancer, Mac mini only) | `dispatcharr.` | forward-auth (Lab Admins) |
-| m3u-editor | IPTV playlist and guide editor | `m3u.` | forward-auth (Lab Admins) |
 | rewindarr | Each user's watch statistics and yearly Rewind | `rewind.`, public `rewind.nikflix.ca` | Jellyfin account |
 
 Jellyfin runs on the Mac Mini, outside the cluster.

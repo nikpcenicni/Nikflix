@@ -712,18 +712,24 @@ and a Pi-hole record to `192.168.60.20`.
 The legacy container on the arrs VM is stopped (restart policy `no`), not
 deleted.
 
-## Live TV (Dispatcharr and m3u-editor)
+## Live TV (Dispatcharr)
 
-Jellyfin's Live TV comes from **Dispatcharr**, an IPTV proxy. Both apps
-came from the legacy stack (arrs VM) on 2026-12-06 with all their data.
+Jellyfin's Live TV comes from **Dispatcharr**, an IPTV proxy. It came from
+the legacy stack (arrs VM) on 2026-12-06 with all its data.
 
-| | Dispatcharr | m3u-editor |
-|---|---|---|
-| Job | Tuner and guide for Jellyfin Live TV: 2,184 channels from the IPTV provider, EPG, channel logos, plugins | IPTV playlist and guide editor (2 playlists, 64 channels enabled). Nothing uses its output today |
-| Admin UI | `dispatcharr.lab.pcenicni.dev` (Lab Admins, then Dispatcharr's own login) | `m3u.lab.pcenicni.dev` (Lab Admins, then m3u-editor's own login) |
-| Image | `ghcr.io/dispatcharr/dispatcharr`, the legacy image, pinned by digest | `sparkison/m3u-editor` v0.10.35, pinned by digest |
-| Data | PVC `dispatcharr` (`/data`): its PostgreSQL 17, Redis, JWT key, logos, plugins, recordings, backups | PVCs `m3u-editor-config`, `m3u-editor-pgdata`, `m3u-editor-storage` |
-| Secrets | In `/data` | Embedded PostgreSQL, Redis and m3u-proxy passwords: SopsSecret `m3u-editor` (the legacy values) |
+| | Dispatcharr |
+|---|---|
+| Job | Tuner and guide for Jellyfin Live TV: 2,184 channels from the IPTV provider, EPG, channel logos, plugins |
+| Admin UI | `dispatcharr.lab.pcenicni.dev` (Lab Admins, then Dispatcharr's own login) |
+| Image | `ghcr.io/dispatcharr/dispatcharr`, the legacy image, pinned by digest |
+| Data | PVC `dispatcharr` (`/data`): its PostgreSQL 17, Redis, JWT key, logos, plugins, recordings, backups |
+| Secrets | In `/data` |
+
+m3u-editor (an IPTV playlist editor) also ran on the legacy stack. It was
+moved, then removed on 2026-12-06: nothing used it. Jellyfin and
+Dispatcharr did not read it, its last viewer activity was on 2026-05-13,
+and its playlist refresh failed at every run. The stopped legacy container
+and its volumes are still on the arrs VM.
 
 ### How Jellyfin reaches Dispatcharr
 
@@ -750,14 +756,15 @@ reset. This happened once, on 2026-12-06.
 
 The same steps as Tracearr (see
 [Legacy stack migration](../operations/legacy-migration.md#how-each-move-was-done)):
-deploy at 0 replicas, stop the legacy containers (restart policy `no`),
-stream each Docker volume into its PVC with `tar --numeric-owner`, compare
+deploy at 0 replicas, stop the legacy container (restart policy `no`),
+stream the Docker volume into the PVC with `tar --numeric-owner`, compare
 file counts, then start. Then the Jellyfin tuner and guide URLs were
 changed from the legacy `http://192.168.50.120:1866` and the guide was
 refreshed (2,179 channels, about 36,000 programmes).
 
 !!! danger "No subPath on a local-path PVC"
-    m3u-editor first used one PVC with three `subPath` mounts. On Talos
+    m3u-editor (since removed) first used one PVC with three `subPath`
+    mounts. On Talos
     the kubelet runs in its own container and cannot see
     `/opt/local-path-provisioner`, so it made the subPath folders in its
     own filesystem. m3u-editor started on a new, empty database outside
@@ -766,10 +773,9 @@ refreshed (2,179 channels, about 36,000 programmes).
 
 ### Upgrade
 
-Both apps migrate their databases when a new version starts. Back up the
-PVCs first (scale to 0, then `tar` from a helper pod), then change the
-pinned digest in `argocd/dev/values/dispatcharr-values.yaml` or
-`m3u-editor-values.yaml`.
+Dispatcharr migrates its database when a new version starts. Back up the
+PVC first (scale to 0, then `tar` from a helper pod), then change the
+pinned digest in `argocd/dev/values/dispatcharr-values.yaml`.
 
 ## Homepage
 
