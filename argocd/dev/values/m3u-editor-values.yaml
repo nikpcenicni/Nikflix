@@ -11,14 +11,17 @@
 # values as the legacy container, because its database was copied. The
 # Laravel APP_KEY is in /var/www/config/env, which was copied too.
 #
-# One PVC, three subPaths, the same as the legacy container's three Docker
-# volumes. The image declares no VOLUMEs.
+# Three PVCs, one for each of the legacy container's Docker volumes. Do not
+# use subPath on a local-path PVC on Talos: the kubelet runs in its own
+# container and cannot see /opt/local-path-provisioner, so it makes the
+# subPath folder in its own filesystem. The app then writes outside the PVC
+# (on 2026-12-06 m3u-editor started on a new, empty database this way).
+# The image declares no VOLUMEs.
 
 controllers:
   main:
-    # The PVC holds the three legacy volumes (copied 2026-12-06). Scale to 0
-    # before you restore into it again.
-    replicas: 1
+    # 0 until the legacy volumes are copied into the three PVCs.
+    replicas: 0
     strategy: Recreate
     containers:
       main:
@@ -107,22 +110,34 @@ ingress:
         secretName: m3u-editor-tls
 
 persistence:
-  data:
+  config:
     enabled: true
     type: persistentVolumeClaim
     accessMode: ReadWriteOnce
-    # About 0.5 GiB on 2026-12-06 (database 316 MiB, config 148 MiB).
-    size: 5Gi
+    # The legacy `data` volume: env (with the Laravel APP_KEY), the SQLite
+    # job queue, EPG and playlist caches, logos, backups. 148 MiB.
+    size: 3Gi
     storageClass: local-path
-    advancedMounts:
-      main:
-        main:
-          - path: /var/www/config
-            subPath: config
-          - path: /var/lib/postgresql/data
-            subPath: pgdata
-          - path: /var/www/html/storage/app/public
-            subPath: storage
+    globalMounts:
+      - path: /var/www/config
+  pgdata:
+    enabled: true
+    type: persistentVolumeClaim
+    accessMode: ReadWriteOnce
+    # The embedded PostgreSQL 17 data directory. 316 MiB.
+    size: 3Gi
+    storageClass: local-path
+    globalMounts:
+      - path: /var/lib/postgresql/data
+  storage:
+    enabled: true
+    type: persistentVolumeClaim
+    accessMode: ReadWriteOnce
+    # Uploaded logos and images (empty on 2026-12-06).
+    size: 1Gi
+    storageClass: local-path
+    globalMounts:
+      - path: /var/www/html/storage/app/public
   shm:
     enabled: true
     type: emptyDir
