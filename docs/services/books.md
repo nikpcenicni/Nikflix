@@ -38,48 +38,54 @@ flowchart LR
 
 BookOrbit signs users in with authentik (application **Books**, slug
 `bookorbit`). Every Nikflix user can sign in, as for Help Desk and
-Notifications. There is no policy binding.
+Notifications. There is no policy binding. BookOrbit makes the account
+at the first sign-in.
 
 The OIDC provider is a setting in BookOrbit's database, not in git. If
 you rebuild BookOrbit, set it again (see [First-time setup](#first-time-setup)).
+Admins are made by hand, not from authentik groups.
 
 ## First-time setup
 
-Do these steps one time, after the `bookorbit` Application is healthy.
+Done on 2026-12-06, through BookOrbit's API (the settings are in its
+database, not in git):
+
+- **Setup wizard:** done. It made the local superuser `admin`
+  (`admin@books.nikflix.ca`). Its password is `BOOKORBIT_ADMIN_PASSWORD`
+  in `argocd/dev/manifests/secrets/bookorbit.yaml`. Keep it as the way in
+  if authentik is not available. Do not set `DISABLE_LOCAL_AUTH`.
+- **OIDC provider** (Settings → Authentication):
+
+    | Field | Value |
+    |---|---|
+    | Slug, name | `nikflix`, `Nikflix` |
+    | Issuer URI | `https://auth.nikflix.ca/application/o/bookorbit/` |
+    | Client ID, secret | `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` from the secrets file |
+    | Scopes | `openid profile email` |
+    | Claims | username `preferred_username`, name, email, groups |
+    | Auto-provision | On. Local linking off |
+    | Permissions of new users | Download, Kobo sync, KOReader sync, OPDS, Hardcover, Readwise and StoryGraph sync, send by email, notifications |
+
+- **No group mappings.** In BookOrbit 3.12, one group can map to only one
+  permission (unique index on provider + group), so a mapping cannot make
+  an admin. To make an admin: the person signs in with **Nikflix** one
+  time, then the `admin` account sets them as superuser (**Admin →
+  Users**, or `PUT /api/v1/users/<id>/superuser`).
+
+To set this up again after a rebuild, use the same values.
+
+### Still to do by hand
 
 1. In Nginx Proxy Manager, add a proxy host for `books.nikflix.ca` to
    `http://192.168.10.240:80`. Turn on WebSockets, Force SSL and HSTS,
    and get a Let's Encrypt certificate.
 2. In Pi-hole, add a local record `books.nikflix.ca` to `192.168.60.20`.
-3. Get the setup token:
-
-    ```bash
-    sops -d argocd/dev/manifests/secrets/bookorbit.yaml | grep SETUP_BOOTSTRAP_TOKEN
-    ```
-
-4. Open `https://books.nikflix.ca`. Complete the setup wizard with the
-   token, and make the first admin account.
-5. Go to **Settings → Authentication** and add an OIDC provider:
-
-    | Field | Value |
-    |---|---|
-    | Name | `Nikflix` |
-    | Issuer URI | `https://auth.nikflix.ca/application/o/bookorbit/` |
-    | Client ID, Client secret | `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` from the secrets file |
-    | Scopes | `openid profile email` |
-    | Auto-provision | On, so that users get an account at the first sign-in |
-
-    Add group mappings for admin permissions: `authentik Admins` and
-    `Lab Admins`. Then enable the provider.
-6. Sign out. Sign in with **Nikflix**, and link your admin account to it.
-7. Add a library with the folder `/books`. In its **File updates**
-   settings, turn on **Read-only library**. Use scheduled scans.
-8. Optional: to bring reading progress from the legacy app, use
+3. Add a library with the folder `/books`. In its **File updates**
+   settings, turn on **Read-only library**. Use scheduled scans. Give
+   users access to it (**default library access**).
+4. Optional: to bring reading progress from the legacy app, use
    BookOrbit's migration tool. The legacy `books.pcenicni.ca` is
    reachable from the pod through Nginx Proxy Manager.
-
-Do not set `DISABLE_LOCAL_AUTH`. The local admin account is the way in
-if authentik is not available.
 
 ## Network
 
