@@ -1238,6 +1238,133 @@ return [{ json: { imported, rejected, held, errors } }];
 """
 
 
+LEAVING_SOON_JS = r"""
+// --- Media: Leaving Soon cleanup (scripts/n8n/build_workflows.py) ---
+// Maintainerr's "Leaving Soon: ..." collections stay on "Do nothing", so the
+// lists stay up to date (Maintainerr's rule handler, every 8 hours) and
+// nothing is deleted. On each delete day (START, then every EVERY_DAYS
+// days) this workflow switches them to "Delete", starts Maintainerr's
+// collection handler, and switches them back when it is done. Only items
+// that have been on a list for GRACE_DAYS or more are deleted; newer ones
+// wait for the next delete day. Runs every hour; each run does one step.
+const START = '2026-12-31';
+const EVERY_DAYS = 90;
+const GRACE_DAYS = 14;
+const WARN_DAYS = 3;          // admin heads-up this many days before
+const NOT_BEFORE_UTC = 11;    // Maintainerr's 08:00 UTC rule run is done by then
+const TZ = 'America/Toronto';
+const DELETE = 0, DO_NOTHING = 4;
+const PREFIX = /^Leaving Soon/;
+const UI = 'https://maintainerr.lab.pcenicni.dev';
+
+const mt = (method, path, body) => this.helpers.httpRequest({
+  method, url: `${$env.MAINTAINERR_URL}/api/${path}`, body, json: true });
+const state = $getWorkflowStaticData('global');
+const tb = (b) => `${((b || 0) / 1e12).toFixed(1)} TB`;
+
+// Dates are days in Toronto, counted from START.
+const today = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' })
+  .format(new Date());
+const dayNo = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5;
+const since = dayNo(today) - dayNo(START);
+const dateAt = (n) => new Date((dayNo(START) + n) * 864e5).toISOString().slice(0, 10);
+const isDeleteDay = since >= 0 && since % EVERY_DAYS === 0;
+const nextDelete = dateAt(since < 0 ? 0 : Math.floor(since / EVERY_DAYS) * EVERY_DAYS + (isDeleteDay ? 0 : EVERY_DAYS));
+const afterThis = dateAt((Math.max(0, Math.floor(since / EVERY_DAYS)) + 1) * EVERY_DAYS);
+const daysToNext = dayNo(nextDelete) - dayNo(today);
+const lateEnough = new Date().getUTCHours() >= NOT_BEFORE_UTC;
+
+// Rule groups: PUT /api/rules replaces the whole group, so send every field
+// back as it is and change only what is asked.
+const COLL_KEYS = ['visibleOnRecommended', 'visibleOnHome', 'deleteAfterDays', 'manualCollection',
+  'manualCollectionName', 'keepLogsForMonths', 'sortTitle', 'mediaServerSort', 'overlayEnabled',
+  'overlayTemplateId', 'overlayScope'];
+const FLAT_KEYS = ['arrAction', 'listExclusions', 'cleanupLeftoverFolders', 'forceSeerr', 'forceOmbi',
+  'tautulliWatchedPercentOverride', 'radarrSettingsId', 'sonarrSettingsId', 'sportarrSettingsId',
+  'radarrQualityProfileId', 'sonarrQualityProfileId', 'sportarrQualityProfileId', 'tagInArr',
+  'keepInMaintainerrOnly'];
+const groups = async () => (await mt('GET', 'rules')).filter((g) => g.collection && PREFIX.test(g.name));
+const setAction = async (g, arrAction) => {
+  const c = g.collection;
+  const p = {
+    id: g.id, name: g.name, description: g.description, libraryId: g.libraryId, isActive: g.isActive,
+    useRules: g.useRules, dataType: g.dataType, notifications: g.notifications,
+    ruleHandlerCronSchedule: g.ruleHandlerCronSchedule,
+    rules: [...g.rules].sort((a, b) => a.id - b.id).map((r) => JSON.parse(r.ruleJson)),
+    collection: Object.fromEntries(COLL_KEYS.map((k) => [k, c[k]])),
+  };
+  for (const k of FLAT_KEYS) p[k] = c[k];
+  p.arrAction = arrAction;
+  p.collection.deleteAfterDays = GRACE_DAYS;
+  const r = await mt('PUT', 'rules', p);
+  if (!r || r.code !== 1) throw new Error(`Maintainerr refused the update of '${g.name}': ${r && r.message}`);
+};
+const busy = async () => {
+  const rs = await mt('GET', 'rules/execute/status');
+  const ch = await mt('GET', 'tasks/Collection%20Handler/status');
+  return Boolean(rs.processingQueue || rs.executingRuleGroupId != null || (rs.queue || []).length
+    || (rs.pendingRuleGroupIds || []).length || ch.running);
+};
+const summary = async () => Object.fromEntries((await mt('GET', 'collections'))
+  .filter((c) => PREFIX.test(c.title))
+  .map((c) => [c.id, { title: c.title, count: c.mediaCount || 0, bytes: c.totalSizeBytes || 0,
+    handled: c.handledMediaAmount || 0, handledBytes: c.handledMediaSizeBytes || 0 }]));
+
+const gs = await groups();
+if (!gs.length) throw new Error('No Maintainerr rule named "Leaving Soon ..." found');
+
+// Step 2: a cleanup was started. When the handler is done, switch back.
+if (state.running) {
+  if (await busy()) return [{ json: { step: 'waiting for the collection handler', run: state.running } }];
+  for (const g of gs) if (g.collection.arrAction !== DO_NOTHING) await setAction(g, DO_NOTHING);
+  const after = await summary();
+  const before = state.before || {};
+  const lines = Object.entries(after).map(([id, a]) => {
+    const b = before[id] || a;
+    return `${a.title}: ${a.handled - b.handled} deleted (${tb(a.handledBytes - b.handledBytes)}), `
+      + `${a.count} still listed`;
+  });
+  state.lastRun = state.running;
+  delete state.running;
+  delete state.before;
+  await notifyAdmins({ title: 'Leaving Soon cleanup done', priority: 3, click: UI,
+    message: `${lines.join('\n')}\nNext cleanup: ${afterThis}` });
+  return [{ json: { step: 'done', lines, next: afterThis } }];
+}
+
+// Safety: outside a cleanup the collections must be on "Do nothing".
+const wrong = gs.filter((g) => g.collection.arrAction !== DO_NOTHING);
+if (wrong.length) {
+  for (const g of wrong) await setAction(g, DO_NOTHING);
+  await notifyAdmins({ title: 'Leaving Soon: action reset', priority: 4, click: UI,
+    message: `Set back to "Do nothing" outside a cleanup run: ${wrong.map((g) => g.name).join(', ')}. `
+      + 'Deletes only happen on the cleanup days (n8n "Media: Leaving Soon cleanup").' });
+}
+
+// Step 1: on a delete day, after the morning rule run, start the cleanup.
+if (isDeleteDay && state.lastRun !== today) {
+  if (!lateEnough || await busy()) return [{ json: { step: 'delete day, waiting for Maintainerr', today } }];
+  state.before = await summary();
+  for (const g of gs) await setAction(g, DELETE);
+  await mt('POST', 'collections/handle');
+  state.running = today;
+  await notifyAdmins({ title: 'Leaving Soon cleanup started', priority: 3, click: UI,
+    message: `Deleting the items that have been on a Leaving Soon list for ${GRACE_DAYS} days or more.` });
+  return [{ json: { step: 'started', today } }];
+}
+
+// Heads-up to the admins a few days before.
+if (daysToNext === WARN_DAYS && state.warned !== today && lateEnough) {
+  const s = Object.values(await summary());
+  state.warned = today;
+  await notifyAdmins({ title: `Leaving Soon cleanup on ${nextDelete}`, priority: 3, click: UI,
+    message: `${s.map((c) => `${c.title}: ${c.count} listed (${tb(c.bytes)})`).join('\n')}\n`
+      + `Items listed for ${GRACE_DAYS} days or more by then are deleted. Exclude anything to keep in Maintainerr.` });
+}
+return [{ json: { step: 'idle', today, nextDelete } }];
+"""
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     username_field = {"fieldLabel": "Username",
@@ -1296,6 +1423,12 @@ def main():
         "Request pending": {"main": [[{"node": "Route and approve", "type": "main", "index": 0}]]},
         "Every 15 minutes": {"main": [[{"node": "Route and approve", "type": "main", "index": 0}]]},
     }
+    leaving = workflow("nfLeavingSoon001", "Media: Leaving Soon cleanup", [
+        {"id": "every-hour", "name": "Every hour", "type": "n8n-nodes-base.scheduleTrigger",
+         "typeVersion": 1.2, "position": [0, 0],
+         "parameters": {"rule": {"interval": [{"field": "hours", "hoursInterval": 1, "triggerAtMinute": 20}]}}},
+        code("Clean up", LEAVING_SOON_JS, 220),
+    ])
     newer = {}
     for fname, wid, name, path, n, check, do in [
         ("helpdesk-app-access.json", "nfAppAccess00001", "Helpdesk: Access to an app",
@@ -1318,6 +1451,7 @@ def main():
                       ("notify-seerr-requests.json", requests),
                       ("media-fix-blocked-imports.json", imports),
                       ("media-route-and-approve-requests.json", approve),
+                      ("media-leaving-soon-cleanup.json", leaving),
                       ("helpdesk-invite-user.json", invite),
                       ("helpdesk-family-group.json", family),
                       ("alert-workflow-failed.json", alert)]:
