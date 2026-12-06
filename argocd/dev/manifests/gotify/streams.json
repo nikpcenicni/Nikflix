@@ -6,8 +6,15 @@
     "A lab message gets the FIRST stream whose `app` matches its lab application ('*' = any) and whose `title`",
     "regex (optional, case-insensitive, searched anywhere) matches its title. `api` streams are sent by n8n",
     "through the bridge API with {\"stream\": id}. `who`: user = everyone, admin = Gotify admins only.",
-    "`tag` is put before the title of forwarded lab messages: \"[Media: downloads] Episode Downloaded\"."
+    "`tag` is put before the title of forwarded lab messages: \"[Media: downloads] Episode Downloaded\".",
+    "Each admin stream's `group` must be in `groups`: its messages go to that group's Gotify application."
   ],
+  "groups": {
+    "_comment": "Each admin group is delivered to its own Gotify application in the admin's account (created at sign-in on the setup page). User streams go to the user's \"Nikflix\" application.",
+    "Media": {"app": "Lab: Media", "description": "Sonarr, Radarr, Prowlarr, SABnzbd, Seerr, Bazarr, Maintainerr"},
+    "Infrastructure": {"app": "Lab: Infrastructure", "description": "Grafana, ArgoCD, status page, Proxmox"},
+    "Accounts and automation": {"app": "Lab: Accounts & automation", "description": "Approvals, n8n, authentik, other lab senders"}
+  },
   "streams": [
     {"id": "announcements", "who": "user", "group": "Nikflix", "label": "Announcements",
      "description": "Server news for everyone: maintenance, new features.",
