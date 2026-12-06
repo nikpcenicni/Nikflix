@@ -24,6 +24,10 @@ application "Nikflix", through gotify-bridge (see notifyUser):
 The request workflows: Invite a new user, Family group change, Access to
 an app, Sign-in help, Change or close an account.
 
+"Media: route and approve requests" approves every pending Seerr request,
+on the server for its type: anime series and anime movies go to the anime
+Sonarr and Radarr.
+
 "Media: fix blocked imports" runs every 15 minutes: it imports downloads
 that Sonarr/Radarr matched by ID but would not import, after checking that
 every file in the download has a safe extension.
@@ -820,6 +824,13 @@ if ((req.headers || {})['x-nikflix-secret'] !== $env.SEERR_WEBHOOK_SECRET) {
 const b = req.body || {};
 const type = String(b.notification_type || '');
 if (type === 'TEST_NOTIFICATION') return [{ json: { test: true } }];
+// Pending requests: start "Media: route and approve requests" at once.
+if (type === 'MEDIA_PENDING' && b.request_id) {
+  await this.helpers.httpRequest({
+    method: 'POST', url: `http://localhost:${$env.N8N_PORT || 5678}/webhook/seerr-request-pending`, json: true,
+    headers: { 'x-nikflix-secret': $env.SEERR_WEBHOOK_SECRET }, body: { request_id: b.request_id },
+  });
+}
 const seerr = (path) => this.helpers.httpRequest({
   url: `${$env.SEERR_URL}/api/v1/${path}`, json: true, headers: { 'X-Api-Key': $env.SEERR_API_KEY },
 });
@@ -851,6 +862,99 @@ await notifyUser(u.username, {
   click: link,
 });
 return [{ json: { type, user: u.username } }];
+"""
+
+# ---------------------------------------------------------------- request approval
+# Seerr sends a request to its default server. Its override rules can change
+# the profile, root folder and tags, but not the server. This workflow routes
+# and approves every pending request:
+#   1. Find the first rule in ROUTES that matches the title on TMDB (read
+#      through Seerr); no match means the default server for the media type.
+#   2. Put the request on that server, with the server's profile and root
+#      folder (Seerr settings).
+#   3. Approve it. Seerr then sends it to Sonarr/Radarr.
+# Triggers: "Notify: Seerr request updates" forwards each MEDIA_PENDING
+# webhook (one request), and a sweep every 15 minutes handles every pending
+# request that is left (for example after n8n was down).
+# Not done here: 4K requests (no 4K servers) and requests that Seerr
+# approved at once (admins): those go to the server the requester chose.
+REQUEST_APPROVE_JS = r"""
+// --- Media: route and approve requests (scripts/n8n/build_workflows.py) ---
+// A rule matches when any one of its "any" entries matches. An entry matches
+// when all of its keys match: keywords (TMDB keyword ids), genres (TMDB
+// genre ids), originalLanguage (ISO 639-1 codes); any id in a list is enough.
+const ANIME = [
+  { keywords: [210024] },                         // TMDB keyword "anime"
+  { genres: [16], originalLanguage: ['ja'] },     // Animation, Japanese
+];
+const ROUTES = [
+  { name: 'Anime series', mediaType: 'tv', server: 'Sonarr (anime)', any: ANIME },
+  { name: 'Anime movies', mediaType: 'movie', server: 'Radarr (anime)', any: ANIME },
+];
+const seerr = (method, path, body) => this.helpers.httpRequest({
+  method, url: `${$env.SEERR_URL}/api/v1/${path}`, body, json: true,
+  headers: { 'X-Api-Key': $env.SEERR_API_KEY },
+});
+const entryMatches = (e, d) => {
+  if (e.keywords && !(d.keywords || []).some((k) => e.keywords.includes(k.id))) return false;
+  if (e.genres && !(d.genres || []).some((g) => e.genres.includes(g.id))) return false;
+  if (e.originalLanguage && !e.originalLanguage.includes(d.originalLanguage)) return false;
+  return true;
+};
+
+const first = $input.first().json;
+let ids;
+if (first.headers) {   // webhook from "Notify: Seerr request updates"
+  if (first.headers['x-nikflix-secret'] !== $env.SEERR_WEBHOOK_SECRET) {
+    throw new Error('Webhook secret does not match: request ignored');
+  }
+  ids = [Number((first.body || {}).request_id)].filter(Boolean);
+} else {               // sweep
+  ids = [];
+  for (let skip = 0; ; skip += 100) {
+    const page = await seerr('GET', `request?take=100&skip=${skip}&filter=pending`);
+    ids.push(...page.results.map((r) => r.id));
+    if (skip + 100 >= page.pageInfo.results) break;
+  }
+}
+if (!ids.length) return [{ json: { pending: 0 } }];
+
+const servers = { tv: await seerr('GET', 'settings/sonarr'), movie: await seerr('GET', 'settings/radarr') };
+const out = [];
+for (const id of ids) {
+  const req = await seerr('GET', `request/${id}`);
+  const kind = req.type;
+  const label = `request ${id}`;
+  if (req.status !== 1) { out.push({ id, skipped: 'not pending' }); continue; }
+  if (req.is4k) { out.push({ id, skipped: '4K: no 4K server' }); continue; }
+  const details = await seerr('GET', `${kind}/${req.media.tmdbId}`);
+  const title = details.title || details.name || label;
+  const route = ROUTES.find((r) => r.mediaType === kind && r.any.some((e) => entryMatches(e, details)));
+  const server = route
+    ? servers[kind].find((s) => s.name === route.server && !s.is4k)
+    : servers[kind].find((s) => s.isDefault && !s.is4k);
+  if (!server) {
+    await notifyAdmins({ title: `Request not approved: ${title}`, priority: 4,
+      message: `No Seerr server "${route ? route.server : 'default ' + kind}". The request stays pending.`,
+      click: `${$env.SEERR_PUBLIC_URL}/requests` });
+    out.push({ id, title, skipped: 'no server' });
+    continue;
+  }
+  if (req.serverId !== server.id || req.rootFolder !== server.activeDirectory || req.profileId !== server.activeProfileId) {
+    const body = {
+      mediaType: kind, serverId: server.id, profileId: server.activeProfileId,
+      rootFolder: server.activeDirectory, tags: server.tags || [], userId: req.requestedBy.id,
+    };
+    if (kind === 'tv') {
+      body.seasons = (req.seasons || []).map((s) => s.seasonNumber);
+      if (server.activeLanguageProfileId) body.languageProfileId = server.activeLanguageProfileId;
+    }
+    await seerr('PUT', `request/${id}`, body);
+  }
+  await seerr('POST', `request/${id}/approve`);
+  out.push({ id, title, route: route ? route.name : 'default', server: server.name, folder: server.activeDirectory });
+}
+return out.map((json) => ({ json }));
 """
 
 # ---------------------------------------------------------------- error alert
@@ -1084,6 +1188,20 @@ def main():
         {**code("Check and import", IMPORT_FIX_JS, 220),
          "parameters": {"jsCode": IMPORT_FIX_JS.strip() + "\n"}},
     ])
+    approve_trigger = {**webhook("seerr-request-pending", "7c1d3a52-0e8b-4d4f-9a61-5b2f0c9e1a20"),
+                       "id": "request-pending", "name": "Request pending"}
+    approve = workflow("nfSeerrApprove01", "Media: route and approve requests", [
+        approve_trigger,
+        {"id": "every-15-minutes", "name": "Every 15 minutes", "type": "n8n-nodes-base.scheduleTrigger",
+         "typeVersion": 1.2, "position": [0, 200],
+         "parameters": {"rule": {"interval": [{"field": "minutes", "minutesInterval": 15}]}}},
+        code("Route and approve", REQUEST_APPROVE_JS, 220, 100),
+    ])
+    # Both triggers feed the same node.
+    approve["connections"] = {
+        "Request pending": {"main": [[{"node": "Route and approve", "type": "main", "index": 0}]]},
+        "Every 15 minutes": {"main": [[{"node": "Route and approve", "type": "main", "index": 0}]]},
+    }
     newer = {}
     for fname, wid, name, path, n, check, do in [
         ("helpdesk-app-access.json", "nfAppAccess00001", "Helpdesk: Access to an app",
@@ -1105,6 +1223,7 @@ def main():
                       ("notify-ticket-updates.json", tickets),
                       ("notify-seerr-requests.json", requests),
                       ("media-fix-blocked-imports.json", imports),
+                      ("media-route-and-approve-requests.json", approve),
                       ("helpdesk-invite-user.json", invite),
                       ("helpdesk-family-group.json", family),
                       ("alert-workflow-failed.json", alert)]:

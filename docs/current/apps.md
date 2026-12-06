@@ -66,7 +66,6 @@ on `local-path`. Media and downloads are NFS from `192.168.50.105`.
 | sabnzbd | Usenet | `sabnzbd.` | forward-auth |
 | bazarr | Subtitles | `bazarr.` | forward-auth |
 | bazarr-anime | Subtitles for anime | `bazarr-anime.` | forward-auth |
-| seerr-request-router | Sends anime requests in Seerr to the anime Sonarr/Radarr (CronJob) | - | - |
 | profilarr | Quality profiles | `profilarr.` | forward-auth |
 | tracearr | Playback monitoring for Jellyfin (streams, history) | `tracearr.` | forward-auth (Lab Admins) |
 | rewindarr | Each user's watch statistics and yearly Rewind | `rewind.`, public `rewind.nikflix.ca` | Jellyfin account |

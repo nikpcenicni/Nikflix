@@ -50,9 +50,6 @@ Homepage widgets need API keys from each app. Put them in
 `argocd/dev/manifests/secrets/homepage-widget-tokens.yaml` (the anime
 instances: `homepage-widget-tokens-anime.yaml`) with `sops`.
 
-The Seerr request router needs Seerr's API key in
-`argocd/dev/manifests/secrets/seerr-request-router.yaml`.
-
 ## Check
 
 - `https://dash.lab.pcenicni.dev` loads after an authentik login and
