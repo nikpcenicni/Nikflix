@@ -1,0 +1,95 @@
+# jellyfin-exporter - values for the bjw-s/app-template Helm chart.
+# See ../apps/jellyfin-exporter.yaml.
+#
+# Jellyfin address: https://nikflix.ca, the same address Seerr, Tracearr
+# and Maintainerr use. The Mac mini's own port (192.168.50.155:8096)
+# redirects to HTTPS on 8920 with a certificate the exporter does not
+# trust, and the exporter has no option to skip verification.
+#
+# The API key comes from the jellyfin-exporter SopsSecret
+# (../manifests/secrets/jellyfin-exporter.yaml), mounted as a file and read
+# with --jellyfin.token-file, so it is not in the environment or the
+# process arguments. The exporter reads the file again on every scrape,
+# so a rotated key takes effect without a restart.
+#
+# Collectors: the defaults (system, media, playing, users) plus storage,
+# tasks and transcoding, which the dashboard also uses. The activity
+# collector is off: it needs the Playback Reporting plugin in Jellyfin.
+# Tracearr already keeps playback history.
+controllers:
+  main:
+    containers:
+      main:
+        image:
+          repository: docker.io/rebelcore/jellyfin-exporter
+          tag: v1.6.1@sha256:ac97e8ddacce783a1696a5d307b781503360c233ea5e1fd25d6e79e958367e44
+        args:
+          - --jellyfin.address=https://nikflix.ca
+          - --jellyfin.token-file=/run/secrets/jellyfin/token
+          - --collector.storage
+          - --collector.tasks
+          - --collector.transcoding
+        # TCP, not HTTP on /metrics: each /metrics request calls
+        # Jellyfin's API for every collector.
+        probes:
+          liveness:
+            enabled: true
+            type: TCP
+            port: 9594
+          readiness:
+            enabled: true
+            type: TCP
+            port: 9594
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 65534
+          runAsGroup: 65534
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            memory: 128Mi
+    pod:
+      securityContext:
+        fsGroup: 65534
+
+service:
+  main:
+    controller: main
+    ports:
+      metrics:
+        port: 9594
+
+persistence:
+  token:
+    enabled: true
+    type: secret
+    name: jellyfin-exporter
+    defaultMode: 0440
+    globalMounts:
+      - path: /run/secrets/jellyfin
+        readOnly: true
+
+# `release: kube-prometheus-stack` is required - this cluster's Prometheus
+# only watches ServiceMonitors with that label (same as
+# prometheus-pve-exporter-values.yaml). `instance` is set to "jellyfin" so
+# the dashboard's instance picker shows a name, not the pod address.
+serviceMonitor:
+  main:
+    service:
+      identifier: main
+    labels:
+      release: kube-prometheus-stack
+    endpoints:
+      - port: metrics
+        path: /metrics
+        interval: 30s
+        scrapeTimeout: 20s
+        relabelings:
+          - targetLabel: instance
+            replacement: jellyfin

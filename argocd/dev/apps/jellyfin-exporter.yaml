@@ -1,0 +1,40 @@
+# jellyfin-exporter - Prometheus exporter for Jellyfin (on the Mac mini,
+# outside the cluster), so Jellyfin shows in Grafana. It calls Jellyfin's
+# API at https://nikflix.ca with a dedicated API key and serves the
+# results on :9594/metrics, which kube-prometheus-stack's Prometheus
+# scrapes through the ServiceMonitor in the values file.
+#   1. Values: ../values/jellyfin-exporter-values.yaml.
+#   2. ../manifests/jellyfin-exporter/: the "Jellyfin" Grafana dashboard
+#      (ConfigMap loaded by the Grafana sidecar).
+# Depends on the jellyfin-exporter SopsSecret
+# (../manifests/secrets/jellyfin-exporter.yaml) and sops-secrets-operator
+# having synced first.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: jellyfin-exporter
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://bjw-s-labs.github.io/helm-charts
+      chart: app-template
+      targetRevision: 5.0.1
+      helm:
+        valueFiles:
+          - $values/argocd/dev/values/jellyfin-exporter-values.yaml
+    - repoURL: https://github.com/nikpcenicni/Nikflix.git
+      targetRevision: main
+      ref: values
+    - repoURL: https://github.com/nikpcenicni/Nikflix.git
+      targetRevision: main
+      path: argocd/dev/manifests/jellyfin-exporter
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
