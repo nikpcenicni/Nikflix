@@ -68,6 +68,55 @@ endpoints:
       - "[STATUS] == 200"
       - "[BODY].status == ok"
       - "[CERTIFICATE_EXPIRATION] > 168h"
+  - name: AdventureLog
+    group: Travel
+    url: https://adventure.nikflix.ca/health
+    interval: 60s
+    alerts:
+      - type: gotify
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY].ok == true"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+  - name: Switch shop
+    group: Games
+    url: https://shop.nikflix.ca/login
+    interval: 60s
+    alerts:
+      - type: gotify
+    conditions:
+      - "[STATUS] == 200"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+  - name: Recipes
+    group: Home
+    url: https://recipes.nikflix.ca/api/app/about
+    interval: 60s
+    alerts:
+      - type: gotify
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY].production == true"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+  - name: Budget
+    group: Home
+    url: https://budget.nikflix.ca/health
+    interval: 60s
+    alerts:
+      - type: gotify
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY].status == UP"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
+  - name: AI chat
+    group: Home
+    url: https://ai.nikflix.ca/health
+    interval: 60s
+    alerts:
+      - type: gotify
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY].status == true"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
   - name: Nikflix account (sign-in)
     group: Account and help
     url: https://auth.nikflix.ca/-/health/live/
