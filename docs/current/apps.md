@@ -83,6 +83,7 @@ Jellyfin runs on the Mac Mini, outside the cluster.
 | gotify | `gotify` | Push notifications for alerts, approvals and users, the gotify-bridge setup page, and iGotify for iPhones | `gotify.`, public `notify.nikflix.ca`, `inotify.nikflix.ca` | OIDC |
 | helpdesk | `helpdesk` | Frappe Helpdesk (chart `erpnext` + `ghcr.io/frappe/helpdesk`), own MariaDB + Valkey | `helpdesk.`, public `help.nikflix.ca` | OIDC only |
 | helpdesk-directory-sync | `helpdesk` | CronJob: copies authentik accounts and family groups into the Help Desk request forms | - | - |
+| helpdesk-kb-sync | `helpdesk` | CronJob: publishes the knowledge base from the Forgejo repository `nikflix/helpdesk-articles` every 5 minutes | - | - |
 | dashboard | `dashboard` | Users' dashboard (Homepage): links to every public Nikflix app | public `dash.nikflix.ca` | forward-auth (Nikflix outpost) |
 | bookorbit | `bookorbit` | Books (ebooks, comics, audiobooks); own PostgreSQL; read-only NFS library `media/books` | public `books.nikflix.ca` | OIDC |
 | listmonk | `listmonk` | Email announcements to users; own PostgreSQL. CronJob `listmonk-sync` copies authentik accounts and family groups into its lists | public `news.nikflix.ca` | OIDC (Lab Admins) |

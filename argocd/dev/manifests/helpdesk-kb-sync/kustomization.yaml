@@ -1,0 +1,14 @@
+# Help Desk knowledge base sync - see kb_sync.py.
+# ../../apps/helpdesk-kb-sync.yaml deploys this.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: helpdesk
+resources:
+  - cronjob.yaml
+configMapGenerator:
+  - name: helpdesk-kb-sync
+    files:
+      - kb_sync.py
+generatorOptions:
+  labels:
+    app.kubernetes.io/name: helpdesk-kb-sync
