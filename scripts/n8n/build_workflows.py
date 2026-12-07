@@ -69,9 +69,13 @@ PRELUDE = r"""
 // --- helpers (scripts/n8n/build_workflows.py) ---
 const AK = $env.AUTHENTIK_URL;
 const HD = $env.HELPDESK_URL;
+// AK is the in-cluster Service. Host and X-Forwarded-Proto make authentik
+// build links in its emails (set-password, invitations) with the public
+// https://auth.nikflix.ca address, not an internal one.
 const ak = (method, path, body) => this.helpers.httpRequest({
   method, url: `${AK}/api/v3/${path}`, body, json: true,
-  headers: { Authorization: `Bearer ${$env.AUTHENTIK_TOKEN}` },
+  headers: { Authorization: `Bearer ${$env.AUTHENTIK_TOKEN}`,
+    Host: $env.AUTHENTIK_PUBLIC_HOST, 'X-Forwarded-Proto': 'https' },
 });
 const hd = (method, path, body) => this.helpers.httpRequest({
   method, url: `${HD}${path}`, body, json: true,

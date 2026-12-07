@@ -108,8 +108,13 @@ spec:
             - name: EXECUTIONS_DATA_MAX_AGE
               value: "720"  # hours: keep 30 days of executions
             # Used by the workflows ($env):
+            # authentik's API, called direct on its Service with the public
+            # host in the Host header, so the links in the emails it sends
+            # (set-password, invitations) use https://auth.nikflix.ca.
             - name: AUTHENTIK_URL
-              value: https://auth.lab.pcenicni.dev
+              value: http://authentik-server.authentik.svc.cluster.local
+            - name: AUTHENTIK_PUBLIC_HOST
+              value: auth.nikflix.ca
             - name: HELPDESK_URL
               value: http://helpdesk.helpdesk.svc.cluster.local:8080
             - name: HELPDESK_PUBLIC_URL
