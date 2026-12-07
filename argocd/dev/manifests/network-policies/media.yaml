@@ -191,8 +191,9 @@ spec:
         - port: 6246
           protocol: TCP
 ---
-# n8n's "Media: books first in qBittorrent" workflow moves BookOrbit's
-# torrents (categories books, audiobooks, comics) to the top of the queue.
+# n8n's "Media: qBittorrent queue order" workflow keeps the queue in order:
+# BookOrbit's torrents (books, audiobooks, comics) first, then torrents that
+# have started, then the rest.
 # qBittorrent accepts the pod network without a login.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

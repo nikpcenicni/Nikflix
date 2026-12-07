@@ -130,7 +130,7 @@ spec:
             # "Media: Leaving Soon cleanup" (Maintainerr's API, no key in-cluster)
             - name: MAINTAINERR_URL
               value: http://maintainerr.media.svc.cluster.local:6246
-            # "Media: books first in qBittorrent" (no login from the pod network)
+            # "Media: qBittorrent queue order" (no login from the pod network)
             - name: QBITTORRENT_URL
               value: http://qbittorrent.media.svc.cluster.local:8080
             # "Books: sort comics and manga" (BookOrbit's API, bookorbit namespace)

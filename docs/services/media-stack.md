@@ -150,10 +150,17 @@ jobs, about 1 TB). SABnzbd already fetches from several jobs at once
 (*Only get articles for top of queue* is off, 2 servers × 50
 connections), so the queue order is what decides when a job finishes.
 
-qBittorrent has no priority per category. The n8n workflow **Media:
-books first in qBittorrent** does the same job: every 5 minutes it moves
-each unfinished torrent in `books`, `audiobooks` and `comics` to the top
-of the queue (*Move to top*), so it takes the next free download slot.
+qBittorrent has no priority per category, and it fills free download
+slots strictly in queue order. The n8n workflow **Media: qBittorrent
+queue order** keeps the queue in three groups, every 5 minutes:
+
+1. `books`, `audiobooks`, `comics` (BookOrbit's torrents, small);
+2. any other torrent that has started downloading;
+3. torrents that have not started yet.
+
+Partly downloaded torrents thus finish before new ones take their slots.
+Inside each group the order stays as it was, and nothing changes when
+the queue is already in order.
 
 Naming and media management follow the TRaSH Guides, except for
 hardlinks (see [Copies, not hardlinks](#copies-not-hardlinks)). The anime
