@@ -50,7 +50,7 @@ NAS every 6 hours.
 
 | Path in the pod | Where | Contents |
 |---|---|---|
-| `/games` | NAS, NFS `192.168.50.105:/export/media/games` | The game library (`roms/switch`, about 900 GB, 391 files). The same folder as the legacy app |
+| `/games` | NAS, NFS `192.168.50.105:/export/media/games` | The game library: one folder for each title at the top (290 files, about 310 GB), mods in `roms/switch`. The same folder as the legacy app |
 | `/app/data/saves` | NAS, `media/aerofoil/saves` | Save sync |
 | `/app/data/tmp` | NAS, `media/aerofoil/tmp` | Web uploads. A game of many GB goes here before it goes into the library, so it never fills the node |
 | `/app/conversion-tmp` | NAS, `media/aerofoil/conversion-tmp` | Staging for NSP/NSZ conversion. Not used today: the setting `library.conversion_staging_dir` is empty, so conversion writes next to the source file |
@@ -110,21 +110,32 @@ Manager, so one user with a bad password could lock out all users.
 
 ## Library maintenance
 
-`library.auto_maintenance` is on. Every 12 hours Aerofoil tries to move
-each file into the naming template folders at the top of `/games`, and
-deletes old updates (`maintenance_delete_updates`). The top folder
-`media/games` belongs to `root:users` (`2755`), so the moves fail with
-"Permission denied" in the log. Nothing is moved. This was the same on
-the legacy app (more than 70,000 of these errors in its log). The
-deletes of old updates work, because `roms/switch` is writable by all.
+`library.auto_maintenance` is on. Every 12 hours (and at each start)
+Aerofoil moves each game file it recognises into the naming templates at
+the top of `/games`, and deletes old updates (`maintenance_delete_updates`):
 
-Choose one:
+- `<Title> [<title id>]/Base/` for the base game
+- `<Title> [<title id>]/Updates/v<version>/` for updates
+- `<Title> [<title id>]/DLC/<name> [<app id>]/` for DLC
 
-- Let Aerofoil sort the library: give `media` write access to
-  `media/games` on the NAS (for example `chown 1004:1004` on that one
-  folder).
-- Keep the layout as it is: turn off the moves in *Settings*, so the log
-  stays clean.
+`media/games` belongs to `media:media` (`1004:1004`, `2775`) since
+2026-12-07, so the moves work. Before that, the top folder belonged to
+`root:users` (`2755`) and every move failed with "Permission denied", on
+the legacy app too.
+
+The first run (2026-12-07) sorted the library: 84 title folders at the top
+of `/games`. The library went from 391 to 290 files (314 GB to 308 GB).
+The 101 files that went were second copies of a DLC or game that stays in
+the library at the same version, for example the same DLC as NSP and as
+NSZ. No title or version was lost (compared with the backup from before
+the run). During the run, one library scan stopped with
+`UNIQUE constraint failed: files.filepath`, because the files moved under
+it. After the run the database and the disk agree.
+
+`roms/switch` now holds only what Aerofoil does not serve: mods
+(`atmosphere/contents/...`, for example the Jackbox and Kirby translation
+mods), cheats and save data, about 34 GB. `roms/wii` and `bios` are not
+touched.
 
 ## Data from the legacy app
 
@@ -169,7 +180,6 @@ NPM host (17) points at Traefik
   Tinfoil to `https://shop.nikflix.ca`.
 - Connect once from Tinfoil as `admin`, so Aerofoil saves the new
   `Hauth`.
-- Decide on library maintenance (see above).
 - Optional: set `AEROFOIL_SECRET_KEY` (a SopsSecret). Without it,
   Aerofoil makes a new key at each start, so web UI sessions end when
   the pod restarts. The legacy app did the same.
