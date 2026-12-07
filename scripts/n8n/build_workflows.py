@@ -1767,6 +1767,32 @@ return [{ json: { active, requested: filed, refused } }];
 """
 
 
+# ------------------------------------------------ media: books first in qBittorrent
+BOOKS_FIRST_QB_JS = r"""
+// --- Media: books first in qBittorrent (scripts/n8n/build_workflows.py) ---
+// qBittorrent has no priority per category, and BookOrbit's torrents are
+// small (an audiobook is about 100-500 MB) but were queued behind the movie
+// and TV backlog. Every 5 minutes this moves every unfinished torrent in
+// the categories books, audiobooks and comics to the top of the queue
+// ("Move to top"). SABnzbd does the same with its own category priority
+// (High). qBittorrent accepts the pod network without a login.
+const CATEGORIES = ['books', 'audiobooks', 'comics'];
+const qb = (path, form) => this.helpers.httpRequest({
+  method: form ? 'POST' : 'GET', url: `${$env.QBITTORRENT_URL}/api/v2/${path}`, json: !form,
+  ...(form ? { body: form, headers: { 'content-type': 'application/x-www-form-urlencoded' } } : {}),
+});
+const torrents = await qb('torrents/info');
+const all = Array.isArray(torrents) ? torrents : JSON.parse(torrents);
+const books = all.filter((t) => CATEGORIES.includes(t.category) && t.progress < 1);
+// Already on top: the book torrents hold the first queue positions.
+const top = books.map((t) => t.priority).filter((p) => p > 0).sort((a, b) => a - b);
+const onTop = top.every((p, i) => p === i + 1);
+if (!books.length || onTop) return [{ json: { books: books.length, moved: 0 } }];
+await qb('torrents/topPrio', `hashes=${books.map((t) => t.hash).join('|')}`);
+return [{ json: { books: books.length, moved: books.length, names: books.map((t) => t.name) } }];
+"""
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     username_field = {"fieldLabel": "Username",
@@ -1852,6 +1878,13 @@ def main():
         {**code("Find audiobooks", FIND_AUDIOBOOKS_JS, 220),
          "parameters": {"jsCode": FIND_AUDIOBOOKS_JS.strip() + "\n"}},
     ])
+    books_first = workflow("nfQbBooksFirst01", "Media: books first in qBittorrent", [
+        {"id": "every-5-minutes", "name": "Every 5 minutes", "type": "n8n-nodes-base.scheduleTrigger",
+         "typeVersion": 1.2, "position": [0, 0],
+         "parameters": {"rule": {"interval": [{"field": "minutes", "minutesInterval": 5}]}}},
+        {**code("Move to top", BOOKS_FIRST_QB_JS, 220),
+         "parameters": {"jsCode": BOOKS_FIRST_QB_JS.strip() + "\n"}},
+    ])
     newer = {}
     for fname, wid, name, path, n, check, do in [
         ("helpdesk-app-access.json", "nfAppAccess00001", "Helpdesk: Access to an app",
@@ -1878,6 +1911,7 @@ def main():
                       ("books-sort-comics.json", comics),
                       ("books-audiobook-chapters.json", chapters),
                       ("books-find-audiobooks.json", finder),
+                      ("media-books-first-qbittorrent.json", books_first),
                       ("helpdesk-invite-user.json", invite),
                       ("helpdesk-family-group.json", family),
                       ("alert-workflow-failed.json", alert)]:
