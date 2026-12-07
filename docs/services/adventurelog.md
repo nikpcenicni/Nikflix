@@ -11,7 +11,7 @@ flowchart LR
   U["Users: browser, AdventureLog app"] --> NPM["Nginx Proxy Manager<br/>adventure.nikflix.ca"]
   NPM --> T["Traefik"] --> A["AdventureLog<br/>(nginx, frontend, Django, worker)"]
   A --> DB[("PostgreSQL 16 + PostGIS")]
-  A --> M[("/code/media: photos, files<br/>local-path")]
+  A -->|"NFS"| M[("NAS media/adventurelog/media:<br/>photos, files")]
   A -->|"OIDC"| AK["authentik (auth.nikflix.ca)"]
   A -->|"HTTPS"| NET["World data, geocoding,<br/>Wikipedia, map tiles"]
 ```
@@ -29,9 +29,13 @@ flowchart LR
 - **Database:** `adventurelog-postgres` (`postgis/postgis:16-3.5`, 5 GiB
   local-path). Database `database`, user `adventure`. The password is
   `POSTGRES_PASSWORD` in `argocd/dev/manifests/secrets/adventurelog.yaml`.
-- **Media:** PVC `adventurelog-media` (20 GiB local-path) at
-  `/code/media`: uploaded photos and files, the world-data JSON, and
-  `.secret_key`.
+- **Media:** on the NAS, NFS `192.168.50.105:/export/media/adventurelog/media`,
+  mounted at `/code/media`: uploaded photos and files, the world-data
+  JSON, and `.secret_key`. The NAS squashes root, so the container's
+  root writes as `nobody` (65534). The `media` folder is owned by 65534;
+  its parent `media/adventurelog` belongs to the media user (1004). If
+  you make the folder again, make it from a pod that runs as root, so
+  that it is owned by 65534.
 - **Address:** `adventure.nikflix.ca`, public, through Nginx Proxy
   Manager (Cloudflare CNAME, NPM proxy host and Pi-hole record by hand,
   as for the other `nikflix.ca` names).
@@ -90,7 +94,8 @@ legacy app was the split frontend/backend setup on `192.168.50.140`
   empty `database`. v0.14.0 ran its migrations at start. 10 users, 46
   locations, 2 collections, 39 visits.
 - **Media:** the legacy `adventure-log_adventurelog_media` volume, 276
-  files (85 MB), copied to the media PVC.
+  files (85 MB). It went to a local-path volume first, and the same day
+  to the NAS folder above (checksums compared).
 - **SECRET_KEY:** the legacy key is in `/code/media/.secret_key`. The
   entrypoint reads it from there because `SECRET_KEY` is not set. Keep
   it: API keys made on the legacy app are checked with a hash that uses

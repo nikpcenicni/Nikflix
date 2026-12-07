@@ -24,8 +24,15 @@
 # admin -> Social applications), not an env var - see
 # docs/services/adventurelog.md.
 #
+# Media (/code/media): on the NAS, NFS 192.168.50.105:/export/media/
+# adventurelog/media - uploaded photos and files, the world-data JSON and
+# .secret_key. Root squash on the NAS: the container's root writes as
+# nobody (65534), so that folder is owned by 65534 (made from a root pod;
+# kubelet cannot chown it). Its parent media/adventurelog is the media
+# user's (1004).
+#
 # SECRET_KEY is not set here on purpose: the entrypoint reads it from
-# /code/media/.secret_key (on the media PVC), and writes a new one there
+# /code/media/.secret_key (on the NAS), and writes a new one there
 # when the file is missing. The legacy key is in that file, so API keys
 # made on the legacy server keep working (their old hash uses SECRET_KEY).
 #
@@ -40,7 +47,7 @@ metadata:
 spec:
   replicas: 1
   strategy:
-    type: Recreate  # media volume is ReadWriteOnce
+    type: Recreate  # one worker and one schedule; no two pods at once
   selector:
     matchLabels:
       app.kubernetes.io/name: adventurelog
@@ -118,5 +125,6 @@ spec:
               add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID, NET_BIND_SERVICE, KILL]
       volumes:
         - name: media
-          persistentVolumeClaim:
-            claimName: adventurelog-media
+          nfs:
+            server: 192.168.50.105
+            path: /export/media/adventurelog/media
