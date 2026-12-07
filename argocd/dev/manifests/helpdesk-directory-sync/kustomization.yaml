@@ -5,6 +5,7 @@ kind: Kustomization
 namespace: helpdesk
 resources:
   - cronjob.yaml
+  - n8n-access.yaml
 configMapGenerator:
   - name: helpdesk-directory-sync
     files:

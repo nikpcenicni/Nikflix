@@ -1,0 +1,20 @@
+# Lets n8n run the Help Desk directory sync at once (a Job from the
+# helpdesk-directory-sync CronJob, as `kubectl create job --from=cronjob`)
+# after it creates an account or a family group, so the next request's
+# pickers show it. The Role and RoleBinding are in the helpdesk namespace
+# (../helpdesk-directory-sync/n8n-access.yaml). n8n reads the token from
+# this Secret as K8S_HELPDESK_SYNC_TOKEN and trusts its ca.crt
+# (deployment.yaml).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: n8n-helpdesk-sync
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: n8n-helpdesk-sync-token
+  annotations:
+    kubernetes.io/service-account.name: n8n-helpdesk-sync
+type: kubernetes.io/service-account-token

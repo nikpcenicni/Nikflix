@@ -1,0 +1,29 @@
+# n8n may start this sync at once (scripts/n8n/build_workflows.py,
+# refreshDirectory): read the CronJob, create a Job from its template.
+# Nothing else. The ServiceAccount is n8n/n8n-helpdesk-sync
+# (../n8n/helpdesk-sync-access.yaml).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: n8n-run-directory-sync
+rules:
+  - apiGroups: [batch]
+    resources: [cronjobs]
+    resourceNames: [helpdesk-directory-sync]
+    verbs: [get]
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: n8n-run-directory-sync
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: n8n-run-directory-sync
+subjects:
+  - kind: ServiceAccount
+    name: n8n-helpdesk-sync
+    namespace: n8n

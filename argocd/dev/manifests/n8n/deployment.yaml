@@ -88,6 +88,13 @@ spec:
             # Switch shop accounts in "Helpdesk: Access to an app").
             - name: NODE_FUNCTION_ALLOW_BUILTIN
               value: crypto
+            # Run the Help Desk directory sync after a new account or family
+            # group (helpdesk-sync-access.yaml): the token of
+            # n8n-helpdesk-sync, and the cluster CA for kubernetes.default.svc.
+            - name: K8S_HELPDESK_SYNC_TOKEN
+              valueFrom: {secretKeyRef: {name: n8n-helpdesk-sync-token, key: token}}
+            - name: NODE_EXTRA_CA_CERTS
+              value: /etc/k8s-ca/ca.crt
             # Owner: the authentik admin. n8n resets the owner to these
             # values on every start (overwriteExisting), so the password is
             # the one in the n8n SopsSecret (N8N_OWNER_PASSWORD; the hash is
@@ -194,6 +201,9 @@ spec:
             - name: workflows
               mountPath: /workflows
               readOnly: true
+            - name: k8s-ca
+              mountPath: /etc/k8s-ca
+              readOnly: true
           resources:
             requests:
               cpu: 50m
@@ -214,6 +224,9 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /home/node/.n8n
+            - name: k8s-ca
+              mountPath: /etc/k8s-ca
+              readOnly: true
           readinessProbe:
             httpGet:
               path: /healthz
@@ -239,3 +252,9 @@ spec:
         - name: workflows
           configMap:
             name: n8n-workflows
+        - name: k8s-ca
+          secret:
+            secretName: n8n-helpdesk-sync-token
+            items:
+              - key: ca.crt
+                path: ca.crt
