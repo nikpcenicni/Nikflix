@@ -36,11 +36,11 @@ flowchart LR
   there is no authentik in front. The shop is private
   (`shop.public: false`): every request needs an account.
 - **Network:** in from Traefik only (port 8465). Out to HTTPS on the
-  internet (`argocd/dev/manifests/network-policies/aerofoil.yaml`).
-  The download automation (Prowlarr, qBittorrent, SABnzbd) is off in the
-  settings. Its Prowlarr address is still the legacy one
-  (`192.168.50.120:9696`). Before you turn it on, change it to the
-  cluster Prowlarr and add egress to the `media` namespace.
+  internet, and to Prowlarr (9696), qBittorrent and SABnzbd (8080) in the
+  `media` namespace
+  (`argocd/dev/manifests/network-policies/aerofoil.yaml`; the other side
+  is `allow-aerofoil-requests` in `media.yaml`). See
+  [Requests and downloads](#requests-and-downloads).
 
 ## Storage
 
@@ -85,6 +85,77 @@ To restore:
    PVC and `/export/media/aerofoil`.
 3. Copy the three files from `backup/<date>/` into the PVC.
 4. Delete the pod, and set the replicas back to 1.
+
+## Requests and downloads
+
+Set up on 2026-12-07. The settings are in `settings.yaml` (`downloads`),
+on the `aerofoil-config` volume, not in git. Change them in the web UI
+(*Settings*, *Downloads*).
+
+```mermaid
+flowchart LR
+  U["User: Requests page"] --> R["Request (open)"]
+  R -->|"admin: Search"| P["Prowlarr"]
+  J["Every 5 minutes:<br/>missing updates"] --> P
+  P -->|"torrent"| Q["qBittorrent<br/>category aerofoil"]
+  P -->|"NZB"| S["SABnzbd<br/>category aerofoil (High)"]
+  Q --> TQ[("NAS torrents/aerofoil")]
+  S --> TS[("NAS usenet/complete/aerofoil")]
+  TQ --> A["Aerofoil: identify, move into<br/>/games/roms/switch/&lt;Title&gt;/…"]
+  TS --> A
+```
+
+- **Requests:** a user requests a title on the *Requests* page (titles
+  that are already in the library cannot be requested). An admin opens
+  the request, clicks search (Prowlarr), and queues a result. Aerofoil
+  does not search for requests by itself.
+- **Updates:** every 5 minutes (`downloads_update_job`) Aerofoil looks
+  for a newer update for each game in the library (from TitleDB), searches
+  Prowlarr, and queues the best match. It checks the file list of a
+  torrent before it keeps it, and removes the torrent if it holds no
+  matching update.
+- **Import:** every 30 seconds Aerofoil asks both clients for finished
+  downloads in the category `aerofoil`, reads them from the NAS at the
+  same path the client reports (`/data/torrents`, `/data/usenet`, mounted
+  read-write), identifies them, and moves them into the library with the
+  naming template. Then it removes the torrent. The next maintenance run
+  deletes the older update of the same game.
+
+| Setting | Value |
+|---|---|
+| `downloads.enabled` | `true` |
+| Prowlarr | `http://prowlarr.media.svc.cluster.local:9696`, its API key. Timeout 60 s (the default 15 s was too short when an indexer is slow) |
+| Indexers (`prowlarr.indexer_ids`) | The six with console categories: NzbPlanet (1), NZBgeek (2), Knaben (5), LimeTorrents (6), The Pirate Bay (8), TorrentDownload (9). Not the anime, movie and archive indexers |
+| Categories (`prowlarr.categories`) | Empty (all). Switch releases are often not in a console category |
+| Blacklist terms | `xbox`, `xbox360`, `ps3`, `ps4`, `ps5`, `wiiu`, `wii u`, `3ds` (Prowlarr returned Xbox 360 Pikmin for Pikmin) |
+| qBittorrent | `http://qbittorrent.media.svc.cluster.local:8080`, no user name or password (it trusts the pod network), category `aerofoil` (save path `/data/torrents/aerofoil`), at least 2 seeders |
+| SABnzbd | `http://sabnzbd.media.svc.cluster.local:8080`, its API key, category `aerofoil` (folder `aerofoil`, priority High) |
+
+The categories were made in qBittorrent and SABnzbd through their APIs;
+they are in each app's own config, not in git (see
+[Download clients](media-stack.md#download-clients)).
+
+Known behaviour:
+
+- **Usenet works best.** On the first run, NZBgeek and NzbPlanet had
+  the Switch updates (scene groups such as `NSW-SUXXORS`, `NSW-VENOM`).
+  The public torrent sites had few seeders, and Prowlarr could not resolve
+  some LimeTorrents links ("Failed to resolve download URL").
+- **Wrong picks:** Aerofoil once queued a Splatoon 2 torrent for a
+  Splatoon 3 update. It was removed by hand. Check the qBittorrent
+  category `aerofoil` now and then.
+- **Incomplete NZBs:** SABnzbd aborts a post with missing articles
+  ("Aborted, cannot be completed"). Aerofoil searches again on a later
+  run.
+- **"UNIQUE constraint failed: files.filepath"** in the log after an
+  import: the folder watcher and the import scan add the same new file at
+  the same time. The file is in the database once; no action is needed.
+- **The log shows the Prowlarr API key** in download URLs
+  (`.../download?apikey=...`). Aerofoil logs them as they are; Loki keeps
+  them.
+
+First run (2026-12-07): the Hello Mario v2.0.0, Hello Yoshi and Pikmin 3
+Deluxe updates came through SABnzbd and were imported (293 files).
 
 ## Shop address and Tinfoil
 
