@@ -16,7 +16,12 @@ Repository layout:
   <folder>/<slug>.md     one article. Front matter, then Markdown:
                            ---
                            id: rjshjf8trd            # HD Article name; optional,
-                                                     # defaults to <slug>
+                                                     # defaults to <slug> without
+                                                     # its hyphens. No hyphens:
+                                                     # the portal reads the id
+                                                     # from /help/articles/
+                                                     # <id>-<title slug> up to
+                                                     # the first hyphen
                            title: Changing or resetting your password
                            weight: 20                # highest first
                            status: Published         # or Draft
@@ -57,6 +62,10 @@ KEEP_CATEGORIES = {"General"}  # by category_name: never archived from here
 STATUSES = {"Published", "Draft"}
 VISIBILITIES = {"Public", "Customers", "Private"}
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}$")
+# Article ids: no hyphens. The portal's article URL is /help/articles/
+# <id>-<title slug>, and helpdesk.api.knowledge_base._get_article_name keeps
+# only the part before the first hyphen, so an id with a hyphen never opens.
+ARTICLE_ID_RE = re.compile(r"^[a-z0-9]{2,63}$")
 
 _md = MarkdownIt("commonmark", {"html": False}).enable("table")
 
@@ -153,13 +162,13 @@ def load_repo(root):
             except (ValueError, yaml.YAMLError) as e:
                 errors.append(str(e))
                 continue
-            art_id = str(meta.get("id") or name[:-3])
+            art_id = str(meta.get("id") or name[:-3].replace("-", ""))
             status = str(meta.get("status") or "Published")
             visibility = str(meta.get("visibility") or "Customers")
             if not meta.get("title"):
                 errors.append(f"{path}: no title")
-            if not ID_RE.match(art_id):
-                errors.append(f"{path}: id {art_id!r} must be lowercase letters, digits and -")
+            if not ARTICLE_ID_RE.match(art_id):
+                errors.append(f"{path}: id {art_id!r} must be lowercase letters and digits only (no -)")
             if status not in STATUSES:
                 errors.append(f"{path}: status must be one of {sorted(STATUSES)}")
             if visibility not in VISIBILITIES:
