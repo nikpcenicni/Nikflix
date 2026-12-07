@@ -145,6 +145,9 @@ configMaps:
           Read:
             style: row
             columns: 3
+          Travel:
+            style: row
+            columns: 3
           Account and help:
             style: row
             columns: 4
@@ -167,6 +170,11 @@ configMaps:
                 icon: mdi-book-open-page-variant
                 href: https://books.nikflix.ca
                 description: Ebooks, comics and audiobooks (BookOrbit)
+        - Travel:
+            - AdventureLog:
+                icon: mdi-map-marker-path
+                href: https://adventure.nikflix.ca
+                description: Log your trips and plan new ones
         - Account and help:
             - Nikflix account:
                 icon: authentik.png
