@@ -15,7 +15,7 @@ flowchart LR
   NPM --> T["Traefik"] --> B["BookOrbit"]
   B --> DB[("PostgreSQL + pgvector")]
   B --> D[("/data: covers, cache<br/>local-path")]
-  B -->|"NFS"| NAS["NAS media/books, audiobooks,<br/>comics, manga"]
+  B -->|"NFS"| NAS["NAS media/books,<br/>comics, manga"]
   B -->|"OIDC"| AK["authentik (auth.nikflix.ca)"]
   B -->|"book requests"| SRC["Anna's Archive, LibGen,<br/>Gutenberg, LibriVox"]
   B -->|"book requests"| PR["Prowlarr"]
@@ -142,16 +142,19 @@ Libraries → Add library**.
 | Library | NAS folder | Mount | How files become books | Grid |
 |---|---|---|---|---|
 | `books` | `media/books` | `/books` | Folder as Book | Tall cells |
-| `Audiobooks` | `media/audiobooks` | `/audiobooks` | Folder as Book | Square cells |
 | `Comics` | `media/comics` | `/comics` | Series folders | Tall cells |
 | `Manga` | `media/manga` | `/manga` | Series folders | Tall cells |
 
-For all four libraries: **Read-only library** off, file writes and
+For all three libraries: **Read-only library** off, file writes and
 renames off, watch on, scheduled scan `0 */6 * * *`. *How files become
 books* is set when you make the library. You cannot change it later.
 
-- **Audiobooks:** square covers, formats M4B, MP3, M4A, Opus, Ogg and
-  FLAC only.
+- **books:** every format, e-book and audio. An audiobook is not a
+  separate book: its audio files go in the same folder as the e-book of
+  that title, so BookOrbit shows one book with both formats. Read,
+  listen and read-along then share one reading position. This is how
+  BookOrbit is made to work: a request for the audiobook of a book that
+  is already there adds the audio to that book.
 - **Comics and Manga:** formats CBZ, CBR, CB7 and PDF only. Regex
   metadata (the *Series folders* preset) comes first in the metadata
   order. File naming pattern
@@ -159,10 +162,12 @@ books* is set when you make the library. You cannot change it later.
   BookOrbit moves or files into the library goes into its series folder
   (the default pattern puts it under the author's name).
 
-The three libraries were made on 2026-12-07 (IDs 3, 4 and 5). Every
-account can see all four: new accounts get them by default (**Settings →
-Users → Default library access**), and the accounts made before
-2026-12-07 were given *viewer* access.
+`Comics` and `Manga` were made on 2026-12-07 (IDs 4 and 5). Every
+account can see all three libraries: new accounts get them by default
+(**Settings → Users → Default library access**), and the accounts made
+before 2026-12-07 were given *viewer* access. A separate `Audiobooks`
+library (ID 3, `media/audiobooks`) was made on the same day and deleted
+empty, when audiobooks were merged into `books`.
 
 `LIBRARY_BROWSE_ROOT` is `/`. BookOrbit refuses library folders and files
 outside this root, and the libraries are separate mounts. Only admins
@@ -171,15 +176,16 @@ with *Manage libraries* can use the folder picker.
 Folder layout on the NAS:
 
 ```
-media/audiobooks/Dune/01 - Dune.mp3     one folder for each book
-media/audiobooks/Dune/cover.jpg
-media/audiobooks/Project Hail Mary/Project Hail Mary.m4b
+media/books/Frank Herbert/Dune/Dune.epub        one folder for each book,
+media/books/Frank Herbert/Dune/Dune.m4b         e-book and audio together
+media/books/Andy Weir/Project Hail Mary/01 - Project Hail Mary.mp3
 media/comics/Saga/Saga #01.cbz           one folder for each series
 media/manga/One Piece/One Piece v01.cbz
 ```
 
-- **Audiobooks:** use one folder for each book. BookOrbit makes one
-  audiobook from all the audio files in a folder. Disc folders must have
+- **Audio in `books`:** keep it in the book's own folder. BookOrbit
+  makes one book from all the files in a folder, and all the audio files
+  in it are one audiobook. Disc folders must have
   the names `CD N`, `Disc N`, `Disk N`, `Part N` or `Side N`. Put
   zeros before track numbers (`01`, `02`).
 - **Comics and manga:** use one folder for each series, with one file
@@ -228,7 +234,7 @@ flowchart LR
   SAB --> U["NAS usenet/complete/&lt;category&gt;"]
   T -->|"/torrents, read-only"| B
   U -->|"/usenet, read-only"| B
-  B --> DOCK["Book Dock<br/>/data/book-dock"] --> LIB["books or Audiobooks"]
+  B --> DOCK["Book Dock<br/>/data/book-dock"] --> LIB["books"]
 ```
 
 1. BookOrbit searches the indexers that it syncs from Prowlarr: Torznab
@@ -243,7 +249,8 @@ flowchart LR
    read-only at `/torrents` or `/usenet`, and copies them into the Book
    Dock. The shares and the dock are on different file systems, so
    BookOrbit copies them and does not make hardlinks.
-5. Auto-finalize files the book into the request's library.
+5. Auto-finalize files the book into the request's library. An
+   audiobook for a book that is already there joins that book.
 6. SABnzbd: BookOrbit deletes the job and its files. qBittorrent:
    BookOrbit keeps the torrent (it does not remove torrent downloads,
    because it expects them to seed). The torrent is already stopped.
@@ -259,7 +266,7 @@ database, not in git; set 2026-12-07):
 | Download client `SABnzbd` | Priority 1, URL `http://sabnzbd.media.svc.cluster.local:8080`, password = SABnzbd API key (SABnzbd **Config → General**), path mapping `/data/usenet` → `/usenet`, hardlinks off, remove completed downloads on |
 | Download client `qBittorrent` | Priority 2, URL `http://qbittorrent.media.svc.cluster.local:8080`, no username or password (qBittorrent accepts the pod network without a login), path mapping `/data/torrents` → `/torrents`, hardlinks off, remove completed downloads off (BookOrbit does not allow it for torrents) |
 | Categories (both clients) | e-book `books`, audiobook `audiobooks`, comic archive `comics`. SABnzbd has a category with the same name and folder for each. qBittorrent makes a category the first time it is used |
-| Default destination | e-book `books` (`/books`), audiobook `Audiobooks` (`/audiobooks`) |
+| Default destination | e-book and audiobook: `books` (`/books`) |
 
 **Comics and manga.** BookOrbit 3.12 requests have two media: e-book
 and audiobook (the `comic` medium is retired). A comic or manga is an
