@@ -13,7 +13,7 @@ metadata:
     policies.kyverno.io/description: >-
       Images must originate from an approved registry. Current allowlist:
       registry.lab.pcenicni.dev (Harbor), ghcr.io, quay.io,
-      registry.k8s.io, docker.io. Switch to Enforce after all workloads
+      registry.k8s.io, docker.io, code.forgejo.org (Forgejo's own registry). Switch to Enforce after all workloads
       are pulling from Harbor.
 spec:
   validationFailureAction: Audit
@@ -31,7 +31,7 @@ spec:
                 - kube-system
                 - kube-public
       validate:
-        message: "Every image must come from an approved registry (registry.lab.pcenicni.dev, ghcr.io, quay.io, registry.k8s.io, docker.io)."
+        message: "Every image must come from an approved registry (registry.lab.pcenicni.dev, ghcr.io, quay.io, registry.k8s.io, docker.io, code.forgejo.org)."
         foreach:
           - list: "request.object.spec.[ephemeralContainers, initContainers, containers][]"
             deny:
@@ -52,3 +52,6 @@ spec:
                   - key: "{{ element.image }}"
                     operator: NotEquals
                     value: "docker.io*"
+                  - key: "{{ element.image }}"
+                    operator: NotEquals
+                    value: "code.forgejo.org*"

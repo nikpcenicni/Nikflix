@@ -1,0 +1,236 @@
+# Forgejo - self-hosted Git server at git.lab.pcenicni.dev.
+# Rootless image: runs as git (UID/GID 1000), web on 3000, built-in SSH
+# server on 2222.
+#
+# Storage:
+#   /var/lib/gitea         NAS, NFS 192.168.50.105:/export/forgejo. The
+#                          whole Forgejo work dir: repositories
+#                          (git/repos), LFS (git/lfs), attachments,
+#                          avatars, packages, app.ini (custom/conf) and the
+#                          SSH host keys. Root squash on the NAS: the
+#                          share's folder must be owned by 1000:1000
+#                          (kubelet cannot chown it).
+#   /var/lib/forgejo-local local-path PVC (pvc.yaml): job queues (LevelDB).
+#   PostgreSQL             postgres.yaml, local-path.
+# The issue search uses the database (ISSUE_INDEXER_TYPE=db), so there is
+# no Bleve index on NFS either.
+#
+# Config: the image writes app.ini from its template on first start, then
+# applies every GITEA__<section>__<KEY> environment variable on each start
+# (environment-to-ini), so the env below wins over app.ini. Forgejo
+# generates INTERNAL_TOKEN and the JWT secrets itself and saves them in
+# app.ini; SECRET_KEY must be given (an empty one falls back to a
+# well-known default).
+#
+# Sign-in: authentik only (OIDC source "authentik", created or updated by
+# the init container on every start). New users are created on first
+# sign-in; the authentik group "Forgejo Admins" makes a user a Forgejo
+# site admin. authentik lets only Lab Admins in (blueprint in
+# ../../values/authentik-values.yaml).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: forgejo
+  labels:
+    app.kubernetes.io/name: forgejo
+spec:
+  replicas: 1
+  # One writer only: the queues PVC is ReadWriteOnce and Forgejo does not
+  # support two instances on the same data.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: forgejo
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: forgejo
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        # Applies to the local-path PVC only; NFS ignores it.
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Writes app.ini, migrates the database, then creates the
+        # "authentik" OIDC source (or updates it, so a changed client
+        # secret is picked up). The auto-discover URL is only read when
+        # Forgejo starts, so this works before authentik has the provider.
+        - name: setup
+          image: code.forgejo.org/forgejo/forgejo:17.0.2-rootless@sha256:39362ab93a94c0c9b8b330d2a877ddbb3f02fa8c0cba1b8d686d437b39f36a04
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -euo pipefail
+              /usr/local/bin/docker-setup.sh
+              forgejo -c "$GITEA_APP_INI" migrate
+              args=(
+                --name authentik
+                --provider openidConnect
+                --key "$OIDC_CLIENT_ID"
+                --secret "$OIDC_CLIENT_SECRET"
+                --auto-discover-url https://auth.lab.pcenicni.dev/application/o/forgejo/.well-known/openid-configuration
+                --scopes openid --scopes email --scopes profile
+                --group-claim-name groups
+                --admin-group "Forgejo Admins"
+                --skip-local-2fa
+              )
+              id=$(forgejo -c "$GITEA_APP_INI" admin auth list | awk '$2 == "authentik" {print $1}')
+              if [ -n "$id" ]; then
+                forgejo -c "$GITEA_APP_INI" admin auth update-oauth --id "$id" "${args[@]}"
+                echo "updated OIDC source authentik (id $id)"
+              else
+                forgejo -c "$GITEA_APP_INI" admin auth add-oauth "${args[@]}"
+                echo "created OIDC source authentik"
+              fi
+          envFrom:
+            - configMapRef:
+                name: forgejo-env
+          env:
+            - name: GITEA__database__PASSWD
+              valueFrom: {secretKeyRef: {name: forgejo, key: POSTGRES_PASSWORD}}
+            - name: GITEA__security__SECRET_KEY
+              valueFrom: {secretKeyRef: {name: forgejo, key: SECRET_KEY}}
+            - name: OIDC_CLIENT_ID
+              valueFrom: {secretKeyRef: {name: forgejo, key: OIDC_CLIENT_ID}}
+            - name: OIDC_CLIENT_SECRET
+              valueFrom: {secretKeyRef: {name: forgejo, key: OIDC_CLIENT_SECRET}}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/gitea
+            - name: local
+              mountPath: /var/lib/forgejo-local
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      containers:
+        - name: forgejo
+          image: code.forgejo.org/forgejo/forgejo:17.0.2-rootless@sha256:39362ab93a94c0c9b8b330d2a877ddbb3f02fa8c0cba1b8d686d437b39f36a04
+          envFrom:
+            - configMapRef:
+                name: forgejo-env
+          env:
+            - name: GITEA__database__PASSWD
+              valueFrom: {secretKeyRef: {name: forgejo, key: POSTGRES_PASSWORD}}
+            - name: GITEA__security__SECRET_KEY
+              valueFrom: {secretKeyRef: {name: forgejo, key: SECRET_KEY}}
+            - name: OIDC_CLIENT_ID
+              valueFrom: {secretKeyRef: {name: forgejo, key: OIDC_CLIENT_ID}}
+            - name: OIDC_CLIENT_SECRET
+              valueFrom: {secretKeyRef: {name: forgejo, key: OIDC_CLIENT_SECRET}}
+          ports:
+            - name: http
+              containerPort: 3000
+            - name: ssh
+              containerPort: 2222
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/gitea
+            - name: local
+              mountPath: /var/lib/forgejo-local
+            - name: tmp
+              mountPath: /tmp
+          startupProbe:
+            httpGet:
+              path: /api/healthz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /api/healthz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/healthz
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: data
+          nfs:
+            server: 192.168.50.105
+            path: /export/forgejo
+        - name: local
+          persistentVolumeClaim:
+            claimName: forgejo-local
+        - name: tmp
+          emptyDir: {}
+---
+# Non-secret settings, applied to app.ini on every start (see the header).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: forgejo-env
+  labels:
+    app.kubernetes.io/name: forgejo
+data:
+  GITEA__server__DOMAIN: git.lab.pcenicni.dev
+  GITEA__server__ROOT_URL: https://git.lab.pcenicni.dev/
+  GITEA__server__HTTP_PORT: "3000"
+  GITEA__server__SSH_DOMAIN: git.lab.pcenicni.dev
+  # Clone URLs show port 22 (Traefik); the server listens on 2222.
+  GITEA__server__SSH_PORT: "22"
+  GITEA__server__SSH_LISTEN_PORT: "2222"
+  GITEA__server__START_SSH_SERVER: "true"
+  GITEA__server__LFS_START_SERVER: "true"
+  # No Gravatar or other CDNs.
+  GITEA__server__OFFLINE_MODE: "true"
+  GITEA__database__DB_TYPE: postgres
+  GITEA__database__HOST: forgejo-postgres:5432
+  GITEA__database__NAME: forgejo
+  GITEA__database__USER: forgejo
+  GITEA__security__INSTALL_LOCK: "true"
+  # Accounts come from authentik only: no sign-up form, no OpenID.
+  GITEA__service__DISABLE_REGISTRATION: "false"
+  GITEA__service__ALLOW_ONLY_EXTERNAL_REGISTRATION: "true"
+  GITEA__service__SHOW_REGISTRATION_BUTTON: "false"
+  GITEA__service__REQUIRE_SIGNIN_VIEW: "true"
+  GITEA__service__DEFAULT_KEEP_EMAIL_PRIVATE: "true"
+  GITEA__service__ENABLE_NOTIFY_MAIL: "false"
+  GITEA__openid__ENABLE_OPENID_SIGNIN: "false"
+  GITEA__openid__ENABLE_OPENID_SIGNUP: "false"
+  GITEA__oauth2_client__ENABLE_AUTO_REGISTRATION: "true"
+  GITEA__oauth2_client__USERNAME: preferred_username
+  GITEA__oauth2_client__ACCOUNT_LINKING: auto
+  GITEA__oauth2_client__UPDATE_AVATAR: "false"
+  GITEA__repository__DEFAULT_PRIVATE: private
+  GITEA__mailer__ENABLED: "false"
+  GITEA__session__PROVIDER: db
+  GITEA__indexer__ISSUE_INDEXER_TYPE: db
+  GITEA__queue__TYPE: level
+  GITEA__queue__DATADIR: /var/lib/forgejo-local/queues/common
+  GITEA__log__MODE: console
+  GITEA__log__LEVEL: Info
+  # "." in a section name is written _0X2E_ (environment-to-ini).
+  GITEA__cron_0X2E_update_checker__ENABLED: "false"

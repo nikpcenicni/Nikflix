@@ -1,0 +1,100 @@
+# Forgejo's own PostgreSQL (users, issues, pull requests, settings). On a
+# local-path volume, not the NAS: PostgreSQL on NFS risks corruption. One
+# replica. The password is POSTGRES_PASSWORD in the forgejo Secret
+# (../secrets/forgejo.yaml); it is used only when the volume is empty.
+#
+# PostgreSQL 18 layout: the volume is /var/lib/postgresql and the data is
+# in its 18/docker folder (the image's default PGDATA), so a later major
+# upgrade can put 19/docker next to it.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: forgejo-postgres
+  labels:
+    app.kubernetes.io/name: forgejo-postgres
+spec:
+  serviceName: forgejo-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: forgejo-postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: forgejo-postgres
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: docker.io/library/postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+          env:
+            - name: POSTGRES_USER
+              value: forgejo
+            - name: POSTGRES_DB
+              value: forgejo
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: forgejo, key: POSTGRES_PASSWORD}}
+            - name: PGDATA
+              value: /var/lib/postgresql/18/docker
+          ports:
+            - name: postgres
+              containerPort: 5432
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql
+            - name: run
+              mountPath: /var/run/postgresql
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "forgejo", "-d", "forgejo"]
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "forgejo", "-d", "forgejo"]
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 25m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: run
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          app.kubernetes.io/name: forgejo-postgres
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-path
+        resources:
+          requests:
+            storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: forgejo-postgres
+  labels:
+    app.kubernetes.io/name: forgejo-postgres
+spec:
+  selector:
+    app.kubernetes.io/name: forgejo-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres

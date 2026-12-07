@@ -79,6 +79,7 @@ Jellyfin runs on the Mac Mini, outside the cluster.
 |---|---|---|---|---|
 | homepage | `homepage` | Admin dashboard | `dash.` | forward-auth |
 | vikunja | `vikunja` | Task manager | `vikunja.` | OIDC |
+| forgejo | `forgejo` | Git server; own PostgreSQL. Repositories, LFS and attachments on the NAS (NFS `/export/forgejo`). Git over SSH on `git.lab.pcenicni.dev:22` (Traefik) | `git.` | OIDC (Lab Admins) |
 | gotify | `gotify` | Push notifications for alerts, approvals and users, the gotify-bridge setup page, and iGotify for iPhones | `gotify.`, public `notify.nikflix.ca`, `inotify.nikflix.ca` | OIDC |
 | helpdesk | `helpdesk` | Frappe Helpdesk (chart `erpnext` + `ghcr.io/frappe/helpdesk`), own MariaDB + Valkey | `helpdesk.`, public `help.nikflix.ca` | OIDC only |
 | helpdesk-directory-sync | `helpdesk` | CronJob: copies authentik accounts and family groups into the Help Desk request forms | - | - |

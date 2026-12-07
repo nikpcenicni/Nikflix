@@ -1,0 +1,33 @@
+# Forgejo - self-hosted Git server at git.lab.pcenicni.dev
+# (../manifests/forgejo/). LAN only. Sign-in with authentik (Lab Admins);
+# Git over SSH on git.lab.pcenicni.dev:22 through Traefik's `ssh`
+# entrypoint (../values/traefik-values.yaml).
+#
+# Repositories, LFS objects, attachments, app.ini and the SSH host keys are
+# on the NAS (NFS 192.168.50.105:/export/forgejo). PostgreSQL and the job
+# queues are on local-path volumes - databases do not belong on NFS.
+#
+# Needs the forgejo SopsSecrets (../manifests/secrets/forgejo.yaml); pods
+# wait in CreateContainerConfigError until they exist. The authentik
+# blueprint (../values/authentik-values.yaml) holds the "Forgejo" OIDC
+# application.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: forgejo
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/nikpcenicni/Nikflix.git
+    targetRevision: main
+    path: argocd/dev/manifests/forgejo
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: forgejo
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
