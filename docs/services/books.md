@@ -1,8 +1,8 @@
 # Books (BookOrbit)
 
-<p class="lead">How the Books service runs: BookOrbit, its read-only NAS
-library, the authentik sign-in, and the first-time setup that is done in
-BookOrbit's own UI. For admins.</p>
+<p class="lead">How the Books service runs: BookOrbit, its NAS library,
+book requests, the authentik sign-in, and the first-time setup that is
+done in BookOrbit's own UI. For admins.</p>
 
 Users' guide: the Help Desk article *Reading books and listening to audiobooks* (Help Desk knowledge base, signed-in users only).
 
@@ -15,8 +15,9 @@ flowchart LR
   NPM --> T["Traefik"] --> B["BookOrbit"]
   B --> DB[("PostgreSQL + pgvector")]
   B --> D[("/data: covers, cache<br/>local-path")]
-  B -->|"read-only NFS"| NAS["NAS media/books"]
+  B -->|"NFS"| NAS["NAS media/books"]
   B -->|"OIDC"| AK["authentik (auth.nikflix.ca)"]
+  B -->|"book requests"| SRC["Anna's Archive, LibGen,<br/>Gutenberg, LibriVox"]
 ```
 
 - **BookOrbit** runs in the `bookorbit` namespace with its own PostgreSQL
@@ -25,10 +26,16 @@ flowchart LR
 - **Address:** `books.nikflix.ca`, public, through Nginx Proxy Manager.
   It replaces the legacy `books.pcenicni.ca`.
 - **Library:** the NAS folder `media/books`
-  (`192.168.50.105:/export/media/books`), mounted **read-only** at
-  `/books`. BookOrbit supports a network library only when it is
-  read-only. Thus, metadata and cover changes stay in BookOrbit's
-  database. BookOrbit does not write them into the files.
+  (`192.168.50.105:/export/media/books`), mounted **read-write** at
+  `/books`. Book requests must copy new files into the library, and
+  BookOrbit does not import into a read-only library. File writes and
+  renames are off. Thus, BookOrbit adds new files but does not change
+  the files that are there. Metadata and cover changes stay in
+  BookOrbit's database.
+- **Caution:** upstream supports only read-only network libraries
+  (`docs/STORAGE.md`). The legacy app used the same writable NFS library
+  without problems. If imports start to fail with NFS errors (for
+  example `ESTALE`, error -116), look at the NAS export first.
 - **App data:** `/data` (covers, thumbnails) on a 5 Gi `local-path`
   volume. PostgreSQL has its own 5 Gi volume.
 - **Secrets:** `argocd/dev/manifests/secrets/bookorbit.yaml`. It holds
@@ -65,15 +72,17 @@ was copied into the cluster:
   now `BOOKORBIT_ADMIN_PASSWORD` in
   `argocd/dev/manifests/secrets/bookorbit.yaml`. Keep it as the way in if
   authentik is not available. Do not set `DISABLE_LOCAL_AUTH`.
-- **Library** `books` (folder `/books`): **Read-only library** on, file
-  writes and renames off, because the NAS is mounted read-only here.
+- **Library** `books` (folder `/books`): file writes and renames off.
+  **Read-only library** was on from 2026-12-05 to 2026-12-06. It
+  stopped book requests (see [Book requests](#book-requests)).
 - **Sign-in:** the legacy provider (the old `auth.pcenicni.ca`) was
   deleted. The users who had signed in with it are linked to the
   **Nikflix** provider with the subject that authentik sends them
   (`hashed_user_id`), so they keep their accounts. `admin` has no OIDC
   link.
 - **Not copied:** the Book Dock folder (`/mnt/media/bookdrop` on the
-  legacy VM). The cluster has no Book Dock.
+  legacy VM). In the cluster, the Book Dock is `/data/book-dock` on the
+  app data volume.
 
 The legacy container is stopped (restart policy `no`), not deleted. Its
 volumes `bookorbit-data` and `bookorbit-postgres-data` stay on the VM as
@@ -114,8 +123,41 @@ Set by hand, the same as the other
   redirects it (302, path kept) to `https://books.nikflix.ca`
   (`argocd/dev/manifests/ingress-apps/legacy-redirects.yaml`).
 
-Not set up: BookOrbit's own book requests (Shelfmark served them for the
-legacy app). See [Legacy names](../reference/networking.md#legacy-names).
+Shelfmark (`shelfmark.pcenicni.ca`) is not used. BookOrbit's own book
+requests replace it. See [Legacy names](../reference/networking.md#legacy-names).
+
+## Book requests
+
+Users request books in BookOrbit. BookOrbit searches its sources
+(**Settings → Requests**), downloads the file itself (no download
+client), and imports it:
+
+1. The file downloads to `/data/request-downloads/<key>/`.
+2. BookOrbit links it into the Book Dock (`/data/book-dock`). Both are
+   on the same volume, so the link is a hardlink.
+3. Book Dock auto-finalize (threshold 75, library `books`, folder
+   `/books`) copies it into the NAS library.
+
+The library must not be read-only. If it is, step 3 fails and the
+request stays in **needs review** or **failed**.
+
+The library is writable, so its watcher uses inotify. Inotify does not
+see files that other hosts put on the NAS. Thus, the library also has a
+scheduled scan (`0 */6 * * *`, every 6 hours).
+
+### Sources
+
+| Source | Plugin | Notes |
+|---|---|---|
+| Anna's Archive | `bookorbit-annas-archive-plugin` (community, [Evan-2007/bookorbit-annas-archive-plugin](https://github.com/Evan-2007/bookorbit-annas-archive-plugin)) | Needs an Anna's Archive account key. With a member (donator) key it searches all of Anna's Archive and downloads through the fast download API. With a free key it searches and downloads from LibGen only. Base URL `https://annas-archive.gl` (`.org` does not resolve). |
+| Library Genesis | `libgen` ([orbit-plugins/bookorbit-plugins-extra](https://github.com/orbit-plugins/bookorbit-plugins-extra)) | No account. Base URL `https://libgen.li`. |
+| Project Gutenberg, LibriVox | `project-gutenberg`, `librivox` ([orbit-plugins/bookorbit-open-plugins](https://github.com/orbit-plugins/bookorbit-open-plugins)) | Public domain. |
+
+Plugins are single `index.mjs` files in `/data/plugins/indexers/<type>/`
+on the app data volume, not in git. A plugin runs inside the BookOrbit
+process, with access to the database and the encryption keys. Read a
+plugin before you install or update it. The Anna's Archive account key
+is a BookOrbit setting, encrypted with `BOOK_REQUEST_ENCRYPTION_KEY`.
 
 ## Network
 
@@ -125,8 +167,8 @@ The `bookorbit` NetworkPolicies
 - in: Traefik to BookOrbit (port 3000), and BookOrbit to PostgreSQL;
 - out: Nginx Proxy Manager `192.168.60.20:443` (authentik, and the
   legacy app for a migration), HTTPS on the internet (metadata
-  providers, Hardcover and StoryGraph sync), and SMTP 587
-  (Send-to-Kindle).
+  providers, Hardcover and StoryGraph sync, book request sources), and
+  SMTP 587 (Send-to-Kindle).
 
 The node mounts the NFS library, not the pod. Thus, no rule is necessary
 for the NAS.
