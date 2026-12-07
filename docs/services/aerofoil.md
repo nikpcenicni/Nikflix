@@ -50,7 +50,7 @@ NAS every 6 hours.
 
 | Path in the pod | Where | Contents |
 |---|---|---|
-| `/games` | NAS, NFS `192.168.50.105:/export/media/games` | The game library: one folder for each title at the top (290 files, about 310 GB), mods in `roms/switch`. The same folder as the legacy app |
+| `/games` | NAS, NFS `192.168.50.105:/export/media/games/roms/switch` | The Switch library: one folder for each title (290 files, about 310 GB), next to mods, cheats and save data. Only `roms/switch`: Aerofoil serves Switch files only, so it cannot see or change `roms/wii` and `bios` |
 | `/app/data/saves` | NAS, `media/aerofoil/saves` | Save sync |
 | `/app/data/tmp` | NAS, `media/aerofoil/tmp` | Web uploads. A game of many GB goes here before it goes into the library, so it never fills the node |
 | `/app/conversion-tmp` | NAS, `media/aerofoil/conversion-tmp` | Staging for NSP/NSZ conversion. Not used today: the setting `library.conversion_staging_dir` is empty, so conversion writes next to the source file |
@@ -112,7 +112,7 @@ Manager, so one user with a bad password could lock out all users.
 
 `library.auto_maintenance` is on. Every 12 hours (and at each start)
 Aerofoil moves each game file it recognises into the naming templates at
-the top of `/games`, and deletes old updates (`maintenance_delete_updates`):
+the top of `/games` (`media/games/roms/switch` on the NAS), and deletes old updates (`maintenance_delete_updates`):
 
 - `<Title> [<title id>]/Base/` for the base game
 - `<Title> [<title id>]/Updates/v<version>/` for updates
@@ -123,8 +123,13 @@ the top of `/games`, and deletes old updates (`maintenance_delete_updates`):
 `root:users` (`2755`) and every move failed with "Permission denied", on
 the legacy app too.
 
-The first run (2026-12-07) sorted the library: 84 title folders at the top
-of `/games`. The library went from 391 to 290 files (314 GB to 308 GB).
+The first run (2026-12-07) sorted the library: 83 title folders. At that
+time `/games` was all of `media/games`, so the folders went to its top,
+and the run deleted the empty `bios` folder (maintenance deletes empty
+folders in the library). The same day the 83 folders were moved into
+`roms/switch` (app stopped; the paths in the pod stayed the same, so the
+database did not change), `/games` became `roms/switch` only, and `bios`
+was made again. The library went from 391 to 290 files (314 GB to 308 GB).
 The 101 files that went were second copies of a DLC or game that stays in
 the library at the same version, for example the same DLC as NSP and as
 NSZ. No title or version was lost (compared with the backup from before
@@ -132,10 +137,11 @@ the run). During the run, one library scan stopped with
 `UNIQUE constraint failed: files.filepath`, because the files moved under
 it. After the run the database and the disk agree.
 
-`roms/switch` now holds only what Aerofoil does not serve: mods
-(`atmosphere/contents/...`, for example the Jackbox and Kirby translation
-mods), cheats and save data, about 34 GB. `roms/wii` and `bios` are not
-touched.
+Next to the title folders, `roms/switch` also holds what Aerofoil does not
+serve: mods (`atmosphere/contents/...`, for example the Jackbox and Kirby
+translation mods), cheats and save data, about 34 GB. Aerofoil leaves
+them where they are. Do not keep empty folders in `roms/switch`:
+maintenance deletes them.
 
 ## Data from the legacy app
 
