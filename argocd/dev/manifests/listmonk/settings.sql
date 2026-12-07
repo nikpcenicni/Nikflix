@@ -123,4 +123,9 @@ ON CONFLICT (username) DO UPDATE SET
     status = 'enabled',
     updated_at = NOW();
 
+-- No public lists: the public subscription page is off (above), and
+-- listmonk's sample "Opt-in list" would still be listed at
+-- /api/public/lists. Lists from the authentik sync are private.
+UPDATE lists SET type = 'private' WHERE type = 'public';
+
 COMMIT;

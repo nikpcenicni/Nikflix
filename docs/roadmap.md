@@ -142,6 +142,9 @@ that access.
 | Rotate the Jellyfin LDAP bind password (it was shown in a chat session), then update it in the Jellyfin LDAP plugin | Repo, Jellyfin admin | [Jellyfin LDAP](services/identity.md#jellyfin-ldap) |
 | Delete the Pangolin `*.pcenicni.dev` wildcard CNAME. A dangling wildcard allows a subdomain takeover | Cloudflare | [Port map: open items](reference/port-map.md#open-items) |
 | Ask GitHub Support to purge the cached refs of pull requests #125 and #126 (they held user names that were removed from the history) | GitHub Support | [authentik user migration](operations/authentik-user-migration.md) |
+| **Public sign-up still open on legacy apps** (checked 2026-12-07). Komodo (`komodo.pcenicni.ca`): `registration_disabled` is false with local login on; set `KOMODO_DISABLE_USER_REGISTRATION=true` on `monitor` and check for unknown users. AdventureLog (`adventure.pcenicni.ca`): set `DISABLE_REGISTRATION=True` on its backend and check for unknown users. Or disable the NPM hosts (13, 10, 11) if they are not needed from outside | `monitor`, AdventureLog host, or Nginx Proxy Manager | [Legacy names](reference/networking.md#legacy-names) |
+| The legacy authentik (`auth.pcenicni.ca`) shows a sign-up link (flow `enrollment`). It answers *access denied* today; remove the enrollment flow from its identification stage, or retire `auth1` | Legacy authentik admin | [After the migration](operations/authentik-user-migration.md#after-the-migration) |
+| Bambuddy (`bambuddy.pcenicni.ca`) is public with its authentication service failing (HTTP 500/503). Disable NPM host 6 or fix it | Nginx Proxy Manager | [Legacy names](reference/networking.md#legacy-names) |
 
 ### 2. Retire the legacy stack
 

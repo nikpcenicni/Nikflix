@@ -131,6 +131,14 @@ in its database, not in git):
 | Auto-provision | On. Local linking **off**: a new authentik user gets a new account, and nobody can take over a local account (such as `admin`) by username |
 | Permissions of new users | Download, Kobo sync, KOReader sync, OPDS, Hardcover, Readwise and StoryGraph sync, send by email, notifications, request books, auto-approve requests (added 2026-12-07) |
 
+**Self-registration off** (app setting `allow_registration` = `false`,
+Settings → Authentication). Accounts come only from authentik (OIDC
+auto-provision above). It was on until 2026-12-07, so anyone on the
+internet could make an account at `books.nikflix.ca`; the audit log had
+no `auth.register` entries, so nobody did. Check it after a restore:
+`curl -s https://books.nikflix.ca/api/v1/auth/setup-status` must show
+`"allowRegistration":false`.
+
 **No group mappings.** In BookOrbit 3.12, one group can map to only one
 permission (unique index on provider + group), so a mapping cannot make
 an admin. To make an admin: the person signs in with **Nikflix** one
