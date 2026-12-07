@@ -29,9 +29,8 @@
 # when the file is missing. The legacy key is in that file, so API keys
 # made on the legacy server keep working (their old hash uses SECRET_KEY).
 #
-# replicas: 0 until the legacy data is copied in (docs/operations/
-# legacy-migration.md, "How each move was done"): on an empty database the
-# first start would create a new superuser and download the world data.
+# The legacy database, media and SECRET_KEY were copied in on 2026-12-07
+# (docs/services/adventurelog.md, "Data from the legacy app").
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -39,7 +38,7 @@ metadata:
   labels:
     app.kubernetes.io/name: adventurelog
 spec:
-  replicas: 0
+  replicas: 1
   strategy:
     type: Recreate  # media volume is ReadWriteOnce
   selector:
