@@ -33,7 +33,21 @@
 #                        NSP/NSZ conversion when it is turned on in the
 #                        settings (off today: conversion writes next to the
 #                        source file in the library).
+#   /data/torrents       NAS, NFS /export/torrents - qBittorrent's
+#                        downloads, at the same path as in qBittorrent, so
+#                        the paths it reports exist here as-is. Category
+#                        aerofoil saves to /data/torrents/aerofoil.
+#   /data/usenet         NAS, NFS /export/usenet - SABnzbd's downloads, the
+#                        same way (complete/aerofoil).
+#                        Both read-write: Aerofoil moves the finished game
+#                        or update into the library and removes the rest.
 # The media/aerofoil folders belong to 1004:1004.
+#
+# Downloads (settings.yaml downloads.*, set in the web UI): Prowlarr
+# http://prowlarr.media.svc.cluster.local:9696, qBittorrent
+# http://qbittorrent.media.svc.cluster.local:8080 (no login: it trusts the
+# pod network), SABnzbd http://sabnzbd.media.svc.cluster.local:8080 (API
+# key), category aerofoil in both. See docs/services/aerofoil.md.
 #
 # The legacy database, settings, keys, TitleDB cache and saves were copied
 # in on 2026-12-07 (docs/services/aerofoil.md, "Data from the legacy app").
@@ -98,6 +112,10 @@ spec:
               subPath: conversion-tmp
             - name: games
               mountPath: /games
+            - name: torrents
+              mountPath: /data/torrents
+            - name: usenet
+              mountPath: /data/usenet
           # The first start after an upgrade runs the database migrations
           # and can rebuild the TitleDB indexes; that takes minutes.
           startupProbe:
@@ -144,3 +162,11 @@ spec:
           nfs:
             server: 192.168.50.105
             path: /export/media/games
+        - name: torrents
+          nfs:
+            server: 192.168.50.105
+            path: /export/torrents
+        - name: usenet
+          nfs:
+            server: 192.168.50.105
+            path: /export/usenet

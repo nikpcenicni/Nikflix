@@ -2,11 +2,11 @@
 # allow:
 #   in:  Traefik (shop.nikflix.ca) to Aerofoil (8465)
 #   out: HTTPS on the internet (TitleDB updates from GitHub, game icons and
-#        banners, the GeoIP database)
+#        banners, the GeoIP database); Prowlarr (9696), qBittorrent and
+#        SABnzbd (8080) in the media namespace, for title requests and
+#        update downloads (the other side: allow-aerofoil-requests in
+#        media.yaml)
 # aerofoil-backup needs no network: the node mounts the NAS (NFS).
-# The download automation (Prowlarr, qBittorrent, SABnzbd) is off in
-# Aerofoil's settings; add egress to the media namespace before it is
-# turned on.
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -69,3 +69,35 @@ spec:
             except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
       ports:
         - {port: 443, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-aerofoil-media-egress
+  namespace: aerofoil
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: aerofoil
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: media
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prowlarr
+      ports:
+        - {port: 9696, protocol: TCP}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: media
+          podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [qbittorrent, sabnzbd]
+      ports:
+        - {port: 8080, protocol: TCP}
