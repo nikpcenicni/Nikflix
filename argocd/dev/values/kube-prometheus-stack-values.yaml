@@ -15,12 +15,15 @@ prometheus:
       runAsUser: 0
       runAsNonRoot: false
       fsGroup: 0
+    # 512Mi was OOM-killed on 2026-12-07 (about 470Mi right after the
+    # restart): more scrape targets than when the limit was set (Jellyfin
+    # metrics, SLA probes, the new apps).
     resources:
       requests:
         cpu: 100m
-        memory: 256Mi
+        memory: 768Mi
       limits:
-        memory: 512Mi
+        memory: 1536Mi
     storageSpec:
       volumeClaimTemplate:
         spec:

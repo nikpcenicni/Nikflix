@@ -24,14 +24,18 @@ controllers:
           repository: seerr/seerr
           tag: latest
         env:
+          # Node sizes its heap from the container limit (about half of it):
+          # with 512Mi, Seerr ran out of heap at about 250 MB and was
+          # restarted 4 times (2026-12-07). Explicit heap, under the limit.
+          NODE_OPTIONS: --max-old-space-size=768
           # Adjust to your local timezone.
           TZ: "Etc/UTC"
         resources:
           requests:
             cpu: 25m
-            memory: 128Mi
+            memory: 256Mi
           limits:
-            memory: 512Mi
+            memory: 1Gi
 
 service:
   main:
