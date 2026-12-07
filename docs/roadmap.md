@@ -39,7 +39,9 @@ Forgejo at `git.lab.pcenicni.dev` (LAN only, authentik sign-in only, Git
 over SSH on port 22) with its repositories on the NAS, on 2026-12-07.
 The Help Desk articles are now Markdown in the private repository
 `nikflix/helpdesk-articles`, published to the Help Desk every 5 minutes
-by the `helpdesk-kb-sync` CronJob. See
+by the `helpdesk-kb-sync` CronJob. The repositories from the two legacy
+Gitea servers (`192.168.50.203` and `.204`) were copied to the Forgejo org
+`legacy-gitea`, and both Gitea servers were removed. See
 [Help Desk: Where the articles live](services/help-desk.md#where-the-articles-live).
 </div>
 
@@ -151,7 +153,7 @@ What moved, and what still runs on each legacy host, is on
 | Watch Jellyfin logins for 1–2 weeks (users who changed their password on the legacy authentik after 2026-12-05 use the old one or reset it) | — | [After the migration](operations/authentik-user-migration.md#after-the-migration) |
 | Then stop the legacy authentik on `auth1` | `auth1` access | [After the migration](operations/authentik-user-migration.md#after-the-migration) |
 | Tell users the new Jellyfin address `https://nikflix.ca`, and that passkeys must be registered again. Drafted as the listmonk campaign *Server move and new sign-in (Dec 31 - Jan 2)*, with the other new addresses and the 2026-12-31 to 2027-01-02 downtime | listmonk | [Newsletter](services/newsletter.md) |
-| When `auth1` is retired, point the `auth.pcenicni.ca` NPM host (8) at Traefik (the redirect is ready). Decide on the legacy services with no cluster version (Gitea, AdventureLog, Bambuddy, Shelfmark, Aerofoil, Komodo), and delete the disabled NPM hosts | Nginx Proxy Manager | [Legacy names](reference/networking.md#legacy-names) |
+| When `auth1` is retired, point the `auth.pcenicni.ca` NPM host (8) at Traefik (the redirect is ready). Decide on the legacy services with no cluster version (AdventureLog, Bambuddy, Shelfmark, Aerofoil, Komodo), and delete the disabled NPM hosts and `gitea.pcenicni.ca` (15) | Nginx Proxy Manager | [Legacy names](reference/networking.md#legacy-names) |
 | After 30–60 days, remove the `jellyfin.pcenicni.ca` alias (check Nginx Proxy Manager logs first) | Nginx Proxy Manager | [Public cluster apps](reference/networking.md#public-cluster-apps-on-nikflixca) |
 | Later, delete the stopped legacy BookOrbit stack on `media-server` (`192.168.50.150`) and its volumes `bookorbit-data`, `bookorbit-postgres-data` | `media-server` VM | [Books](services/books.md#data-from-the-legacy-app) |
 | Later, delete the stopped legacy Rewindarr container and its Komodo stack on the arrs VM (its config stays in `/mnt/config/rewindarr`) | arrs VM | [Rewindarr](services/media-stack.md#rewindarr) |
