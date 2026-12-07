@@ -4,7 +4,7 @@
 book requests, the authentik sign-in, and the first-time setup that is
 done in BookOrbit's own UI. For admins.</p>
 
-Users' guide: the Help Desk article *Reading books and listening to audiobooks* (Help Desk knowledge base, signed-in users only).
+Users' guides (Help Desk knowledge base, signed-in users only): *Reading books and listening to audiobooks*, *Requesting a book*, and *Recommended e-reader set-up: KOReader with ZenOS, ZenPM and BookOrbit*.
 
 
 ## Architecture

@@ -88,7 +88,9 @@ The knowledge base holds every guide for users. Rules:
 | Watching with Jellyfin | Watching on Nikflix (Jellyfin) | Web and apps, old address, audio, subtitles, anime |
 | Watching with Jellyfin | Recommended Jellyfin apps | Apps for each device |
 | Watching with Jellyfin | Your watch stats and Rewind | `rewind.nikflix.ca`, sign-in, sharing |
-| Reading books | Reading books and listening to audiobooks | Books (`books.nikflix.ca`): sign-in, moved accounts from the old address, BookOrbit app, Kobo, KOReader, OPDS, Send to Kindle, missing books |
+| Reading books | Reading books and listening to audiobooks | Books (`books.nikflix.ca`): sign-in, moved accounts from the old address, BookOrbit app, Kobo, KOReader, OPDS, Send to Kindle, missing books; links to the two articles below |
+| Reading books | Requesting a book | *Requests* in Books, what each status means, no *Requests* in the menu (ask for access), failed or wrong book |
+| Reading books | Recommended e-reader set-up: KOReader with ZenOS, ZenPM and BookOrbit | Install KOReader, ZenOS, ZenPM; the KOReader login in Books; the BookOrbit plugin from ZenPM (or the preconfigured USB download) |
 | Requesting shows and movies | Requesting a show or movie | Seerr, approval, language rules, problems with a title |
 | Getting help | Getting help: opening a ticket | *What do you need?*, check the status page first, what to include, no sign-in |
 | Getting help | Is Nikflix down? Checking the status page | `status.nikflix.ca`: what green and red mean, when to open a ticket |
