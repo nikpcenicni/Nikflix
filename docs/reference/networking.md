@@ -777,14 +777,8 @@ without an enabled NPM host gets NPM's "Default Site" page.
 | `rewind.pcenicni.ca` (20) | Traefik | `rewind.nikflix.ca` | Redirect (302, path kept), `legacy-redirects.yaml` |
 | `auth.pcenicni.ca` (8) | Traefik | `auth.nikflix.ca` | Redirect (302, every path to the start page), `legacy-redirects.yaml` (NPM pointed at Traefik on 2026-12-07). The legacy authentik is no longer public |
 | `jellyfin.pcenicni.ca` (1) | Jellyfin, Mac mini | `nikflix.ca` | Alias, no redirect on purpose (Jellyfin apps do not follow redirects). Remove after 30-60 days |
-| `tracearr.pcenicni.ca` (16) | disabled | `tracearr.lab.pcenicni.dev` (LAN, admins) | Disabled. Delete the host |
-| `tube.pcenicni.ca` (5) | disabled (Tube Archivist, `media-server`) | none | Disabled. Delete the host |
-| `panel.pcenicni.ca` (3) | disabled (`192.168.50.47:8080`) | none | Disabled. Delete the host |
-| `komodo.pcenicni.ca` (13) | none (Komodo stopped 2026-12-07; 502) | ArgoCD (admins) | Retired. Delete the host |
-| `gitea.pcenicni.ca` (15) | none (Gitea removed 2026-12-07) | Forgejo, `git.lab.pcenicni.dev` (LAN only) | Retired: the repositories were copied to the Forgejo org `legacy-gitea`. Delete the host if it is still there |
 | `adventure.pcenicni.ca`, `adventure-api.pcenicni.ca` (10, 11) | Traefik | `adventure.nikflix.ca` | Redirect (302, path kept), `legacy-redirects.yaml` (set 2026-12-07) |
-| `bambuddy.pcenicni.ca` (6) | `192.168.50.130:8870` (3D printer) | none | Not in the cluster |
-| `shelfmark.pcenicni.ca` (14) | Shelfmark, arrs VM `192.168.50.120:8084` | BookOrbit's own book requests | Not in the cluster. Returns 502 on 2026-12-06 (Shelfmark is down) |
+| `bambuddy.pcenicni.ca` (6) | `192.168.50.130:8870` (3D printer) | none | Stays until Bambuddy moves to its own Pi. Its sign-in moves to the cluster authentik (application *Bambuddy*) |
 | `shop.pcenicni.ca` (17) | Traefik | `shop.nikflix.ca` | Redirect (302, path kept), `legacy-redirects.yaml` (set 2026-12-07). Tinfoil does not get past it: users must change the shop address |
 | `status.pcenicni.ca` (redirection host 1, Cloudflare-proxied) | NPM redirect | `status.nikflix.ca` (Gatus on the RackNerd VPS) | Redirect (302). The old target `192.168.20.16:8081` was down |
 
@@ -807,8 +801,9 @@ Gaps:
 - **Book requests:** Shelfmark served book downloads for the old Books.
   BookOrbit's own book requests replace it (see
   [Books](../services/books.md#book-requests)).
-- **Disabled hosts** (`tracearr`, `tube`, `panel`) still hold
-  certificates. Delete them.
+- **Deleted NPM hosts** (2026-12-07): `tracearr`, `tube`, `panel`,
+  `komodo`, `gitea`, `shelfmark`. Their names now fail the TLS handshake
+  (NPM has no certificate for them).
 - **Komodo stacks with nothing running** on `media-server`:
   `audiobookshelf`, `booklore`, `tubearchivist`, `meilisearch`.
 - **Tunnel:** `media-server` runs a Pangolin site (`newt-media`). No
