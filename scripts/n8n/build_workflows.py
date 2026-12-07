@@ -1649,6 +1649,19 @@ const message = (e) => {
   return typeof b === 'string' ? b : JSON.stringify(b);
 };
 
+// The status and body of a call, without throwing on 4xx/5xx. n8n 3.x's
+// request error no longer carries the response body, so a 400 "No books
+// matched the selection" (nothing to move) could not be told apart from a
+// real error, and every quiet run failed.
+const boRaw = async (method, path, body) => {
+  const r = await this.helpers.httpRequest({
+    method, url: `${$env.BOOKORBIT_URL}/api/v1/${path}`, body, json: true,
+    headers: { 'x-api-key': $env.BOOKORBIT_API_KEY },
+    returnFullResponse: true, ignoreHttpStatusErrors: true });
+  const text = typeof r.body === 'string' ? r.body : JSON.stringify(r.body || '');
+  return { code: Number(r.statusCode || 0), body: r.body, text };
+};
+
 const libs = await bo('GET', 'libraries');
 const list = Array.isArray(libs) ? libs : (libs.items || libs.data || []);
 const lib = (name) => {
@@ -1682,17 +1695,14 @@ const moved = [], held = [], failed = [], waiting = [];
 for (const step of STEPS) {
   const label = `${step.from.name} -> ${step.to.name}`;
   const target = { targetLibraryId: step.to.id, targetFolderId: step.to.folderId };
-  let plan;
-  try {
-    plan = await bo('POST', 'books/move/preview',
-      { selection: { query: { libraryId: step.from.id, filter: step.filter } }, ...target });
-  } catch (e) {
-    // 400 "No books matched the selection": nothing to do for this step.
-    if (status(e) === 400 && /no books matched/i.test(message(e))) continue;
-    // 409: a scan or another move is running in the library. Try next time.
-    if (status(e) === 409) { waiting.push(`${label}: ${message(e)}`); continue; }
-    throw e;
-  }
+  const pv = await boRaw('POST', 'books/move/preview',
+    { selection: { query: { libraryId: step.from.id, filter: step.filter } }, ...target });
+  // 400 "No books matched the selection": nothing to do for this step.
+  if (pv.code === 400 && /no books matched/i.test(pv.text)) continue;
+  // 409: a scan or another move is running in the library. Try next time.
+  if (pv.code === 409) { waiting.push(`${label}: ${pv.text.slice(0, 200)}`); continue; }
+  if (pv.code < 200 || pv.code >= 300) throw new Error(`Move preview ${label}: HTTP ${pv.code} ${pv.text.slice(0, 300)}`);
+  const plan = pv.body || {};
   for (const b of [...(plan.collisions || []), ...(plan.ineligible || [])]) {
     held.push(`${label}: ${b.title || `book ${b.bookId}`} (${b.reason || 'same file name already there'})`);
   }
@@ -1700,18 +1710,16 @@ for (const step of STEPS) {
   if (!ready.length) continue;
   // The move answers with server-sent events; the last one is the summary
   // ({ done: true, succeeded, failed, ... }).
-  let text;
-  try {
-    text = await this.helpers.httpRequest({
-      method: 'POST', url: `${$env.BOOKORBIT_URL}/api/v1/books/move`, json: false,
-      headers: { 'x-api-key': $env.BOOKORBIT_API_KEY, 'content-type': 'application/json' },
-      body: JSON.stringify({ selection: { bookIds: ready.map((b) => b.bookId) }, ...target,
-        collisionPolicy: 'skip' }),
-    });
-  } catch (e) {
-    if (status(e) === 409) { waiting.push(`${label}: ${message(e)}`); continue; }
-    throw e;
-  }
+  const mv = await this.helpers.httpRequest({
+    method: 'POST', url: `${$env.BOOKORBIT_URL}/api/v1/books/move`, json: false,
+    headers: { 'x-api-key': $env.BOOKORBIT_API_KEY, 'content-type': 'application/json' },
+    body: JSON.stringify({ selection: { bookIds: ready.map((b) => b.bookId) }, ...target,
+      collisionPolicy: 'skip' }),
+    returnFullResponse: true, ignoreHttpStatusErrors: true,
+  });
+  if (Number(mv.statusCode) === 409) { waiting.push(`${label}: ${String(mv.body).slice(0, 200)}`); continue; }
+  if (Number(mv.statusCode) < 200 || Number(mv.statusCode) >= 300) throw new Error(`Move ${label}: HTTP ${mv.statusCode} ${String(mv.body).slice(0, 300)}`);
+  const text = mv.body;
   const events = String(text).split('\n').filter((l) => l.startsWith('data: '))
     .map((l) => { try { return JSON.parse(l.slice(6)); } catch { return {}; } });
   const done = events.reverse().find((ev) => ev.done) || {};
@@ -2131,7 +2139,7 @@ def main():
         {"id": "error-trigger", "name": "Error", "type": "n8n-nodes-base.errorTrigger",
          "typeVersion": 1, "position": [0, 0], "parameters": {}},
         {**code("Notify", ERROR_JS, 220), "parameters": {"jsCode": ERROR_JS.strip() + "\n"}},
-    ], active=False, error_workflow=False)
+    ], active=True, error_workflow=False)  # n8n 3.x runs only published error workflows
     tickets = workflow("nfNotifyTicket01", "Notify: Help Desk ticket updates", [
         webhook("helpdesk-ticket-update", "7c1d3a52-0e8b-4d4f-9a61-5b2f0c9e1a05"),
         code("Notify the requester", TICKET_NOTIFY, 220),

@@ -1,7 +1,7 @@
 {
   "id": "nfErrorAlert0001",
   "name": "Alert: workflow failed",
-  "active": false,
+  "active": true,
   "nodes": [
     {
       "id": "error-trigger",
