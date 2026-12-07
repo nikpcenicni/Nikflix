@@ -140,6 +140,18 @@ spec:
       ports:
         - port: 3000
           protocol: TCP
+    # "Helpdesk: Access to an app" creates Switch shop accounts
+    # (allow-n8n-ingress in aerofoil.yaml is the other side).
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: aerofoil
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: aerofoil
+      ports:
+        - port: 8465
+          protocol: TCP
 ---
 # HTTPS to en.wikipedia.org only (a Cilium FQDN rule, so no other internet
 # host): "Media: route and approve requests" reads Wikipedia's list of

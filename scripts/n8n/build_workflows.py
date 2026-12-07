@@ -626,6 +626,45 @@ REQUEST_DESCRIPTION = (
     " $json.description ? `Note: ${$json.description}` : '', '', $json.effect].join('\\n') }}"
 )
 
+# Switch shop (Aerofoil) accounts, for app groups with the attribute
+# self_service_provision: aerofoil (authentik group "Switch Shop Users").
+# Aerofoil has no API keys: sign in at /login as n8n-automation
+# (../secrets/n8n-aerofoil.yaml) and use the session cookie. A random
+# password goes only into the reply to the requester.
+AEROFOIL_JS = r"""
+const AF = $env.AEROFOIL_URL;
+const afLogin = async () => {
+  const res = await this.helpers.httpRequest({
+    method: 'POST', url: `${AF}/login`,
+    body: `user=${encodeURIComponent($env.AEROFOIL_USER)}&password=${encodeURIComponent($env.AEROFOIL_PASSWORD)}`,
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    returnFullResponse: true, disableFollowRedirect: true, ignoreHttpStatusErrors: true,
+  });
+  const loc = String((res.headers || {}).location || '');
+  const cookies = [].concat((res.headers || {})['set-cookie'] || []);
+  const session = cookies.map((c) => String(c).split(';')[0]).find((c) => c.startsWith('session='));
+  if (!session || /\/login/.test(loc)) throw new Error(`Aerofoil refused the n8n-automation login (status ${res.statusCode}, to ${loc || '-'})`);
+  return session;
+};
+const af = (cookie, method, path, body) => this.helpers.httpRequest({
+  method, url: `${AF}${path}`, body, json: true, headers: { Cookie: cookie },
+});
+const afUsers = async (cookie) => {
+  const list = await af(cookie, 'GET', '/api/users');
+  if (!Array.isArray(list)) throw new Error('Aerofoil /api/users did not return a list (session refused?)');
+  return list;
+};
+const afFind = (list, username) => list.find((u) => String(u.user).toLowerCase() === String(username).toLowerCase()) || null;
+// 16 characters without look-alikes (no 0/O, 1/l/I).
+const newPassword = () => {
+  const abc = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let bytes;
+  try { bytes = Array.from(require('crypto').randomBytes(16)); }
+  catch (e) { bytes = Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16))); }
+  return bytes.map((b) => abc[b % abc.length]).join('');
+};
+"""
+
 APP_CHECK = r"""
 const t = await ticketFromWebhook('Access to an app');
 if (!t) return [];
@@ -636,21 +675,31 @@ const app = await hdDoc('NF App', t.nf_app);
 if (!app) problems.push(`App not found: ${t.nf_app || '(none picked)'}`);
 const group = app ? await akGroup(app.group_name) : null;
 if (app && !group) problems.push(`Group not found in authentik: ${app.group_name}`);
+const provision = group ? ((group.attributes || {}).self_service_provision || null) : null;
 const already = !!(target && group && (target.groups_obj || []).some((g) => g.pk === group.pk));
-if (already) problems.push(`${target.username} can already use ${t.nf_app}.`);
+let shopUser = null;
+if (provision === 'aerofoil' && target) {
+  try { shopUser = afFind(await afUsers(await afLogin()), target.username); }
+  catch (e) { problems.push(`Could not check the Switch shop: ${e.message}`); }
+  if (shopUser) problems.push(`${target.username} already has a Switch shop account (${shopUser.user}${shopUser.frozen ? ', frozen' : ''}): n8n will not change it.`);
+}
+if (already && !(provision === 'aerofoil' && !shopUser)) problems.push(`${target.username} can already use ${t.nf_app}.`);
 if (target && !target.is_active) problems.push(`${target.username} is closed (inactive).`);
 const rel = await relation(by, target);
 const refused = await refuseUnlessAllowed(t, by, target, rel, 'app access');
 if (refused) return refused;
 if (rel.warn) problems.push(rel.text);
 const who = target ? `${target.name} (${target.username})` : t.nf_account || '?';
+const effect = provision === 'aerofoil'
+  ? `Approve adds the account to the authentik group ${group.name} and creates the Switch shop account ${target ? target.username : '?'} with a random password, which goes in the reply to the requester.`
+  : `Approve adds the account to the authentik group ${app ? app.group_name : '?'}.`;
 return [{ json: {
   ticket: t.name, subject: t.subject, requester: t.raised_by, description: ticketNote(t.description),
   title: `${t.nf_app || 'app'} for ${target ? target.username : '?'}`,
   summary: [`App: ${t.nf_app || '?'} (group ${app ? app.group_name : '?'})`, `Account: ${who}`, rel.warn ? null : rel.text].filter(Boolean),
-  effect: `Approve adds the account to the authentik group ${app ? app.group_name : '?'}.`,
+  effect,
   app: t.nf_app, groupName: app ? app.group_name : null, groupPk: group ? group.pk : null,
-  target: userSummary(target), already, problems,
+  provision, target: userSummary(target), already, problems,
 } }];
 """
 
@@ -659,6 +708,7 @@ const r = $('Check the request').first().json;
 if (await endIfNotApproved(r, `access to ${r.app}`)) return [];
 const done = [];
 const issues = [];
+let replyHtml = `<p>${esc(r.target ? r.target.name : 'The account')} can now use ${esc(r.app)}. Sign in with the usual Nikflix account.</p>`;
 if (!r.target) issues.push('No account: give access by hand.');
 else if (!r.groupPk) issues.push(`Group ${r.groupName || '?'} not found: give access by hand.`);
 else if (r.already) done.push(`${r.target.username} could already use ${r.app}`);
@@ -668,8 +718,35 @@ else {
     done.push(`Added ${r.target.username} to ${r.groupName}`);
   } catch (e) { issues.push(akError(e)); }
 }
-return await finish(r, done, issues,
-  `<p>${esc(r.target ? r.target.name : 'The account')} can now use ${esc(r.app)}. Sign in with the usual Nikflix account.</p>`);
+if (r.provision === 'aerofoil' && r.target) {
+  const guide = `${$env.HELPDESK_PUBLIC_URL}/help/articles/switchshop`;
+  const shop = $env.AEROFOIL_PUBLIC_URL;
+  try {
+    const cookie = await afLogin();
+    const existing = afFind(await afUsers(cookie), r.target.username);
+    if (existing) {
+      done.push(`${r.target.username} already had the Switch shop account ${existing.user} (not changed)`);
+      replyHtml = `<p>${esc(r.target.name)} already has a Switch shop account. The user name is <b>${esc(existing.user)}</b>. `
+        + `If you do not know the password, reply to this ticket and we will set a new one.</p>`
+        + `<p>To set up your Switch, see <a href="${guide}">Installing Switch games from the shop with CyberFoil</a>.</p>`;
+    } else {
+      const password = newPassword();
+      const res = await af(cookie, 'POST', '/api/user/signup', {
+        user: r.target.username, password, admin_access: false, shop_access: true, backup_access: false, cheat_access: true,
+      });
+      const made = afFind(await afUsers(cookie), r.target.username);
+      if (!res || res.success !== true || !made) throw new Error(`Aerofoil did not create ${r.target.username}`);
+      done.push(`Created the Switch shop account ${made.user} (password in the reply to the requester)`);
+      replyHtml = `<p>${esc(r.target.name)} can now use the Switch shop at <a href="${shop}">${esc(shop.replace(/^https?:\/\//, ''))}</a>. `
+        + 'The shop has its own account, not your Nikflix account:</p>'
+        + `<ul><li>User name: <b>${esc(made.user)}</b></li><li>Password: <b>${esc(password)}</b></li></ul>`
+        + `<p>Sign in at <a href="${shop}">${esc(shop.replace(/^https?:\/\//, ''))}</a>, open <b>Profile</b>, and change the password. `
+        + 'Then delete this email.</p>'
+        + `<p>To set up your Switch, see <a href="${guide}">Installing Switch games from the shop with CyberFoil</a>.</p>`;
+    }
+  } catch (e) { issues.push(`Switch shop account not made: ${e.message}. Make it by hand in Aerofoil (Users).`); }
+}
+return await finish(r, done, issues, replyHtml);
 """
 
 SIGNIN_CHECK = r"""
@@ -1991,7 +2068,7 @@ def main():
     newer = {}
     for fname, wid, name, path, n, check, do in [
         ("helpdesk-app-access.json", "nfAppAccess00001", "Helpdesk: Access to an app",
-         "helpdesk-app-access", 7, APP_CHECK, APP_DO),
+         "helpdesk-app-access", 7, AEROFOIL_JS + APP_CHECK, AEROFOIL_JS + APP_DO),
         ("helpdesk-sign-in-help.json", "nfSignInHelp0001", "Helpdesk: Sign-in help",
          "helpdesk-sign-in-help", 9, SIGNIN_CHECK, SIGNIN_DO),
         ("helpdesk-account-change.json", "nfAccountChange1", "Helpdesk: Change or close an account",

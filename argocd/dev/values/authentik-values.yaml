@@ -2109,6 +2109,27 @@ additionalObjects:
             permissions:
               - permission: authentik_core.add_user_to_group
                 role: !Find [authentik_rbac.role, [name, n8n automation]]
+          # --- Switch shop (Aerofoil) ------------------------------------------
+          # Aerofoil (shop.nikflix.ca) has its own accounts, not authentik
+          # sign-in (Tinfoil and CyberFoil send a user name and password).
+          # This group is the record of who may use it, and the app in Help
+          # Desk "Access to an app". self_service_provision: aerofoil makes
+          # the n8n workflow also create the person's shop account (same
+          # user name, a random password in the reply on the ticket). See
+          # docs/services/aerofoil.md.
+          - model: authentik_core.group
+            id: group-switch-shop-users
+            identifiers:
+              name: Switch Shop Users
+            attrs:
+              name: Switch Shop Users
+              attributes:
+                self_service_app: Switch shop
+                self_service_description: Switch games for a Switch that runs homebrew
+                self_service_provision: aerofoil
+            permissions:
+              - permission: authentik_core.add_user_to_group
+                role: !Find [authentik_rbac.role, [name, n8n automation]]
           # Bind flow without MFA: TV and phone apps send only a username
           # and a password, so a one-time-code step would fail every bind.
           - model: authentik_flows.flow

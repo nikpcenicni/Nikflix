@@ -1,6 +1,7 @@
 # aerofoil namespace - Aerofoil (Switch game shop). Deny by default, then
 # allow:
-#   in:  Traefik (shop.nikflix.ca) to Aerofoil (8465)
+#   in:  Traefik (shop.nikflix.ca) to Aerofoil (8465); n8n to Aerofoil
+#        (8465): "Helpdesk: Access to an app" creates shop accounts
 #   out: HTTPS on the internet (TitleDB updates from GitHub, game icons and
 #        banners, the GeoIP database); Prowlarr (9696), qBittorrent and
 #        SABnzbd (8080) in the media namespace, for title requests and
@@ -101,3 +102,23 @@ spec:
                 values: [qbittorrent, sabnzbd]
       ports:
         - {port: 8080, protocol: TCP}
+---
+# n8n's "Helpdesk: Access to an app" signs in as n8n-automation and creates
+# shop accounts. The other side is allow-egress in n8n.yaml.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-n8n-ingress
+  namespace: aerofoil
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: aerofoil
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: n8n
+      ports:
+        - {port: 8465, protocol: TCP}
