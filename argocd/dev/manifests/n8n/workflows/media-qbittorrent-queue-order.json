@@ -1,0 +1,61 @@
+{
+  "id": "nfQbBooksFirst01",
+  "name": "Media: qBittorrent queue order",
+  "active": true,
+  "nodes": [
+    {
+      "id": "every-5-minutes",
+      "name": "Every 5 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "order-the-queue",
+      "name": "Order the queue",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// --- Media: qBittorrent queue order (scripts/n8n/build_workflows.py) ---\n// qBittorrent has no priority per category, and it fills free download\n// slots strictly in queue order. Every 5 minutes this keeps the queue in\n// three groups, in this order:\n//   1. books, audiobooks, comics (BookOrbit's torrents, small)\n//   2. any other torrent that has started downloading (bytes received)\n//   3. torrents that have not started yet\n// so partly downloaded torrents finish before new ones take their slots.\n// Inside each group the existing order is kept. It changes nothing when\n// the queue is already in that order. SABnzbd gives the book categories\n// priority High instead. qBittorrent accepts the pod network without a\n// login.\nconst BOOK_CATEGORIES = ['books', 'audiobooks', 'comics'];\nconst qb = (path, form) => this.helpers.httpRequest({\n  method: form ? 'POST' : 'GET', url: `${$env.QBITTORRENT_URL}/api/v2/${path}`, json: !form,\n  ...(form ? { body: form, headers: { 'content-type': 'application/x-www-form-urlencoded' } } : {}),\n});\nconst res = await qb('torrents/info');\nconst all = Array.isArray(res) ? res : JSON.parse(res);\n// Only unfinished torrents have a queue position (priority 1..n).\nconst queued = all.filter((t) => t.priority > 0 && t.progress < 1).sort((x, y) => x.priority - y.priority);\nconst group = (t) => BOOK_CATEGORIES.includes(t.category) ? 0 : (t.downloaded > 0 || t.progress > 0) ? 1 : 2;\nconst inOrder = queued.every((t, i) => i === 0 || group(queued[i - 1]) <= group(t));\nconst count = [0, 1, 2].map((g) => queued.filter((t) => group(t) === g).length);\nif (inOrder) return [{ json: { moved: false, books: count[0], started: count[1], notStarted: count[2] } }];\n// \"Move to top\" keeps the relative order of what it moves: started ones\n// first, then the books on top of them.\nconst hashes = (g) => queued.filter((t) => group(t) === g).map((t) => t.hash).join('|');\nif (count[1]) await qb('torrents/topPrio', `hashes=${hashes(1)}`);\nif (count[0]) await qb('torrents/topPrio', `hashes=${hashes(0)}`);\nreturn [{ json: { moved: true, books: count[0], started: count[1], notStarted: count[2] } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Every 5 minutes": {
+      "main": [
+        [
+          {
+            "node": "Order the queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "errorWorkflow": "nfErrorAlert0001"
+  },
+  "pinData": {},
+  "tags": []
+}

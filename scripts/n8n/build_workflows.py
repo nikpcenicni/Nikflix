@@ -1771,29 +1771,39 @@ return [{ json: { active, requested: filed, refused } }];
 """
 
 
-# ------------------------------------------------ media: books first in qBittorrent
+# ------------------------------------------------- media: qBittorrent queue order
 BOOKS_FIRST_QB_JS = r"""
-// --- Media: books first in qBittorrent (scripts/n8n/build_workflows.py) ---
-// qBittorrent has no priority per category, and BookOrbit's torrents are
-// small (an audiobook is about 100-500 MB) but were queued behind the movie
-// and TV backlog. Every 5 minutes this moves every unfinished torrent in
-// the categories books, audiobooks and comics to the top of the queue
-// ("Move to top"). SABnzbd does the same with its own category priority
-// (High). qBittorrent accepts the pod network without a login.
-const CATEGORIES = ['books', 'audiobooks', 'comics'];
+// --- Media: qBittorrent queue order (scripts/n8n/build_workflows.py) ---
+// qBittorrent has no priority per category, and it fills free download
+// slots strictly in queue order. Every 5 minutes this keeps the queue in
+// three groups, in this order:
+//   1. books, audiobooks, comics (BookOrbit's torrents, small)
+//   2. any other torrent that has started downloading (bytes received)
+//   3. torrents that have not started yet
+// so partly downloaded torrents finish before new ones take their slots.
+// Inside each group the existing order is kept. It changes nothing when
+// the queue is already in that order. SABnzbd gives the book categories
+// priority High instead. qBittorrent accepts the pod network without a
+// login.
+const BOOK_CATEGORIES = ['books', 'audiobooks', 'comics'];
 const qb = (path, form) => this.helpers.httpRequest({
   method: form ? 'POST' : 'GET', url: `${$env.QBITTORRENT_URL}/api/v2/${path}`, json: !form,
   ...(form ? { body: form, headers: { 'content-type': 'application/x-www-form-urlencoded' } } : {}),
 });
-const torrents = await qb('torrents/info');
-const all = Array.isArray(torrents) ? torrents : JSON.parse(torrents);
-const books = all.filter((t) => CATEGORIES.includes(t.category) && t.progress < 1);
-// Already on top: the book torrents hold the first queue positions.
-const top = books.map((t) => t.priority).filter((p) => p > 0).sort((a, b) => a - b);
-const onTop = top.every((p, i) => p === i + 1);
-if (!books.length || onTop) return [{ json: { books: books.length, moved: 0 } }];
-await qb('torrents/topPrio', `hashes=${books.map((t) => t.hash).join('|')}`);
-return [{ json: { books: books.length, moved: books.length, names: books.map((t) => t.name) } }];
+const res = await qb('torrents/info');
+const all = Array.isArray(res) ? res : JSON.parse(res);
+// Only unfinished torrents have a queue position (priority 1..n).
+const queued = all.filter((t) => t.priority > 0 && t.progress < 1).sort((x, y) => x.priority - y.priority);
+const group = (t) => BOOK_CATEGORIES.includes(t.category) ? 0 : (t.downloaded > 0 || t.progress > 0) ? 1 : 2;
+const inOrder = queued.every((t, i) => i === 0 || group(queued[i - 1]) <= group(t));
+const count = [0, 1, 2].map((g) => queued.filter((t) => group(t) === g).length);
+if (inOrder) return [{ json: { moved: false, books: count[0], started: count[1], notStarted: count[2] } }];
+// "Move to top" keeps the relative order of what it moves: started ones
+// first, then the books on top of them.
+const hashes = (g) => queued.filter((t) => group(t) === g).map((t) => t.hash).join('|');
+if (count[1]) await qb('torrents/topPrio', `hashes=${hashes(1)}`);
+if (count[0]) await qb('torrents/topPrio', `hashes=${hashes(0)}`);
+return [{ json: { moved: true, books: count[0], started: count[1], notStarted: count[2] } }];
 """
 
 
@@ -1964,11 +1974,11 @@ def main():
         {**code("Find audiobooks", FIND_AUDIOBOOKS_JS, 220),
          "parameters": {"jsCode": FIND_AUDIOBOOKS_JS.strip() + "\n"}},
     ])
-    books_first = workflow("nfQbBooksFirst01", "Media: books first in qBittorrent", [
+    books_first = workflow("nfQbBooksFirst01", "Media: qBittorrent queue order", [
         {"id": "every-5-minutes", "name": "Every 5 minutes", "type": "n8n-nodes-base.scheduleTrigger",
          "typeVersion": 1.2, "position": [0, 0],
          "parameters": {"rule": {"interval": [{"field": "minutes", "minutesInterval": 5}]}}},
-        {**code("Move to top", BOOKS_FIRST_QB_JS, 220),
+        {**code("Order the queue", BOOKS_FIRST_QB_JS, 220),
          "parameters": {"jsCode": BOOKS_FIRST_QB_JS.strip() + "\n"}},
     ])
     held_imports = workflow("nfBooksHeldImp01", "Books: file held imports", [
@@ -2004,7 +2014,7 @@ def main():
                       ("books-sort-comics.json", comics),
                       ("books-audiobook-chapters.json", chapters),
                       ("books-find-audiobooks.json", finder),
-                      ("media-books-first-qbittorrent.json", books_first),
+                      ("media-qbittorrent-queue-order.json", books_first),
                       ("books-file-held-imports.json", held_imports),
                       ("helpdesk-invite-user.json", invite),
                       ("helpdesk-family-group.json", family),
