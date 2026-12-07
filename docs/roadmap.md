@@ -1,7 +1,7 @@
 # Roadmap
 
 <p class="lead">The state of the lab today, what was finished recently, and
-all the pending work in one list. Last updated 2026-12-06.</p>
+all the pending work in one list. Last updated 2026-12-07.</p>
 
 This page collects the open items from the other pages. The details stay
 on those pages: follow the links. For the long-term plan (production
@@ -32,6 +32,16 @@ cluster, Longhorn, backups), see [Future stack](future/index.md#roadmap).
 ## Recently finished
 
 <div class="nf-timeline" markdown>
+
+<div class="step ok" markdown>
+### Forgejo and the knowledge base in Git <span class="pill ok">Done</span> { data-toc-label="Forgejo and the knowledge base in Git" }
+Forgejo at `git.lab.pcenicni.dev` (LAN only, authentik sign-in only, Git
+over SSH on port 22) with its repositories on the NAS, on 2026-12-07.
+The Help Desk articles are now Markdown in the private repository
+`nikflix/helpdesk-articles`, published to the Help Desk every 5 minutes
+by the `helpdesk-kb-sync` CronJob. See
+[Help Desk: Where the articles live](services/help-desk.md#where-the-articles-live).
+</div>
 
 <div class="step ok" markdown>
 ### Live TV moved to the cluster <span class="pill ok">Done</span> { data-toc-label="Live TV moved" }
@@ -179,7 +189,7 @@ What moved, and what still runs on each legacy host, is on
 
 | Item | Needs | Details |
 |---|---|---|
-| Back up the Help Desk knowledge base (today only a manual export exists), or keep its source in a private repository | Decision | [Help Desk](services/help-desk.md#settings-that-are-not-in-git) |
+| Keep a clone of the Forgejo repository `nikflix/helpdesk-articles` outside the NAS (it is the only copy of the Help Desk articles besides the Help Desk itself) | Workstation | [Help Desk](services/help-desk.md#where-the-articles-live) |
 
 ### 7. Inactive accounts
 
@@ -209,6 +219,9 @@ kept, anonymized. Go-live: end of Q1 2027.
 | Phase 4: backups to S3 on the NAS (Garage or SeaweedFS) | <span class="pill plan">Planned</span> | [Future stack](future/index.md#roadmap) |
 | Phase 5: production cluster cutover | <span class="pill plan">Planned</span> | [Production cluster](future/production.md) |
 | Optional: single sign-on button for the Jellyfin web player (on top of LDAP) | <span class="pill plan">Planned</span> | — |
+| **Forgejo Actions runner: on hold (2026-12-07).** The Forgejo runner cannot start jobs as Kubernetes pods. It supports only Docker, LXC or *host* mode, and its official Kubernetes set-up is a privileged Docker-in-Docker sidecar: a job that breaks out of its container is root on the node (other pods' secrets, the kubelet's credentials), and it would need the cluster's first Kyverno `PolicyException`. Choose by what the runner will run. **Container builds, `container:` or services:** a runner on its own Proxmox VM outside the cluster, with Docker (a break-out reaches only that VM; Terraform and Ansible). **Tests, linting, scripts:** host mode in the cluster, unprivileged, no Docker. Docker-in-Docker in the cluster only on a dedicated worker node with nothing else on it | <span class="pill plan">Planned</span> | [Forgejo runner on Kubernetes](https://code.forgejo.org/forgejo/runner/src/branch/main/examples/kubernetes) |
+| Find out why the NAS mergerfs pool dropped out on 2026-12-07 (`Transport endpoint is not connected`; every NAS share failed until the NAS restarted). If it happens again, save `journalctl -k -b \| grep -i -E "oom\|mergerfs"` before you restart | <span class="pill plan">Planned</span> | [Media stack](services/media-stack.md) |
+| Delete the unused OMV shared folder `forgejo` (on the pool). Forgejo uses `forgejo-disk` (one disk, `/export/forgejo-disk`): git cannot write through NFS on the mergerfs pool | <span class="pill plan">Planned</span> | — |
 
 ## Keep this page current
 
