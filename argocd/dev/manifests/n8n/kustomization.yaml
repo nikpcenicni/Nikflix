@@ -25,6 +25,7 @@ configMapGenerator:
       - workflows/media-fix-blocked-imports.json
       - workflows/media-route-and-approve-requests.json
       - workflows/media-leaving-soon-cleanup.json
+      - workflows/books-move-manga.json
 generatorOptions:
   labels:
     app.kubernetes.io/name: n8n

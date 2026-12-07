@@ -130,6 +130,11 @@ spec:
             # "Media: Leaving Soon cleanup" (Maintainerr's API, no key in-cluster)
             - name: MAINTAINERR_URL
               value: http://maintainerr.media.svc.cluster.local:6246
+            # "Books: move manga" (BookOrbit's API, bookorbit namespace)
+            - name: BOOKORBIT_URL
+              value: http://bookorbit.bookorbit.svc.cluster.local:3000
+            - name: BOOKORBIT_PUBLIC_URL
+              value: https://books.nikflix.ca
             - name: N8N_ENCRYPTION_KEY
               valueFrom: {secretKeyRef: {name: n8n, key: N8N_ENCRYPTION_KEY}}
             - name: N8N_WEBHOOK_SECRET
@@ -158,6 +163,9 @@ spec:
               valueFrom: {secretKeyRef: {name: n8n, key: RADARR_ANIME_API_KEY}}
             - name: GOTIFY_MEDIA_TOKEN
               valueFrom: {secretKeyRef: {name: n8n, key: GOTIFY_MEDIA_TOKEN}}
+            # Its own Secret (../secrets/n8n-bookorbit.yaml).
+            - name: BOOKORBIT_API_KEY
+              valueFrom: {secretKeyRef: {name: n8n-bookorbit, key: BOOKORBIT_API_KEY}}
           volumeMounts:
             - name: data
               mountPath: /home/node/.n8n
