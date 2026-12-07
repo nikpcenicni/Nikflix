@@ -1,0 +1,31 @@
+# shop.nikflix.ca - public, through Nginx Proxy Manager, the same path as
+# the other public names (../ingress-apps/public-nikflix-ca.yaml): NPM
+# terminates TLS, so this Ingress listens only on `web` and has no tls
+# section. Tinfoil and CyberFoil sign in with Aerofoil's own accounts
+# (HTTP basic auth), so there is no authentik in front.
+#
+# Outside this repo (by hand), as for the other public names: an NPM proxy
+# host for shop.nikflix.ca -> http://192.168.10.240:80 (Force SSL, HSTS,
+# Let's Encrypt; the *.nikflix.ca wildcard CNAME already covers the name),
+# and a Pi-hole local record -> 192.168.60.20.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: aerofoil-public
+  labels:
+    app.kubernetes.io/name: aerofoil
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: shop.nikflix.ca
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: aerofoil
+                port:
+                  name: http

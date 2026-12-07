@@ -1,0 +1,35 @@
+# Aerofoil's own state on the node (local-path), because SQLite does not
+# belong on NFS:
+#   aerofoil-config  /app/config: aerofoil.db (SQLite: users, library,
+#                    title requests), settings.yaml, keys.txt (prod.keys).
+#                    Copied to the NAS every 6 hours by backup.yaml.
+#   aerofoil-data    /app/data: TitleDB and its SQLite indexes, the icon and
+#                    banner cache. Aerofoil downloads or builds all of it
+#                    again when it is lost. The parts that are not
+#                    rebuildable (saves, tmp) are NAS folders mounted over
+#                    it - see deployment.yaml.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: aerofoil-config
+  labels:
+    app.kubernetes.io/name: aerofoil
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: aerofoil-data
+  labels:
+    app.kubernetes.io/name: aerofoil
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 5Gi

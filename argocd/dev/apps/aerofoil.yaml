@@ -1,0 +1,25 @@
+# Aerofoil - the Nintendo Switch game shop (Tinfoil/CyberFoil) at
+# shop.nikflix.ca (../manifests/aerofoil/). Replaces the legacy
+# shop.pcenicni.ca (Komodo stack aerofoil on media-server,
+# 192.168.50.150). No SopsSecret: the accounts, keys and shop settings are
+# in Aerofoil's own config folder. See docs/services/aerofoil.md.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: aerofoil
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/nikpcenicni/Nikflix.git
+    targetRevision: main
+    path: argocd/dev/manifests/aerofoil
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: aerofoil
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
