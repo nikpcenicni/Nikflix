@@ -118,9 +118,11 @@ flowchart LR
 ```
 
 - **Requests:** a user requests a title on the *Requests* page (titles
-  that are already in the library cannot be requested). An admin opens
-  the request, clicks search (Prowlarr), and queues a result. Aerofoil
-  does not search for requests by itself.
+  that are already in the library cannot be requested). Aerofoil itself
+  only records the request. The n8n workflow **Games: approve shop
+  requests** approves them: see [Request auto-approval](#request-auto-approval).
+  An admin can still search and queue by hand on the *Requests* page, or
+  deny a request (n8n leaves denied requests alone).
 - **Updates:** every 5 minutes (`downloads_update_job`) Aerofoil looks
   for a newer update for each game in the library (from TitleDB), searches
   Prowlarr, and queues the best match. It checks the file list of a
@@ -168,6 +170,44 @@ Known behaviour:
 
 First run (2026-12-07): the Hello Mario v2.0.0, Hello Yoshi and Pikmin 3
 Deluxe updates came through SABnzbd and were imported (293 files).
+
+### Request auto-approval
+
+The n8n workflow **Games: approve shop requests** (every 15 minutes,
+`scripts/n8n/build_workflows.py`, `GAMES_APPROVE_JS`) signs in to
+Aerofoil as `n8n-automation` and:
+
+1. Lists all requests (`/api/requests?all=1`). This also makes Aerofoil
+   close every request whose title is now in the library.
+2. For each **open** request, searches through Aerofoil's own request
+   search (`/api/requests/search`: Prowlarr with the indexers, blacklist
+   and seeder rules above), and picks a release:
+    - a Switch release: `NSW`, `NSP`, `NSZ`, `XCI`, `XCZ` or the title id
+      in its name (the word *Switch* alone is not enough: PC repacks say
+      "Switch Emulators");
+    - no PC, emulator, repack, video or e-book release;
+    - every word of the game's name (or its title id) in the release
+      name, so *Splatoon 3* does not take *Splatoon 2*;
+    - not an update-only or DLC-only pack (a bundle such as
+      "NSP + Update + DLCs" is fine), and at least 20 MB;
+    - Usenet first, then the torrent with the most seeders.
+3. Queues it (`/api/downloads/queue`, as the *Queue* button). Aerofoil's
+   download job imports it, and the request closes.
+
+At most 5 downloads each run. If the request is still open 24 hours
+after its download, it takes the next release (not one it tried), 3 at
+most; then one Gotify push (*Media*) asks a person to look. A request
+with no matching release is searched again every 6 hours. Each run that
+did something sends one *Media* push (*Switch shop requests*). When a
+queued request closes, each requester gets a *My requests* push in their
+Gotify *Nikflix* app, if their shop user name is their Nikflix user name
+(accounts made through Help Desk) and they use notifications.
+
+Checked against live searches on 2026-12-07: Rhythm Heaven Groove →
+`NSW-HR` (Usenet), Pikmin 4 → `NSW-VENOM`, Splatoon 3 → `[NSP]`
+(torrent); none for Stardew Valley (only updates and PC builds), Mario
+Kart 8 Deluxe and Hades. What the workflow remembers per request is in
+its n8n static data.
 
 ## Shop address and Tinfoil
 
