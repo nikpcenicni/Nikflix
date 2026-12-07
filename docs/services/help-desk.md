@@ -75,8 +75,11 @@ The CronJob `helpdesk-kb-sync` (`argocd/dev/manifests/helpdesk-kb-sync/`)
 publishes the repository to the Help Desk every 5 minutes:
 
 - It creates or updates every category and article that differs from Git.
-  A new article gets its `id` (or file name) as its Help Desk name, so its
-  address `/help/articles/<id>` is known before it is published.
+  A new article gets its `id` (or its file name without hyphens) as its
+  Help Desk name, so its address `/help/articles/<id>` is known before it
+  is published. Article ids have **no hyphens**: the portal opens
+  `/help/articles/<id>-<title slug>` and reads the id up to the first
+  hyphen, so an id with a hyphen never opens. The sync refuses one.
 - It archives (does not delete) every article that is not in Git, except
   in the category *General*.
 - It checks the whole repository first. An error (no front matter, an
@@ -120,7 +123,7 @@ The knowledge base holds every guide for users. Rules:
 | Reading books | Requesting a book | *Requests* in Books (every account), what each status means, failed or wrong book |
 | Reading books | Recommended e-reader set-up: KOReader with ZenOS, ZenPM and BookOrbit | Install KOReader (Kobo: see the next article), ZenOS, ZenPM; the *Books* download and home folder; the KOReader login in Books; the BookOrbit plugin from ZenPM (or the preconfigured USB download) |
 | Reading books | Setting up a Kobo for KOReader (KoboPatch Web UI) | `kp.nicoverbruggen.be` for software 4.x, the beta `kp-dev.nicoverbruggen.be` for software 6 (5.x not supported), every option (NickelModManager on for software 6) and its setting (KOReader on, Sideload Mode only without a Kobo account), new Kobo, moving from an old Kobo (copy *Books* and KOReader statistics, not `.kobo`), folder layout, the Bluetooth/NickelMenu problem |
-| Travel | Logging your trips with AdventureLog | AdventureLog (`adventure.nikflix.ca`): sign-in with the Nikflix account only, accounts moved from the old address, what you can do, home-screen app, problems. Category id `travel`, article id `logging-your-trips` |
+| Travel | Logging your trips with AdventureLog | AdventureLog (`adventure.nikflix.ca`): sign-in with the Nikflix account only, accounts moved from the old address, what you can do, home-screen app, problems. Category id `travel`, article id `adventurelog` |
 | Getting help | Getting help: opening a ticket | *What do you need?*, check the status page first, what to include, no sign-in |
 | Getting help | Is Nikflix down? Checking the status page | `status.nikflix.ca`: what green and red mean, when to open a ticket |
 | Getting help | Account requests: app access, sign-in help and changes | The *Access to an app*, *Sign-in help* and *Change or close an account* requests |
