@@ -138,11 +138,12 @@ downloads:
 | `tv-anime` | Sonarr (anime) | `/data/torrents/tv` | `complete/tv` |
 | `movies-anime` | Radarr (anime) | `/data/torrents/movies` | `complete/movies` |
 | `books`, `audiobooks`, `comics` | Books (BookOrbit) requests | `/data/torrents/<category>` | `complete/<category>` |
+| `aerofoil` | Switch shop (Aerofoil) requests and game updates | `/data/torrents/aerofoil` | `complete/aerofoil` |
 
 The anime categories save into the same folders as the main ones, so the
 folder tree stays the same.
 
-In SABnzbd the `books`, `audiobooks` and `comics` categories have
+In SABnzbd the `books`, `audiobooks`, `comics` and `aerofoil` categories have
 priority **High** (set 2026-12-07; in its `sabnzbd.ini`, not in git).
 Book downloads are small (an audiobook is about 100–500 MB), and with the
 default priority they waited behind the whole movie and TV queue (154
