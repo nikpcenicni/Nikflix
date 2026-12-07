@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: adventurelog
+  labels:
+    app.kubernetes.io/name: adventurelog
+spec:
+  selector:
+    app.kubernetes.io/name: adventurelog
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

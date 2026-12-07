@@ -1,0 +1,27 @@
+# AdventureLog - travel log and trip planner for Nikflix users at
+# adventure.nikflix.ca (../manifests/adventurelog/). Replaces the legacy
+# adventure.pcenicni.ca (192.168.50.140). Needs the adventurelog SopsSecret
+# (../manifests/secrets/adventurelog.yaml); pods wait in
+# CreateContainerConfigError until it exists. The authentik blueprint
+# (../values/authentik-values.yaml) holds the "AdventureLog" OIDC
+# application. See docs/services/adventurelog.md.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: adventurelog
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/nikpcenicni/Nikflix.git
+    targetRevision: main
+    path: argocd/dev/manifests/adventurelog
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: adventurelog
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
