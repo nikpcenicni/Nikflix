@@ -769,7 +769,8 @@ for (const req of all) {
   // Nothing matched last time: search again only every 6 hours.
   if (st && st.noneAt && now - st.noneAt < 6 * 3600e3) continue;
   if (budget <= 0) break;
-  const q = new URLSearchParams({ title_id: req.title_id || '', title_name: req.title_name || '' });
+  // No URLSearchParams in n8n's Code node sandbox.
+  const q = `title_id=${encodeURIComponent(req.title_id || '')}&title_name=${encodeURIComponent(req.title_name || '')}`;
   const res = await this.helpers.httpRequest({ method: 'GET', url: `${AF}/api/requests/search?${q}`,
     json: true, headers: { Cookie: cookie }, timeout: 120000 });
   if (!res || res.success === false) {
