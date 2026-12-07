@@ -101,6 +101,25 @@ The knowledge base holds every guide for users. Rules:
 
 Keep this table current when you add, rename or remove an article.
 
+### Order
+
+The table above is in the order that users see.
+
+- **Categories:** the knowledge base home (`/help`) shows the *pinned*
+  categories in *pinned order*: 1 Getting started, 2 Watching with
+  Jellyfin, 3 Requesting shows and movies, 4 Reading books, 5 Getting
+  help. A category that is not pinned is not on the home page. *All
+  categories* (`/help/categories`) is always in alphabetical order.
+  *General* is not pinned.
+- **Articles:** in a category, the article with the highest *weight*
+  comes first. Weights go in steps of 10 (the first article has the
+  highest number), so you can put a new article between two others
+  without changing the rest. Give every new article a weight, or it
+  goes to the end (weight 0).
+
+Set both in the agent desk (*Knowledge base*), or in the bench console
+with `frappe.db.set_value(..., update_modified=False)`.
+
 The default category *General* holds only Frappe's sample draft
 *Introduction*. Users cannot see drafts. Frappe does not let you delete
 the *General* category or its last article, so leave the draft there.
