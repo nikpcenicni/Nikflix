@@ -34,8 +34,18 @@ flowchart LR
 - **Settings are in `/app/config/settings.yaml`**, not in env vars.
   Change them in the web UI (*Settings*), as an admin.
 - **Accounts are Aerofoil's own** (admin `admin`, users `Zoe` and
-  `gsdavidp`). Tinfoil and CyberFoil send them as HTTP basic auth, so
-  there is no authentik in front. The shop is private
+  `gsdavidp`, and the service account `n8n-automation`). Tinfoil and
+  CyberFoil send them as HTTP basic auth, so there is no authentik in
+  front. **New accounts are self-service:** users ask in Help Desk
+  (*Access to an app*, *Switch shop*); after an admin approves, n8n
+  creates the account and sends the password in the ticket reply (see
+  [Switch shop accounts](help-desk-requests.md#switch-shop-accounts)).
+  The authentik group **Switch Shop Users** records who asked and got
+  access; Aerofoil does not read it.
+- **`n8n-automation`** is an Aerofoil admin (it must be, to create
+  users). Its password is in the SopsSecret `n8n-aerofoil` (n8n
+  namespace). n8n reaches Aerofoil on port 8465 (NetworkPolicies
+  `allow-n8n-ingress` in `aerofoil.yaml`, `allow-egress` in `n8n.yaml`). The shop is private
   (`shop.public: false`): every request needs an account.
 - **Network:** in from Traefik only (port 8465). Out to HTTPS on the
   internet, and to Prowlarr (9696), qBittorrent and SABnzbd (8080) in the
