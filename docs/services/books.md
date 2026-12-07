@@ -101,7 +101,7 @@ in its database, not in git):
 | Scopes | `openid profile email` |
 | Claims | username `preferred_username`, name, email, groups |
 | Auto-provision | On. Local linking **off**: a new authentik user gets a new account, and nobody can take over a local account (such as `admin`) by username |
-| Permissions of new users | Download, Kobo sync, KOReader sync, OPDS, Hardcover, Readwise and StoryGraph sync, send by email, notifications, request books (added 2026-12-07; every account can request) |
+| Permissions of new users | Download, Kobo sync, KOReader sync, OPDS, Hardcover, Readwise and StoryGraph sync, send by email, notifications, request books, auto-approve requests (added 2026-12-07) |
 
 **No group mappings.** In BookOrbit 3.12, one group can map to only one
 permission (unique index on provider + group), so a mapping cannot make
@@ -138,12 +138,12 @@ client), and imports it:
 3. Book Dock auto-finalize (threshold 75, library `books`, folder
    `/books`) copies it into the NAS library.
 
-Every account can request books: *Request books* is in the
+Every account can request books, and requests are approved
+automatically: *Request books* and *Auto-approve requests* are in the
 permissions of new users (above), and the accounts made before
-2026-12-07 have it too. Requests from new accounts wait for approval
-(**Requests** in BookOrbit, as `admin` or a superuser). The two accounts
-from the legacy app also have *Auto-approve requests* and *Download
-books directly*.
+2026-12-07 have them too. Request auto-grab is on, so an approved
+request downloads without an admin. The two accounts from the legacy
+app also have *Download books directly*.
 
 The library must not be read-only. If it is, step 3 fails and the
 request stays in **needs review** or **failed**.
