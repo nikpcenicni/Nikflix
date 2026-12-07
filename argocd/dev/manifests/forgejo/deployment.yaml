@@ -3,7 +3,10 @@
 # server on 2222.
 #
 # Storage:
-#   /var/lib/gitea         NAS, NFS 192.168.50.105:/export/forgejo. The
+#   /var/lib/gitea         NAS, NFS 192.168.50.105:/export/forgejo-disk
+#                          (OMV shared folder forgejo-disk: Data/forgejo on
+#                          ONE disk, /dev/sdi1, not the mergerfs pool - see
+#                          below). The
 #                          whole Forgejo work dir: repositories
 #                          (git/repos), LFS (git/lfs), attachments,
 #                          avatars, packages, app.ini (custom/conf) and the
@@ -187,7 +190,12 @@ spec:
         - name: data
           nfs:
             server: 192.168.50.105
-            path: /export/forgejo
+            # One disk, not the mergerfs pool: git creates object files
+            # read-only and then writes them, and NFS on top of mergerfs
+            # refuses that (the write is lost or fails with EACCES), so
+            # every push failed on /export/forgejo (the pool). The folder
+            # is still in the pool's view, at Pool/Data/forgejo.
+            path: /export/forgejo-disk
         - name: local
           persistentVolumeClaim:
             claimName: forgejo-local
