@@ -15,9 +15,13 @@ flowchart LR
   NPM --> T["Traefik"] --> B["BookOrbit"]
   B --> DB[("PostgreSQL + pgvector")]
   B --> D[("/data: covers, cache<br/>local-path")]
-  B -->|"NFS"| NAS["NAS media/books"]
+  B -->|"NFS"| NAS["NAS media/books, audiobooks,<br/>comics, manga"]
   B -->|"OIDC"| AK["authentik (auth.nikflix.ca)"]
   B -->|"book requests"| SRC["Anna's Archive, LibGen,<br/>Gutenberg, LibriVox"]
+  B -->|"book requests"| PR["Prowlarr"]
+  B -->|"book requests"| QB["qBittorrent"]
+  QB --> TOR["NAS torrents"]
+  TOR -->|"read-only NFS"| B
 ```
 
 - **BookOrbit** runs in the `bookorbit` namespace with its own PostgreSQL
@@ -32,6 +36,8 @@ flowchart LR
   renames are off. Thus, BookOrbit adds new files but does not change
   the files that are there. Metadata and cover changes stay in
   BookOrbit's database.
+- **More libraries:** each one is a NAS folder under `media`, mounted
+  read-write in the same way. See [Libraries](#libraries).
 - **Caution:** upstream supports only read-only network libraries
   (`docs/STORAGE.md`). The legacy app used the same writable NFS library
   without problems. If imports start to fail with NFS errors (for
@@ -126,6 +132,46 @@ Set by hand, the same as the other
 Shelfmark (`shelfmark.pcenicni.ca`) is not used. BookOrbit's own book
 requests replace it. See [Legacy names](../reference/networking.md#legacy-names).
 
+## Libraries
+
+Each library is a NAS folder under `media/` with its own NFS mount. The
+mounts are in `argocd/dev/manifests/bookorbit/deployment.yaml`. The
+libraries are rows in BookOrbit's database. Make them in **Settings →
+Libraries → Add library**.
+
+| Library | NAS folder | Mount | How files become books | Grid |
+|---|---|---|---|---|
+| `books` | `media/books` | `/books` | Folder as Book | Tall cells |
+| `Audiobooks` | `media/audiobooks` | `/audiobooks` | Folder as Book | Square cells |
+| `Comics` | `media/comics` | `/comics` | Series folders | Tall cells |
+| `Manga` | `media/manga` | `/manga` | Series folders | Tall cells |
+
+For all four libraries: **Read-only library** off, file writes and
+renames off, scheduled scan `0 */6 * * *`. *How files become books* is
+set when you make the library. You cannot change it later.
+
+`LIBRARY_BROWSE_ROOT` is `/`. BookOrbit refuses library folders and files
+outside this root, and the libraries are separate mounts. Only admins
+with *Manage libraries* can use the folder picker.
+
+Folder layout on the NAS:
+
+```
+media/audiobooks/Dune/01 - Dune.mp3     one folder for each book
+media/audiobooks/Dune/cover.jpg
+media/audiobooks/Project Hail Mary/Project Hail Mary.m4b
+media/comics/Saga/Saga #01.cbz           one folder for each series
+media/manga/One Piece/One Piece v01.cbz
+```
+
+- **Audiobooks:** use one folder for each book. BookOrbit makes one
+  audiobook from all the audio files in a folder. Disc folders must have
+  the names `CD N`, `Disc N`, `Disk N`, `Part N` or `Side N`. Put
+  zeros before track numbers (`01`, `02`).
+- **Comics and manga:** use one folder for each series, with one file
+  (`.cbz`, `.cbr`, `.cb7`) for each issue or volume. BookOrbit does not
+  read folders of loose images.
+
 ## Book requests
 
 Users request books in BookOrbit. BookOrbit searches its sources
@@ -152,6 +198,57 @@ The library is writable, so its watcher uses inotify. Inotify does not
 see files that other hosts put on the NAS. Thus, the library also has a
 scheduled scan (`0 */6 * * *`, every 6 hours).
 
+### Torrents (Prowlarr and qBittorrent)
+
+Requests can also use the media stack's Prowlarr and qBittorrent. This
+gives audiobooks a source: Anna's Archive and LibGen have almost no
+audiobooks.
+
+```mermaid
+flowchart LR
+  B["BookOrbit"] -->|"search, category 3030"| P["Prowlarr<br/>(media)"]
+  P --> IDX["Torrent indexers"]
+  B -->|"add torrent,<br/>category audiobooks"| Q["qBittorrent<br/>(media, PIA VPN)"]
+  Q --> T["NAS torrents/audiobooks"]
+  T -->|"/torrents, read-only"| B
+  B --> DOCK["Book Dock<br/>/data/book-dock"] --> LIB["Audiobooks library"]
+```
+
+1. BookOrbit searches the indexers that it syncs from Prowlarr.
+2. It sends the release it picks to qBittorrent, with the category for
+   the medium.
+3. qBittorrent downloads into `/data/torrents/<category>` on the NAS
+   `torrents` share and stops the torrent when it is complete (share
+   ratio limit `0`).
+4. BookOrbit reads the finished files from the same share, mounted
+   read-only at `/torrents`, and copies them into the Book Dock. The
+   share and the dock are on different file systems, so BookOrbit copies
+   them and does not make hardlinks.
+5. Auto-finalize files the book into the library for its medium.
+6. BookOrbit removes the torrent and its files from qBittorrent, as
+   Sonarr and Radarr do.
+
+Settings in BookOrbit (**Settings → Requests**; they are in its
+database, not in git):
+
+| Setting | Value |
+|---|---|
+| Indexer manager | Type Prowlarr, URL `http://prowlarr.media.svc.cluster.local:9696`, Prowlarr API key (Prowlarr **Settings → General**), *Allow private addresses* on, sync new indexers on |
+| Download client | qBittorrent, URL `http://qbittorrent.media.svc.cluster.local:8080`, no username or password (qBittorrent accepts the pod network without a login) |
+| Categories | e-book `books`, audiobook `audiobooks`, comic `comics` |
+| Use hardlinks | Off |
+| Path mapping | remote `/data/torrents`, local `/torrents` |
+| Remove completed downloads | On |
+| Default destination | e-book `books` (`/books`), audiobook `Audiobooks` (`/audiobooks`), comic `Comics` (`/comics`) |
+
+Requests have three media: e-book, audiobook and comic. Manga is
+requested as a comic, so it goes to `Comics`. Move it to `Manga` in the
+Book Dock or after the import.
+
+The Usenet indexers in Prowlarr (NZBgeek, NzbPlanet) sync too. BookOrbit
+uses a Newznab source only when a Usenet download client is set. None is
+set, so requests use only the torrent indexers.
+
 ### Sources
 
 | Source | Plugin | Notes |
@@ -176,11 +273,13 @@ The `bookorbit` NetworkPolicies
 - in: Traefik to BookOrbit (port 3000), and BookOrbit to PostgreSQL;
 - out: Nginx Proxy Manager `192.168.60.20:443` (authentik, and the
   legacy app for a migration), HTTPS on the internet (metadata
-  providers, Hardcover and StoryGraph sync, book request sources), and
-  SMTP 587 (Send-to-Kindle).
+  providers, Hardcover and StoryGraph sync, book request sources), SMTP
+  587 (Send-to-Kindle), and Prowlarr (9696) and qBittorrent (8080) in
+  the `media` namespace. The `media` policies
+  (`allow-bookorbit-requests` in `media.yaml`) let these in.
 
-The node mounts the NFS library, not the pod. Thus, no rule is necessary
-for the NAS.
+The node mounts the NFS libraries and the `torrents` share, not the
+pod. Thus, no rule is necessary for the NAS.
 
 ## Upgrade
 

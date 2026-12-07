@@ -4,7 +4,9 @@
 #        *.nikflix.ca / *.pcenicni.ca names such as the legacy Books app
 #        for a migration), HTTPS on the internet (metadata providers,
 #        Hardcover/StoryGraph sync, release notes), SMTP 587
-#        (Send-to-Kindle), PostgreSQL in the namespace
+#        (Send-to-Kindle), PostgreSQL in the namespace, and book
+#        requests: Prowlarr (9696, indexer search) and qBittorrent (8080,
+#        download client) in the media namespace
 # The NAS library is an NFS volume: the node mounts it, not the pod, so it
 # needs no rule here.
 ---
@@ -103,3 +105,36 @@ spec:
         - {port: 443, protocol: TCP}
         # Fastmail SMTP (smtp.fastmail.com, STARTTLS) for Send-to-Kindle.
         - {port: 587, protocol: TCP}
+---
+# Book requests: search through Prowlarr and send the torrent to
+# qBittorrent, both in the media namespace. The other side is
+# allow-bookorbit-requests in media.yaml.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-bookorbit-media-egress
+  namespace: bookorbit
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: bookorbit
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: media
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prowlarr
+      ports:
+        - {port: 9696, protocol: TCP}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: media
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: qbittorrent
+      ports:
+        - {port: 8080, protocol: TCP}
