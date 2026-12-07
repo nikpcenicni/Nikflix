@@ -113,6 +113,9 @@ priority over the season that it is in.
 | Read | Books | `https://books.nikflix.ca` |
 | Travel | AdventureLog | `https://adventure.nikflix.ca` |
 | Games | Switch shop | `https://shop.nikflix.ca` |
+| Home | Recipes | `https://recipes.nikflix.ca` |
+| Home | Budget | `https://budget.nikflix.ca` |
+| Home | AI chat | `https://ai.nikflix.ca` (only members of *Open WebUI Users*; the tile says to ask in Help Desk) |
 | Account and help | Nikflix account | `https://auth.nikflix.ca/if/user/` |
 | Account and help | Help Desk | `https://help.nikflix.ca/helpdesk` |
 | Account and help | Notifications | `https://notify.nikflix.ca/setup` |

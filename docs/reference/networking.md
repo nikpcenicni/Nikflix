@@ -724,6 +724,9 @@ proxy can reach every internal network today. That is the gap
 | `books.nikflix.ca` | BookOrbit (Books; Kobo and OPDS endpoints on the same name) | Traefik `192.168.10.240:80` → `bookorbit:3000` | Through Nginx Proxy Manager, WebSockets on. Sign-in with authentik (OIDC). Replaces the legacy `books.pcenicni.ca`. The Ingress is in `manifests/bookorbit/ingress.yaml` |
 | `adventure.nikflix.ca` | AdventureLog (one name: frontend, `/accounts`, `/admin`, `/media`) | Traefik `192.168.10.240:80` → `adventurelog:80` | Through Nginx Proxy Manager, WebSockets on. Sign-in with authentik only (OIDC). Replaces the legacy `adventure.pcenicni.ca` and `adventure-api.pcenicni.ca`. The Ingress is in `manifests/adventurelog/ingress.yaml` |
 | `shop.nikflix.ca` | Aerofoil (Switch shop for Tinfoil and CyberFoil, web UI) | Traefik `192.168.10.240:80` → `aerofoil:8465` | Through Nginx Proxy Manager. Aerofoil's own accounts (HTTP basic auth from Tinfoil), no authentik. Replaces the legacy `shop.pcenicni.ca`. The Ingress is in `manifests/aerofoil/ingress.yaml`. Cloudflare, NPM and Pi-hole entries not made yet |
+| `recipes.nikflix.ca` | Mealie | Traefik `192.168.10.240:80` → `mealie:9000` | Through Nginx Proxy Manager. authentik only (OIDC). Cloudflare, NPM and Pi-hole entries not made yet |
+| `budget.nikflix.ca` | Actual Budget | Traefik `192.168.10.240:80` → `actual:5006` | Through Nginx Proxy Manager. authentik only (OpenID). Cloudflare, NPM and Pi-hole entries not made yet |
+| `ai.nikflix.ca` | Open WebUI | Traefik `192.168.10.240:80` → `open-webui:8080` | Through Nginx Proxy Manager, WebSockets on. authentik only, group Open WebUI Users. Cloudflare, NPM and Pi-hole entries not made yet |
 | `pcenicni.ca` | Redirect to `https://request.nikflix.ca/` (302) | Traefik `192.168.10.240:80`, Middleware `media/pcenicni-ca-to-request` | Through Nginx Proxy Manager (its existing `pcenicni.ca` proxy host). The Ingress is in `public-nikflix-ca.yaml` |
 | `nikflix.ca` | Jellyfin | Mac mini (`192.168.50.155`), port `8096` | Through Nginx Proxy Manager. Jellyfin handles its own login (LDAP to the cluster authentik), so its apps keep working. The proxy does not add authentik forward-auth |
 
@@ -794,9 +797,13 @@ Gaps:
 - **Aerofoil:** moved 2026-12-07 to `shop.nikflix.ca`
   ([Aerofoil](../services/aerofoil.md)). Its Cloudflare, NPM and Pi-hole
   entries are still to do.
-- **Legacy services with no cluster version:** Bambuddy, Shelfmark, Komodo, and the
-  `jellyfin-dev` test Jellyfin on `media-server`. Decide to move, keep or
-  retire each one before the legacy hosts are shut down.
+- **Household apps:** moved 2026-12-07 to `recipes`, `budget`,
+  `ai.nikflix.ca` and `tools.lab.pcenicni.dev`
+  ([Household apps](../services/household-apps.md)). Their old names had
+  no NPM host.
+- **Legacy services with no cluster version:** retired (decided
+  2026-12-07): Shelfmark, Bambuddy (disable NPM host 6), Komodo (with the
+  legacy stack). `jellyfin-dev` is gone.
 - **Book requests:** Shelfmark served book downloads for the old Books.
   BookOrbit's own book requests replace it (see
   [Books](../services/books.md#book-requests)).
