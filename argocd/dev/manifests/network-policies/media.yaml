@@ -264,6 +264,38 @@ spec:
         - port: 8080
           protocol: TCP
 ---
+# Switch shop (Aerofoil, aerofoil namespace) title requests and update
+# downloads: it searches through Prowlarr and sends downloads to
+# qBittorrent or SABnzbd (category aerofoil). qBittorrent accepts the pod
+# network without a login; SABnzbd needs its API key (stored in
+# Aerofoil's settings.yaml). The other side is allow-aerofoil-media-egress
+# in aerofoil.yaml.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-aerofoil-requests
+  namespace: media
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [prowlarr, qbittorrent, sabnzbd]
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: aerofoil
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: aerofoil
+      ports:
+        - port: 9696
+          protocol: TCP
+        - port: 8080
+          protocol: TCP
+---
 # Jellyfin Live TV on the Mac mini reads Dispatcharr's tuner and guide
 # through the `tuner` LoadBalancer Service (192.168.10.241:9191,
 # externalTrafficPolicy Local, so the source IP is the Mac mini's).
