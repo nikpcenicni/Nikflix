@@ -27,7 +27,7 @@ metadata:
   labels:
     app.kubernetes.io/name: open-webui
 spec:
-  replicas: 0  # 1 when the legacy data is copied in
+  replicas: 1
   strategy:
     type: Recreate  # SQLite on a ReadWriteOnce volume
   selector:
