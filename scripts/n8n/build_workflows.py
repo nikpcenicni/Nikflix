@@ -49,6 +49,10 @@ cleans the book's title in BookOrbit first.
 request imports that the import check held when the title matches and
 the author does not contradict it, and reports the others.
 
+"Games: approve shop requests" runs every 15 minutes: it queues a
+download for each open Switch shop (Aerofoil) title request, and tries
+the next release when one does not end in the library.
+
 A thrown error runs "Alert: workflow failed", which sends a Gotify push.
 See docs/services/help-desk-requests.md.
 """
@@ -663,6 +667,138 @@ const newPassword = () => {
   catch (e) { bytes = Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16))); }
   return bytes.map((b) => abc[b % abc.length]).join('');
 };
+"""
+
+# "Games: approve shop requests": every 15 minutes, queue a download for
+# each open Switch shop (Aerofoil) title request. See GAMES_APPROVE_JS.
+GAMES_APPROVE_JS = r"""
+// --- Games: approve shop requests (scripts/n8n/build_workflows.py) ---
+// Aerofoil title requests ("Requests" page on shop.nikflix.ca) have no
+// approve step: an admin searched Prowlarr and queued a release by hand.
+// Every 15 minutes this workflow, signed in as n8n-automation:
+//   1. lists all requests (GET /api/requests?all=1; this also closes the
+//      requests whose title is now in the library);
+//   2. for each open request, searches through Aerofoil
+//      (/api/requests/search: Prowlarr with Aerofoil's indexers,
+//      blacklist and seeder rules) and picks a release (pick() below):
+//      a Switch release (NSW, NSP, NSZ, XCI, XCZ or a title id; no PC,
+//      emulator or repack builds) whose title has every word of the game's
+//      name (or its title id), not an update-only or DLC-only pack; Usenet first,
+//      then the most seeders;
+//   3. queues it (POST /api/downloads/queue), like the Queue button. The
+//      download is imported by Aerofoil's own download job.
+// A request still open TRY_AGAIN_HOURS after its download was queued gets
+// the next release, MAX_TRIES at most; then one Gotify push (Media) asks a
+// person to look. Denied requests are left alone. When a queued request
+// closes, the requester gets a push (Gotify "Nikflix", My requests) if
+// their shop user name is their Nikflix user name.
+const TRY_AGAIN_HOURS = 24;
+const MAX_TRIES = 3;
+const MAX_PER_RUN = 5;
+
+const notifyMedia = (title, lines, priority) => this.helpers.httpRequest({
+  method: 'POST', url: `${$env.GOTIFY_URL}/message`, json: true,
+  headers: { Authorization: `Bearer ${$env.GOTIFY_MEDIA_TOKEN}` },
+  body: { title, message: lines.join('\n'), priority },
+});
+const norm = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
+  .replace(/[™®©]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+const STOP = new Set(['the', 'of', 'and', 'a', 'an']);
+const words = (name) => norm(name).split(' ').filter((w) => w && !STOP.has(w));
+// "Switch" alone is not enough: PC repacks name "Switch Emulators".
+const SWITCH = /\b(nsw|nsp|nsz|xci|xcz)\b|0100[0-9a-f]{12}/i;
+const NOT_SWITCH = /\b(emulators?|yuzu|ryujinx|repack|fitgirl|dodi|elamigos|jc141|gog|steam|windows|win64|linux|macos|pc|x64|epub|pdf|cbz|cbr|1080p|720p|2160p|s\d\de\d\d)\b/i;
+const PARTIAL = /\b(update|updates|dlc|dlcs|patch|cheats?|mods?|trainer|save|saves|ost|soundtrack)\b/i;
+const pick = (req, results, tried) => {
+  const name = words(req.title_name);
+  const tid = String(req.title_id || '').toLowerCase();
+  const ok = results.filter((r) => {
+    const t = String(r.title || '');
+    const n = ` ${norm(t)} `;
+    if (tried.includes(t)) return false;
+    if (!SWITCH.test(t)) return false;
+    if (NOT_SWITCH.test(t)) return false;
+    // "Game (NSP + Update + DLCs)" has the base game; "Game Update v1.2" does not.
+    if (PARTIAL.test(t) && !/\+/.test(t)) return false;
+    if ((r.size || 0) < 20 * 1024 * 1024) return false;
+    const byId = tid && t.toLowerCase().includes(tid);
+    const byName = name.length > 0 && name.every((w) => n.includes(` ${w} `));
+    return byId || byName;
+  });
+  ok.sort((a, b) => (a.protocol === 'usenet' ? 0 : 1) - (b.protocol === 'usenet' ? 0 : 1)
+    || (b.seeders || 0) - (a.seeders || 0) || (a.age_minutes || 0) - (b.age_minutes || 0));
+  return ok[0] || null;
+};
+const gb = (n) => `${((n || 0) / 1e9).toFixed(1)} GB`;
+
+const state = $getWorkflowStaticData('global');
+state.req = state.req || {};   // request id -> { tried: [release titles], at, gaveUp }
+const cookie = await afLogin();
+const all = ((await af(cookie, 'GET', '/api/requests?all=1')) || {}).requests || [];
+const now = Date.now();
+const queued = [], skipped = [], done = [];
+let budget = MAX_PER_RUN;
+
+for (const req of all) {
+  const key = String(req.id);
+  const st = state.req[key];
+  const who = (req.requesters || []).map((u) => u.user).filter(Boolean);
+  if (req.status !== 'open') {
+    if (st && req.status === 'closed' && !st.gaveUp) {
+      done.push(`${req.title_name || req.title_id} (for ${who.join(', ') || '?'})`);
+      for (const u of who) {
+        await notifyUser(u, { title: 'Your game is in the Switch shop',
+          message: `${req.title_name || req.title_id} is now in the shop. Install it with CyberFoil.`,
+          click: $env.AEROFOIL_PUBLIC_URL, stream: 'my-requests' });
+      }
+    }
+    delete state.req[key];
+    continue;
+  }
+  if (st && st.gaveUp) continue;
+  if (st && st.at && now - st.at < TRY_AGAIN_HOURS * 3600e3) continue;
+  const tried = st ? st.tried : [];
+  if (tried.length >= MAX_TRIES) {
+    state.req[key] = { ...st, gaveUp: true };
+    await notifyMedia(`Switch shop: request needs a look`, [
+      `${req.title_name || req.title_id} (${req.title_id}), asked by ${who.join(', ') || '?'}`,
+      `Still not in the library after ${MAX_TRIES} downloads:`, ...tried.map((t) => `- ${t}`),
+      `Queue a release by hand on the Requests page: ${$env.AEROFOIL_PUBLIC_URL}/requests`], 6);
+    continue;
+  }
+  // Nothing matched last time: search again only every 6 hours.
+  if (st && st.noneAt && now - st.noneAt < 6 * 3600e3) continue;
+  if (budget <= 0) break;
+  const q = new URLSearchParams({ title_id: req.title_id || '', title_name: req.title_name || '' });
+  const res = await this.helpers.httpRequest({ method: 'GET', url: `${AF}/api/requests/search?${q}`,
+    json: true, headers: { Cookie: cookie }, timeout: 120000 });
+  if (!res || res.success === false) {
+    skipped.push(`${req.title_name || req.title_id}: search failed (${(res && res.message) || '?'})`);
+    continue;
+  }
+  const best = pick(req, res.results || [], tried);
+  if (!best) {
+    if (!st || !st.noneAt || now - st.noneAt > TRY_AGAIN_HOURS * 3600e3) {
+      state.req[key] = { tried, at: 0, noneAt: now };
+      skipped.push(`${req.title_name || req.title_id}: no matching release (${(res.results || []).length} results)`);
+    }
+    continue;
+  }
+  budget--;
+  const qr = await af(cookie, 'POST', '/api/downloads/queue', {
+    download_url: best.download_url, title: best.title, title_id: req.title_id,
+    protocol: best.protocol, update_only: false,
+  });
+  state.req[key] = { tried: [...tried, best.title], at: now };
+  if (qr && qr.success) queued.push(`${req.title_name || req.title_id}: ${best.title} (${best.protocol}, ${gb(best.size)}${best.protocol === 'torrent' ? `, ${best.seeders} seeders` : ''}) for ${who.join(', ') || '?'}`);
+  else skipped.push(`${req.title_name || req.title_id}: queue failed for ${best.title} (${(qr && qr.message) || '?'})`);
+}
+if (queued.length || skipped.length || done.length) {
+  await notifyMedia('Switch shop requests', [
+    ...queued.map((x) => `Queued: ${x}`), ...done.map((x) => `In the shop: ${x}`), ...skipped.map((x) => `⚠ ${x}`)],
+    skipped.length ? 5 : 3);
+}
+return [{ json: { queued, done, skipped } }];
 """
 
 APP_CHECK = r"""
@@ -2065,6 +2201,12 @@ def main():
         {**code("File held imports", FILE_HELD_JS, 220),
          "parameters": {"jsCode": FILE_HELD_JS.strip() + "\n"}},
     ])
+    games = workflow("nfGamesApprove01", "Games: approve shop requests", [
+        {"id": "every-15-minutes", "name": "Every 15 minutes", "type": "n8n-nodes-base.scheduleTrigger",
+         "typeVersion": 1.2, "position": [0, 0],
+         "parameters": {"rule": {"interval": [{"field": "minutes", "minutesInterval": 15}]}}},
+        code("Approve requests", AEROFOIL_JS + GAMES_APPROVE_JS, 220),
+    ])
     newer = {}
     for fname, wid, name, path, n, check, do in [
         ("helpdesk-app-access.json", "nfAppAccess00001", "Helpdesk: Access to an app",
@@ -2093,6 +2235,7 @@ def main():
                       ("books-find-audiobooks.json", finder),
                       ("media-qbittorrent-queue-order.json", books_first),
                       ("books-file-held-imports.json", held_imports),
+                      ("games-approve-shop-requests.json", games),
                       ("helpdesk-invite-user.json", invite),
                       ("helpdesk-family-group.json", family),
                       ("alert-workflow-failed.json", alert)]:
