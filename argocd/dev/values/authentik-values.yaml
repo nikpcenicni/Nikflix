@@ -744,7 +744,8 @@ additionalObjects:
 
           # --- Forgejo OAuth2/OIDC provider + application ------------------
           # Forgejo's callback is /user/oauth2/<source name>/callback; the
-          # source is named "authentik" (../manifests/forgejo/deployment.yaml).
+          # source is named "Pcenicni.dev" (../manifests/forgejo/deployment.yaml),
+          # which is also the sign-in button text.
           # The slug "forgejo" matches the auto-discover URL there. The
           # profile scope carries the groups claim ("Forgejo Admins").
           - model: authentik_providers_oauth2.oauth2provider
@@ -763,7 +764,7 @@ additionalObjects:
               client_secret: !Env FORGEJO_OAUTH_CLIENT_SECRET
               include_claims_in_id_token: true
               redirect_uris:
-                - url: "https://git.lab.pcenicni.dev/user/oauth2/authentik/callback"
+                - url: "https://git.lab.pcenicni.dev/user/oauth2/Pcenicni.dev/callback"
                   matching_mode: strict
               signing_key: !Find [authentik_crypto.certificatekeypair, [name, "authentik Self-signed Certificate"]]
               property_mappings:

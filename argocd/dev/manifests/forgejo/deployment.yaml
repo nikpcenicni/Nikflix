@@ -22,7 +22,7 @@
 # app.ini; SECRET_KEY must be given (an empty one falls back to a
 # well-known default).
 #
-# Sign-in: authentik only (OIDC source "authentik", created or updated by
+# Sign-in: authentik only (OIDC source "Pcenicni.dev", created or updated by
 # the init container on every start). New users are created on first
 # sign-in; the authentik group "Forgejo Admins" makes a user a Forgejo
 # site admin. authentik lets only Lab Admins in (blueprint in
@@ -60,7 +60,7 @@ spec:
           type: RuntimeDefault
       initContainers:
         # Writes app.ini, migrates the database, then creates the
-        # "authentik" OIDC source (or updates it, so a changed client
+        # "Pcenicni.dev" OIDC source (or updates it, so a changed client
         # secret is picked up). The auto-discover URL is only read when
         # Forgejo starts, so this works before authentik has the provider.
         - name: setup
@@ -73,7 +73,7 @@ spec:
               /usr/local/bin/docker-setup.sh
               forgejo -c "$GITEA_APP_INI" migrate
               args=(
-                --name authentik
+                --name "$SOURCE_NAME"
                 --provider openidConnect
                 --key "$OIDC_CLIENT_ID"
                 --secret "$OIDC_CLIENT_SECRET"
@@ -83,13 +83,15 @@ spec:
                 --admin-group "Forgejo Admins"
                 --skip-local-2fa
               )
-              id=$(forgejo -c "$GITEA_APP_INI" admin auth list | awk '$2 == "authentik" {print $1}')
+              # Matches the old name too, so a rename updates the same
+              # source (same ID - linked accounts stay linked).
+              id=$(forgejo -c "$GITEA_APP_INI" admin auth list | awk -v n="$SOURCE_NAME" '$2 == n || $2 == "authentik" {print $1; exit}')
               if [ -n "$id" ]; then
                 forgejo -c "$GITEA_APP_INI" admin auth update-oauth --id "$id" "${args[@]}"
-                echo "updated OIDC source authentik (id $id)"
+                echo "updated OIDC source $SOURCE_NAME (id $id)"
               else
                 forgejo -c "$GITEA_APP_INI" admin auth add-oauth "${args[@]}"
-                echo "created OIDC source authentik"
+                echo "created OIDC source $SOURCE_NAME"
               fi
           envFrom:
             - configMapRef:
@@ -99,6 +101,11 @@ spec:
               valueFrom: {secretKeyRef: {name: forgejo, key: POSTGRES_PASSWORD}}
             - name: GITEA__security__SECRET_KEY
               valueFrom: {secretKeyRef: {name: forgejo, key: SECRET_KEY}}
+            # The sign-in source's name: the button reads "Sign in with
+            # <name>", and the callback is /user/oauth2/<name>/callback
+            # (must match the redirect URI in authentik-values.yaml).
+            - name: SOURCE_NAME
+              value: Pcenicni.dev
             - name: OIDC_CLIENT_ID
               valueFrom: {secretKeyRef: {name: forgejo, key: OIDC_CLIENT_ID}}
             - name: OIDC_CLIENT_SECRET
