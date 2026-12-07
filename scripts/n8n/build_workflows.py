@@ -45,6 +45,10 @@ audiobook request for each book that has an e-book but no audio, popular
 books first and a few at a time, so the audio joins the same book. It
 cleans the book's title in BookOrbit first.
 
+"Books: file held imports" runs every 15 minutes: it files BookOrbit
+request imports that the import check held when the title matches and
+the author does not contradict it, and reports the others.
+
 A thrown error runs "Alert: workflow failed", which sends a Gotify push.
 See docs/services/help-desk-requests.md.
 """
@@ -1793,6 +1797,88 @@ return [{ json: { books: books.length, moved: books.length, names: books.map((t)
 """
 
 
+# ------------------------------------------------------ books: file held imports
+FILE_HELD_JS = r"""
+// --- Books: file held imports (scripts/n8n/build_workflows.py) ---
+// BookOrbit checks each finished request download against the request
+// (title, author, ISBN, year) before it files it from the Book Dock. Below
+// the import-check threshold (70) the import is held: the request waits in
+// "needs review" until an admin files or discards it. Every 15 minutes
+// this workflow looks at every held request and files it ("File anyway",
+// POST /admin/book-requests/<id>/force-file) when all of these are true:
+//   - the title matches, and the author does not contradict it
+//   - the hold is not an author or edition mismatch
+//   - nobody asked to review it first, and BookOrbit has a library for it
+// Everything else stays held, with one Gotify push (Media) giving the
+// reason. A request "importing" for more than STUCK_HOURS also gets one push.
+// API key: BookOrbit "n8n: books automations" (manage_book_requests).
+const STUCK_HOURS = 2;
+const NO_AUTO = ['author_mismatch', 'edition_mismatch'];
+
+const bo = (method, path, body) => this.helpers.httpRequest({
+  method, url: `${$env.BOOKORBIT_URL}/api/v1/${path}`, body, json: true,
+  headers: { 'x-api-key': $env.BOOKORBIT_API_KEY } });
+const notify = (title, lines, priority) => this.helpers.httpRequest({
+  method: 'POST', url: `${$env.GOTIFY_URL}/message`, json: true,
+  headers: { Authorization: `Bearer ${$env.GOTIFY_MEDIA_TOKEN}` },
+  body: { title, message: lines.join('\n'), priority },
+});
+const list = async (st) => {
+  const out = [];
+  for (let page = 1; ; page++) {
+    const res = await bo('GET', `admin/book-requests?status=${st}&limit=100&page=${page}`);
+    out.push(...(res.items || []));
+    if (page * 100 >= (res.total || 0)) break;
+  }
+  return out;
+};
+const state = $getWorkflowStaticData('global');
+state.told = state.told || {};   // request id -> what we last said about it
+const tell = async (r, key, title, lines, priority) => {
+  if (state.told[r.id] === key) return;
+  state.told[r.id] = key;
+  await notify(title, lines, priority);
+};
+const ui = `${$env.BOOKORBIT_PUBLIC_URL}/requests`;
+const filed = [], held = [];
+
+for (const r of await list('needs_review')) {
+  const label = `${r.title} (${r.mediaKind}, #${r.id})`;
+  const rv = await bo('GET', `admin/book-requests/${r.id}/review`);
+  const v = rv.verification;
+  const row = (f) => (v && v.rows || []).find((x) => x.field === f) || {};
+  let why = null;
+  if (!rv.bookDockFileId) why = 'the Book Dock entry is gone';
+  else if (!rv.canFile) why = 'the request has no library to file into';
+  else if (rv.heldOnRequest) why = 'someone asked to review it first';
+  else if (!v) why = 'it was held for a reason other than the import check';
+  else if (NO_AUTO.includes(v.reason)) why = `the import check says ${v.reason.replace('_', ' ')}`;
+  else if (row('title').verdict !== 'match') why = `the title does not match ("${row('title').imported || '?'}")`;
+  else if (row('authors').verdict === 'mismatch') why = `the author does not match ("${row('authors').imported || '?'}")`;
+  if (why) {
+    held.push(`${label}: ${why}`);
+    await tell(r, `held:${why}`, 'Book import needs a look',
+      [label, `Kept in "needs review": ${why}.`, `Score ${v ? v.score : '-'} of ${v ? v.threshold : '-'}.`, ui], 5);
+    continue;
+  }
+  await bo('POST', `admin/book-requests/${r.id}/force-file`, {});
+  state.told[r.id] = 'filed';
+  filed.push(`${label}: score ${v.score}, title match`);
+}
+
+for (const r of await list('importing')) {
+  const hours = (Date.now() - Date.parse(r.updatedAt || r.createdAt)) / 36e5;
+  if (hours < STUCK_HOURS) continue;
+  await tell(r, 'stuck', 'Book import stuck',
+    [`${r.title} (${r.mediaKind}, #${r.id}) has been importing for ${Math.floor(hours)} hours.`,
+     'Look at the Book Dock and at BookOrbit Jobs.', ui], 5);
+}
+
+if (filed.length) await notify(`Filed ${filed.length} held import${filed.length === 1 ? '' : 's'}`, filed, 2);
+return [{ json: { filed, held } }];
+"""
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     username_field = {"fieldLabel": "Username",
@@ -1885,6 +1971,13 @@ def main():
         {**code("Move to top", BOOKS_FIRST_QB_JS, 220),
          "parameters": {"jsCode": BOOKS_FIRST_QB_JS.strip() + "\n"}},
     ])
+    held_imports = workflow("nfBooksHeldImp01", "Books: file held imports", [
+        {"id": "every-15-minutes", "name": "Every 15 minutes", "type": "n8n-nodes-base.scheduleTrigger",
+         "typeVersion": 1.2, "position": [0, 0],
+         "parameters": {"rule": {"interval": [{"field": "minutes", "minutesInterval": 15}]}}},
+        {**code("File held imports", FILE_HELD_JS, 220),
+         "parameters": {"jsCode": FILE_HELD_JS.strip() + "\n"}},
+    ])
     newer = {}
     for fname, wid, name, path, n, check, do in [
         ("helpdesk-app-access.json", "nfAppAccess00001", "Helpdesk: Access to an app",
@@ -1912,6 +2005,7 @@ def main():
                       ("books-audiobook-chapters.json", chapters),
                       ("books-find-audiobooks.json", finder),
                       ("media-books-first-qbittorrent.json", books_first),
+                      ("books-file-held-imports.json", held_imports),
                       ("helpdesk-invite-user.json", invite),
                       ("helpdesk-family-group.json", family),
                       ("alert-workflow-failed.json", alert)]:
