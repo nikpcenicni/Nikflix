@@ -222,6 +222,12 @@ data:
   GITEA__service__DISABLE_REGISTRATION: "false"
   GITEA__service__ALLOW_ONLY_EXTERNAL_REGISTRATION: "true"
   GITEA__service__SHOW_REGISTRATION_BUTTON: "false"
+  # No username/password form: the sign-in page shows only the
+  # Pcenicni.dev (authentik) button, and password sign-in requests get 403.
+  # Git over HTTPS still works with access tokens (basic auth stays on).
+  # Break-glass if authentik is down: `forgejo admin user
+  # generate-access-token` in the pod, or set this back to "true".
+  GITEA__service__ENABLE_INTERNAL_SIGNIN: "false"
   GITEA__service__REQUIRE_SIGNIN_VIEW: "true"
   GITEA__service__DEFAULT_KEEP_EMAIL_PRIVATE: "true"
   GITEA__service__ENABLE_NOTIFY_MAIL: "false"
