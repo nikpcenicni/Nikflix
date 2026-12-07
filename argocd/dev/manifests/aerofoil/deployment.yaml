@@ -14,7 +14,8 @@
 #
 # Storage:
 #   /games               NAS, NFS 192.168.50.105:/export/media/games - the
-#                        game library (roms/switch, about 900 GB). The
+#                        game library (one folder per title, about 310 GB;
+#                        mods stay in roms/switch). The
 #                        same folder the legacy app used.
 #   /app/config          local-path (pvc.yaml): the SQLite database, the
 #                        settings and the keys. backup.yaml copies it to
