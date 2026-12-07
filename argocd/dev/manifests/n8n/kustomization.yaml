@@ -27,6 +27,7 @@ configMapGenerator:
       - workflows/media-leaving-soon-cleanup.json
       - workflows/books-sort-comics.json
       - workflows/books-audiobook-chapters.json
+      - workflows/books-find-audiobooks.json
 generatorOptions:
   labels:
     app.kubernetes.io/name: n8n

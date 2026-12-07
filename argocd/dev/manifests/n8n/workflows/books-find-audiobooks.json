@@ -1,0 +1,61 @@
+{
+  "id": "nfBooksAudio0001",
+  "name": "Books: find audiobooks",
+  "active": true,
+  "nodes": [
+    {
+      "id": "every-15-minutes",
+      "name": "Every 15 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "find-audiobooks",
+      "name": "Find audiobooks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// --- Books: find audiobooks (scripts/n8n/build_workflows.py) ---\n// For each book in BookOrbit's \"books\" library that has an e-book but no\n// audio, files a BookOrbit audiobook request aimed at that book\n// (targetBookId). BookOrbit searches Prowlarr (Usenet and torrent), grabs\n// the best release (score 80 or more), downloads it to the NAS and adds\n// the audio to the same book, so read, listen and read-along share one\n// position. \"Books: audiobook chapters\" then checks the chapters.\n// Paced so the indexers and the download queue are not flooded:\n//   - at most MAX_ACTIVE requests searching or downloading at one time\n//   - at most PER_RUN new requests every 15 minutes, PER_DAY in a day\n// A request that found nothing good enough goes back to \"approved\" with a\n// reason (BookOrbit asks an admin to pick a release by hand). It no longer\n// counts as active; after RETRY_DAYS it is cancelled and filed again, in\n// case a release has appeared. A book is skipped while it has a request.\n// API key: BookOrbit \"n8n: books automations\" (book_request_access,\n// book_request_auto_approve). The requests belong to its owner, admin.\nconst LIBRARY = 'books';\nconst AUDIO = ['m4b', 'mp3', 'm4a', 'opus', 'ogg', 'flac'];\nconst EBOOK = ['epub', 'kepub', 'mobi', 'azw3', 'azw', 'fb2', 'pdf', 'djvu'];\nconst MAX_ACTIVE = 3, PER_RUN = 2, PER_DAY = 40, RETRY_DAYS = 90;\nconst TZ = 'America/Toronto';\nconst ACTIVE = ['pending', 'searching', 'grabbed', 'downloading', 'importing'];\nconst OPEN = [...ACTIVE, 'approved', 'needs_review'];\n\nconst bo = (method, path, body) => this.helpers.httpRequest({\n  method, url: `${$env.BOOKORBIT_URL}/api/v1/${path}`, body, json: true,\n  headers: { 'x-api-key': $env.BOOKORBIT_API_KEY } });\nconst notify = (title, lines, priority) => this.helpers.httpRequest({\n  method: 'POST', url: `${$env.GOTIFY_URL}/message`, json: true,\n  headers: { Authorization: `Bearer ${$env.GOTIFY_MEDIA_TOKEN}` },\n  body: { title, message: lines.join('\\n'), priority },\n});\nconst status = (e) => Number(e.httpCode || e.statusCode || (e.response && e.response.status) || 0);\nconst message = (e) => {\n  const b = (e.response && e.response.body) || e.description || e.message;\n  return typeof b === 'string' ? b : JSON.stringify(b);\n};\nconst daysSince = (iso) => (Date.now() - Date.parse(iso)) / 864e5;\nconst today = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' })\n  .format(new Date());\nconst state = $getWorkflowStaticData('global');\nif (state.day !== today) {\n  if (state.day && state.counts) {\n    const c = state.counts;\n    await notify('Audiobook finder: yesterday', [\n      `Requested: ${c.requested}`, `Added to a book: ${c.available}`,\n      `Nothing good enough found (left for a hand pick): ${c.notFound}`,\n      `Retried after ${RETRY_DAYS} days: ${c.retried}`], 2);\n  }\n  state.day = today;\n  state.counts = { requested: 0, available: 0, notFound: 0, retried: 0 };\n}\nstate.seen = state.seen || {};   // request id -> last status seen, for the daily counts\n\n// Our audiobook requests (the key's owner is the requester).\nconst mine = [];\nfor (let page = 1; ; page++) {\n  const res = await bo('GET', `book-requests?mediaKind=audiobook&limit=100&page=${page}&includeDismissed=true`);\n  mine.push(...(res.items || []));\n  if (page * 100 >= (res.total || 0)) break;\n}\nconst handBack = (r) => r.status === 'approved' && (r.failureCode || r.statusReason);\nfor (const r of mine) {\n  const before = state.seen[r.id];\n  const now = handBack(r) ? 'not_found' : r.status;\n  if (before !== now) {\n    if (now === 'available') state.counts.available++;\n    if (now === 'not_found') state.counts.notFound++;\n    state.seen[r.id] = now;\n  }\n}\n\n// Requests that found nothing for RETRY_DAYS: cancel, so the book is filed again.\nfor (const r of mine.filter((x) => handBack(x) && daysSince(x.updatedAt || x.createdAt) >= RETRY_DAYS)) {\n  await bo('POST', `book-requests/${r.id}/cancel`, {});\n  r.status = 'cancelled';\n  state.counts.retried++;\n}\n\nconst active = mine.filter((r) => ACTIVE.includes(r.status) || (r.status === 'approved' && !handBack(r))).length;\nconst room = Math.min(MAX_ACTIVE - active, PER_RUN, PER_DAY - state.counts.requested);\nif (room <= 0) return [{ json: { active, requested: 0, reason: 'at the limit' } }];\n\nconst busy = new Set(mine.filter((r) => OPEN.includes(r.status))\n  .map((r) => r.targetBookId || r.matchedBookId).filter(Boolean));\n\nconst libs = await bo('GET', 'libraries');\nconst lib = (Array.isArray(libs) ? libs : (libs.items || []))\n  .find((l) => String(l.name).toLowerCase() === LIBRARY.toLowerCase());\nif (!lib) throw new Error(`BookOrbit library \"${LIBRARY}\" not found`);\n\n// Books with an e-book file and no audio, newest first.\nconst filter = { type: 'group', join: 'AND', rules: [\n  { type: 'rule', field: 'format', operator: 'includesAny', value: EBOOK },\n  { type: 'rule', field: 'format', operator: 'excludesAll', value: AUDIO },\n  { type: 'rule', field: 'fileAvailability', operator: 'isPresent' },\n] };\nconst filed = [], refused = [];\nfor (let page = 0; filed.length < room; page++) {\n  const res = await bo('POST', `libraries/${lib.id}/books`,\n    { filter, sort: [{ field: 'addedAt', dir: 'desc' }], pagination: { page, size: 50 } });\n  const items = res.items || [];\n  for (const b of items) {\n    if (filed.length >= room) break;\n    if (busy.has(b.id)) continue;\n    const body = {\n      mediaKind: 'audiobook', targetBookId: b.id, title: b.title,\n      ...(b.subtitle ? { subtitle: b.subtitle } : {}),\n      ...(b.authors && b.authors.length ? { authors: b.authors } : {}),\n      ...(b.seriesName ? { seriesName: b.seriesName } : {}),\n      ...(b.isbn13 ? { isbn13: b.isbn13 } : {}),\n      ...(b.publishedYear ? { publishedYear: b.publishedYear } : {}),\n      ...(b.language ? { language: b.language } : {}),\n      note: 'Filed by n8n \"Books: find audiobooks\"',\n    };\n    try {\n      await bo('POST', 'book-requests', body);\n      filed.push(b.title);\n      busy.add(b.id);\n      state.counts.requested++;\n    } catch (e) {\n      // Refused (for example the book got audio meanwhile, or a duplicate):\n      // note it and go on with the next book.\n      if (status(e) >= 400 && status(e) < 500) { refused.push(`${b.title}: ${message(e).slice(0, 160)}`); busy.add(b.id); continue; }\n      throw e;\n    }\n  }\n  if ((page + 1) * 50 >= (res.total || 0) || !items.length) break;\n}\nreturn [{ json: { active, requested: filed, refused } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Every 15 minutes": {
+      "main": [
+        [
+          {
+            "node": "Find audiobooks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "errorWorkflow": "nfErrorAlert0001"
+  },
+  "pinData": {},
+  "tags": []
+}
