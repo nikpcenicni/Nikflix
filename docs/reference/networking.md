@@ -26,12 +26,13 @@ These are the networks configured in UniFi today (VLAN 110 since
 | 20 | Primary | `192.168.20.0/24` | `.6`-`.254` | Pi-hole, then `1.1.1.1` | On | Household computers, phones, TVs |
 | 30 | IOT | `192.168.30.0/24` | `.100`-`.254` | Pi-hole, then `1.1.1.1` | On | Smart-home devices, Home Assistant (`192.168.30.228`, DHCP) |
 | 50 | Internal | `192.168.50.0/24` | `.6`-`.95` | Pi-hole, then `1.1.1.1`; domain `lab.pcenicni.dev` | Off | Servers outside the cluster: the `mercury` Proxmox host and its VMs (OMV NAS, legacy authentik, legacy media stack), Mac mini |
+| 41 | Guest | `192.168.41.0/24` | `.100`-`.254` | Gateway | Off | Guest Wi-Fi. *Isolate Network* on, Hotspot zone, client device isolation on the SSID |
 | 60 | DMZ | `192.168.60.0/24` | `.6`-`.254` | Pi-hole, then `1.1.1.1` | Off | Nginx Proxy Manager `192.168.60.20` (public reverse proxy) |
 | 100 | corosync | `10.10.100.0/24` (set on the hosts) | VLAN only: no gateway, no DHCP | - | Off | Proxmox cluster heartbeat (`link0`, `nic0`). Not routed since 2026-12-06 |
 | 110 | storage | `10.10.110.0/24` (set on the hosts) | VLAN only: no gateway, no DHCP | - | - | Storage traffic between the Proxmox hosts (`nic2`). See [Set up the storage network](#set-up-the-storage-network) |
 
-- VLAN 40 is free (the IoT network moved to VLAN 30 on 2026-12-06) and
-  there is no guest network yet. VLAN 80 (storage) is deleted.
+- VLAN 40 is in use by the **Ebox** WAN, so no LAN network can use it.
+  Guest is on VLAN 41 (since 2026-12-06). VLAN 80 (storage) is deleted.
 - mDNS: the gateway's mDNS proxy covers only Primary (20) and IOT (30)
   (*Settings → Networks → Gateway mDNS Proxy*, Custom).
 - *Auto-Scale Network* is off for Management (VLAN 10), IOT and Internal,
@@ -56,8 +57,8 @@ These are the networks configured in UniFi today (VLAN 110 since
     resolve to Traefik and pods would lose their internet access. Leave the
     domain empty on every network except Internal (50). If you want
     device names, use `home.arpa` with conditional forwarding in Pi-hole.
-- Two WAN connections: **Ebox** (PPPoE, primary) and **Internet 2**
-  (DHCP).
+- Two WAN connections: **Ebox** (PPPoE on VLAN 40, primary) and
+  **Internet 2** (DHCP).
 
 !!! warning "Native VLANs, not tagged trunks"
     Every Proxmox node port sends and expects **untagged** frames. Set
@@ -110,10 +111,12 @@ burst of connections.
 
 ### Firewall today
 
-UniFi uses the zone-based firewall. **All seven internal networks are in
-one zone, "Internal"**, so traffic between VLANs is allowed. The two
-WANs are in the "External" zone. The DMZ, VPN, and Hotspot zones have
-no networks.
+UniFi uses the zone-based firewall. **All the internal networks except
+Guest are in one zone, "Internal"**, so traffic between those VLANs is
+allowed. Guest (41) is in the "Hotspot" zone (since 2026-12-06). The two
+WANs are in the "External" zone. The DMZ and VPN zones have no networks.
+The other zones are planned for the maintenance window: see
+[Firewall zones (maintenance window)](#firewall-zones-maintenance-window).
 
 Custom policies:
 
@@ -157,7 +160,7 @@ for the steps.
 |---|---|---|
 | 1 | Infrastructure | Network equipment and shared infrastructure services only (UniFi devices, Pi-hole). No user devices |
 | 10-19 | Lab | The Proxmox cluster, its VMs, Kubernetes, and storage the cluster uses |
-| 20-49 | Clients | User devices, most trusted first: 20 trusted, 30 restricted (IoT), 40 untrusted (guest) |
+| 20-49 | Clients | User devices, most trusted first: 20 trusted, 30 restricted (IoT), 41 untrusted (guest). Do not use 40: the Ebox WAN uses it |
 | 50-69 | Servers | Servers outside the cluster (50), then services exposed to the internet (60) |
 | 100+ | Cluster-only | Networks that only cluster nodes use. Not routed, no DHCP |
 
@@ -178,13 +181,16 @@ for the whole cluster. Do the steps in this order:
    is on `192.168.30.228` by DHCP: give it a fixed-IP reservation below
    `.100` (for example `.33`), and update the IP addresses that its
    integrations and the *IoT Only* network list use.
-2. **Create VLAN 40 (Guest)**, `192.168.40.0/24`, with UniFi guest
-   isolation and a guest SSID.
+2. **Create VLAN 41 (Guest)**, `192.168.41.0/24`, with UniFi guest
+   isolation and a guest SSID. Done 2026-12-06. Do not use VLAN 40: the
+   Ebox WAN uses it.
 3. **Move household devices off VLAN 1.** Set the switch port profiles of
    wired household devices to Primary (VLAN 20). Keep UniFi devices and
    Pi-hole on VLAN 1.
 4. **Create the firewall zones and rules** in
-   [Access between networks](#access-between-networks).
+   [Access between networks](#access-between-networks). Planned for the
+   maintenance window of 2026-12-31 to 2027-01-02: follow
+   [Firewall zones (maintenance window)](#firewall-zones-maintenance-window).
 
 VLAN 80 (Storage) was step 3 of the old list. It is deleted (done by
 2026-12-05).
@@ -195,7 +201,7 @@ VLAN 80 (Storage) was step 3 of the old list. It is deleted (done by
 |---|---|---|---|---|
 | Primary | 20 | `192.168.20.0/24` | Pi-hole `192.168.1.127` | Household SSID, WPA3 |
 | IoT | 30 | `192.168.30.0/24` | Pi-hole `192.168.1.127` | IoT SSID, WPA2/WPA3, 2.4 GHz enabled |
-| Guest | 40 | `192.168.40.0/24` | Gateway | Guest SSID, WPA2/WPA3 |
+| Guest | 41 | `192.168.41.0/24` | Gateway | Guest SSID, WPA2/WPA3 |
 
 ### Access between networks
 
@@ -204,13 +210,13 @@ Planned zone-based rules. Today all internal networks are in one zone
 connection is always allowed. VLAN 100 will not be routed, so it is not
 in the table.
 
-| From \ To | Internet | Infra (1) | Mgmt (10) | Primary (20) | IoT (30) | Guest (40) | Internal (50) | DMZ (60) |
+| From \ To | Internet | Infra (1) | Mgmt (10) | Primary (20) | IoT (30) | Guest (41) | Internal (50) | DMZ (60) |
 |---|---|---|---|---|---|---|---|---|
 | **Infra (1)** | Allow | - | Block | Block | Block | Block | Block | Block |
 | **Mgmt (10)** | Allow | Allow | - | Block | Allow | Block | Allow (NFS) | Allow |
 | **Primary (20)** | Allow | DNS only | Lab services only | - | Allow | Block | Allow (SMB) | Allow |
 | **IoT (30)** | Allow | DNS only | Block | Block | - | Block | Block | Block |
-| **Guest (40)** | Allow | Block | Block | Block | Block | - | Block | Block |
+| **Guest (41)** | Allow | Block | Block | Block | Block | - | Block | Block |
 | **Internal (50)** | Allow | DNS only | Block | Block | Block | Block | - | Block |
 | **DMZ (60)** | Allow | DNS only | Published services only | Block | Block | Block | Block | - |
 
@@ -229,11 +235,111 @@ in the table.
   that service's address and port. Nothing else in the DMZ can start a
   connection to a private network. See
   [Inbound from the internet](#inbound-from-the-internet).
-- **Guest (40)** uses UniFi guest isolation and client device isolation.
+- **Guest (41)** uses UniFi guest isolation and client device isolation.
   It does not use Pi-hole, so it never sees the `*.lab.pcenicni.dev`
   wildcard.
 - **mDNS:** turn on the mDNS reflector for VLANs 20 and 30 only, so
   Primary devices can find cast and AirPlay targets on IoT.
+- **Jellyfin exceptions:** the Mac mini (Internal, 50) uses two services
+  in the cluster (Mgmt, 10): the Dispatcharr tuner and the cluster
+  authentik LDAP. The table blocks Internal to Mgmt, so these two need
+  their own allow rules.
+
+### Firewall zones (maintenance window)
+
+Do this during the planned maintenance window, **2026-12-31 to
+2027-01-02** (the *Server move and new sign-in* window in
+`maintenance.yaml`). A wrong rule can stop Jellyfin, DNS, or the public
+sites, and users already expect downtime in that window.
+
+#### Before the window
+
+- [ ] Do [migration](#migration-from-todays-unifi-setup) step 3: no
+      household devices on VLAN 1. When VLAN 1 becomes the Infra zone,
+      devices on it cannot reach the other networks.
+- [ ] Give your admin devices (laptop, desktop) fixed IPs on Primary.
+      The *Admin devices to Lab* rule uses them.
+- [ ] Make sure that the WireGuard VPN works from a phone on mobile data.
+      VPN clients use a node's address on VLAN 10, so the VPN gets into
+      Lab if a rule locks you out.
+- [ ] Find the address and port of the cluster authentik LDAP:
+      `kubectl get svc -A | grep LoadBalancer`.
+
+#### 1. Create the zones
+
+*Settings → Security → Firewall → Create Zone.* Do not add networks yet.
+
+| Zone | Network | Type |
+|---|---|---|
+| `Infra` | Default (1) | New |
+| `Lab` | Management (10) | New |
+| `Trusted` | Primary (20) | New |
+| `IoT` | IOT (30) | New |
+| Hotspot | Guest (41) | Built-in. Done 2026-12-06 |
+| `Servers` | Internal (50) | New |
+| DMZ | DMZ (60) | Built-in |
+
+Corosync (100) and storage (110) are not routed, so they need no zone.
+At the end, the built-in Internal zone has no networks.
+
+#### 2. Create the allow policies
+
+*Firewall → Create Policy.* Keep *auto-allow return traffic* on. Custom
+policies come before the zone defaults, so you add only the allows.
+
+| Name | From | To |
+|---|---|---|
+| DNS to Pi-hole | Lab, Trusted, IoT, Servers, DMZ | Infra `192.168.1.127`, TCP/UDP 53 |
+| Lab to Infra | Lab | Infra, all |
+| Lab to IoT | Lab | IoT, all |
+| Lab to NAS (NFS) | Lab | Servers `192.168.50.105`, TCP/UDP 111, 2049 |
+| Lab to DMZ | Lab | DMZ, all |
+| Trusted to Traefik | Trusted | Lab `192.168.10.240`, TCP 80, 443 |
+| Admin devices to Lab | Trusted, admin device IPs only | Lab, all |
+| Trusted to IoT | Trusted | IoT, all |
+| Trusted to NAS (SMB) | Trusted | Servers `192.168.50.105`, TCP 445 |
+| Trusted to Jellyfin | Trusted | Servers `192.168.50.155`, TCP 8096 |
+| Trusted to DMZ | Trusted | DMZ, all |
+| Jellyfin to Dispatcharr | Servers `192.168.50.155` | Lab `192.168.10.241`, TCP 9191 |
+| Jellyfin to authentik LDAP | Servers `192.168.50.155` | Lab, the cluster authentik LDAP address and port |
+| NPM to Traefik | DMZ `192.168.60.20` | Lab `192.168.10.240`, TCP 80 |
+| NPM to Jellyfin | DMZ `192.168.60.20` | Servers `192.168.50.155`, TCP 8096 |
+| NPM to legacy hosts | DMZ `192.168.60.20` | Servers, one rule for each host and port in [Legacy names](#legacy-names) that is still active |
+
+The existing custom policies in [Firewall today](#firewall-today) stay.
+Delete *Allow HTTPS Traffic* (DMZ to Internal): *NPM to Traefik* and the
+other NPM rules replace it.
+
+#### 3. Check the zone matrix
+
+Compare each cell of the zone matrix with the table in
+[Access between networks](#access-between-networks). Between the
+internal zones, each cell must be **Block**, except the policies above.
+To External must be **Allow**. If UniFi sets a pair of custom zones to
+Allow, change it to Block.
+
+#### 4. Move the networks
+
+Add one network to its zone at a time, in this order. After each move,
+do the checks, and look in *Insights → Flows* for blocked traffic that
+you did not expect. If something breaks, move that network back to the
+Internal zone. This undoes the change immediately.
+
+| Order | Network to zone | Checks |
+|---|---|---|
+| 1 | IOT (30) to `IoT` | Home Assistant and smart devices work. Casting from a phone works |
+| 2 | DMZ (60) to DMZ | `nikflix.ca`, `auth.nikflix.ca`, and the legacy names open from mobile data |
+| 3 | Internal (50) to `Servers` | Jellyfin plays, Live TV works, sign-in works. The NAS shares mount from a laptop |
+| 4 | Default (1) to `Infra` | DNS works on all networks. The UniFi devices stay online |
+| 5 | Management (10) to `Lab` | Pods resolve names and mount NFS (`kubectl get pods -A` shows no new failures). ArgoCD syncs |
+| 6 | Primary (20) to `Trusted` | `*.lab.pcenicni.dev` opens. From an admin device, Proxmox and `kubectl` work |
+
+#### After the window
+
+- [ ] Rewrite [Firewall today](#firewall-today) from a new UniFi scan.
+- [ ] Mark [migration](#migration-from-todays-unifi-setup) step 4 done.
+- [ ] Remove the one-zone row from
+      [Known issues](#known-issues-unifi-scan-2026-12-05).
 
 ## IP address plan
 
@@ -354,8 +460,8 @@ UniFi (*Client Devices*, filter *Fixed IP*).
 
 | Issue | Why it matters | Fix |
 |---|---|---|
-| All VLANs are in one firewall zone ("Internal") | Nothing in [Access between networks](#access-between-networks) is enforced: IoT and the DMZ can reach Management and the NAS | Create the zones and rules, after the [migration](#migration-from-todays-unifi-setup) |
-| Wi-Fi is WPA2 only; no guest SSID; the printer SSID is on the server VLAN 50 | Weaker Wi-Fi security; printer on the server network | WPA3 (transition mode), guest SSID, move the printer to IoT |
+| All VLANs are in one firewall zone ("Internal") | Nothing in [Access between networks](#access-between-networks) is enforced: IoT and the DMZ can reach Management and the NAS | Create the zones and rules in the maintenance window (2026-12-31 to 2027-01-02). See [Firewall zones (maintenance window)](#firewall-zones-maintenance-window) |
+| Wi-Fi is WPA2 only; the printer SSID is on the server VLAN 50 | Weaker Wi-Fi security; printer on the server network | WPA3 (transition mode), move the printer to IoT. The guest SSID exists since 2026-12-06 |
 | About 15 stale DHCP reservations | Old Talos VMs and old node addresses on VLANs 1 and 50. For example, "Krypton" `192.168.1.70` is helium's `nic0` MAC | Delete them |
 | Argon's `nic2` links at 1 Gb/s | The others link at 2.5 Gb/s | Check the cable |
 | Gateway port 5 has a 10G link, but UniFi shows no LAN device or client on it | It is the gateway's 10G RJ45 port, the usual WAN port on this model, so it is probably the Ebox or Internet 2 uplink | Confirm which WAN uses it, then record it |

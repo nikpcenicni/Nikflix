@@ -245,8 +245,8 @@ See [Raspberry Pi hosts](../hardware/rack-1-compute.md#raspberry-pi-hosts).
 - [ ] Check the `r1-services` PoE budget in UniFi. The planned load is
       seven Raspberry Pi 5 boards and one Raspberry Pi 4.
 - [ ] Follow the [VLAN migration](networking.md#migration-from-todays-unifi-setup):
-      IoT on 30 (done 2026-12-06), Guest on 40, household devices off
-      VLAN 1, then the firewall zones.
+      IoT on 30 and Guest on 41 (done 2026-12-06), household devices off
+      VLAN 1, then the firewall zones in the 2026-12-31 maintenance window.
 - [ ] **Delete the Pangolin `*.pcenicni.dev` wildcard CNAME** in
       Cloudflare. A dangling wildcard allows a subdomain takeover.
 - [x] **Publish `auth`, `help` and `request.nikflix.ca`** (2026-12-05, see

@@ -158,10 +158,10 @@ What moved, and what still runs on each legacy host, is on
 
 | Item | Needs | Details |
 |---|---|---|
-| Firewall zones and rules (today all VLANs are in one zone) | UniFi admin | [Migration from today's setup](reference/networking.md#migration-from-todays-unifi-setup) |
-| VLAN migration: Guest on 40, household devices off VLAN 1 (IoT moved to 30 on 2026-12-06; give Home Assistant a reservation and update the *IoT Only* network list) | UniFi admin | [Migration from today's setup](reference/networking.md#migration-from-todays-unifi-setup) |
+| Firewall zones and rules (today all VLANs except Guest are in one zone). Do it in the maintenance window, 2026-12-31 to 2027-01-02 | UniFi admin | [Firewall zones (maintenance window)](reference/networking.md#firewall-zones-maintenance-window) |
+| VLAN migration: household devices off VLAN 1, before the maintenance window (IoT moved to 30 and Guest created on 41 on 2026-12-06; give Home Assistant a reservation and update the *IoT Only* network list) | UniFi admin | [Migration from today's setup](reference/networking.md#migration-from-todays-unifi-setup) |
 | Replace the `1.1.1.1` backup DNS with the two Pi-hole secondaries | Hardware, UniFi admin | [Known issues](reference/networking.md#known-issues-unifi-scan-2026-12-05) |
-| Wi-Fi: WPA3 transition mode, a guest SSID, printer to IoT | UniFi admin | [Known issues](reference/networking.md#known-issues-unifi-scan-2026-12-05) |
+| Wi-Fi: WPA3 transition mode, printer to IoT | UniFi admin | [Known issues](reference/networking.md#known-issues-unifi-scan-2026-12-05) |
 | Delete about 15 stale DHCP reservations | UniFi admin | [Known issues](reference/networking.md#known-issues-unifi-scan-2026-12-05) |
 | Confirm which WAN uses gateway port 5 | UniFi admin | [Port map: open items](reference/port-map.md#open-items) |
 | Argon `nic2` links at 1G (the others at 2.5G): check the cable | Hands on | [Port map: open items](reference/port-map.md#open-items) |
