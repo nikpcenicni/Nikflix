@@ -84,6 +84,10 @@ spec:
               value: "false"
             - name: N8N_BLOCK_ENV_ACCESS_IN_NODE
               value: "false"
+            # Code nodes may require('crypto') (random passwords for new
+            # Switch shop accounts in "Helpdesk: Access to an app").
+            - name: NODE_FUNCTION_ALLOW_BUILTIN
+              value: crypto
             # Owner: the authentik admin. n8n resets the owner to these
             # values on every start (overwriteExisting), so the password is
             # the one in the n8n SopsSecret (N8N_OWNER_PASSWORD; the hash is
@@ -166,6 +170,16 @@ spec:
               valueFrom: {secretKeyRef: {name: n8n, key: RADARR_ANIME_API_KEY}}
             - name: GOTIFY_MEDIA_TOKEN
               valueFrom: {secretKeyRef: {name: n8n, key: GOTIFY_MEDIA_TOKEN}}
+            # "Helpdesk: Access to an app" creates Switch shop accounts
+            # (Aerofoil, aerofoil namespace). Login: ../secrets/n8n-aerofoil.yaml.
+            - name: AEROFOIL_URL
+              value: http://aerofoil.aerofoil.svc.cluster.local:8465
+            - name: AEROFOIL_PUBLIC_URL
+              value: https://shop.nikflix.ca
+            - name: AEROFOIL_USER
+              valueFrom: {secretKeyRef: {name: n8n-aerofoil, key: AEROFOIL_USER}}
+            - name: AEROFOIL_PASSWORD
+              valueFrom: {secretKeyRef: {name: n8n-aerofoil, key: AEROFOIL_PASSWORD}}
             # Its own Secret (../secrets/n8n-bookorbit.yaml).
             - name: BOOKORBIT_API_KEY
               valueFrom: {secretKeyRef: {name: n8n-bookorbit, key: BOOKORBIT_API_KEY}}
