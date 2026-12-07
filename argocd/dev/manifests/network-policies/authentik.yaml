@@ -60,6 +60,29 @@ spec:
             matchLabels:
               kubernetes.io/metadata.name: monitoring
 ---
+# n8n calls the authentik API direct (Help Desk approvals), with
+# Host: auth.nikflix.ca so emailed links use the public address
+# (scripts/n8n/build_workflows.py).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-n8n-ingress
+  namespace: authentik
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: authentik
+      app.kubernetes.io/component: server
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: n8n
+      ports:
+        - port: 9000
+          protocol: TCP
+---
 # Server, worker, postgresql, and redis are all in this namespace and
 # communicate with each other.
 apiVersion: networking.k8s.io/v1
