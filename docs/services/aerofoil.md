@@ -50,7 +50,7 @@ NAS every 6 hours.
 
 | Path in the pod | Where | Contents |
 |---|---|---|
-| `/games` | NAS, NFS `192.168.50.105:/export/media/games/roms/switch` | The Switch library: one folder for each title (290 files, about 310 GB), next to mods, cheats and save data. Only `roms/switch`: Aerofoil serves Switch files only, so it cannot see or change `roms/wii` and `bios` |
+| `/games` | NAS, NFS `192.168.50.105:/export/media/games` | The parent of all ROMs: `roms/switch`, `roms/wii`, `bios`. Aerofoil's library is only `/games/roms/switch` (setting `library.paths`): one folder for each title (290 files, about 310 GB), next to mods, cheats and save data. Library maintenance works only inside the library, so `roms/wii` and `bios` are not changed |
 | `/app/data/saves` | NAS, `media/aerofoil/saves` | Save sync |
 | `/app/data/tmp` | NAS, `media/aerofoil/tmp` | Web uploads. A game of many GB goes here before it goes into the library, so it never fills the node |
 | `/app/conversion-tmp` | NAS, `media/aerofoil/conversion-tmp` | Staging for NSP/NSZ conversion. Not used today: the setting `library.conversion_staging_dir` is empty, so conversion writes next to the source file |
@@ -112,7 +112,7 @@ Manager, so one user with a bad password could lock out all users.
 
 `library.auto_maintenance` is on. Every 12 hours (and at each start)
 Aerofoil moves each game file it recognises into the naming templates at
-the top of `/games` (`media/games/roms/switch` on the NAS), and deletes old updates (`maintenance_delete_updates`):
+the top of the library, `/games/roms/switch`, and deletes old updates (`maintenance_delete_updates`):
 
 - `<Title> [<title id>]/Base/` for the base game
 - `<Title> [<title id>]/Updates/v<version>/` for updates
@@ -128,8 +128,12 @@ time `/games` was all of `media/games`, so the folders went to its top,
 and the run deleted the empty `bios` folder (maintenance deletes empty
 folders in the library). The same day the 83 folders were moved into
 `roms/switch` (app stopped; the paths in the pod stayed the same, so the
-database did not change), `/games` became `roms/switch` only, and `bios`
-was made again. The library went from 391 to 290 files (314 GB to 308 GB).
+database did not change), and `bios` was made again. Then `/games` became
+all of `media/games` again and the library path became `/games/roms/switch`:
+`libraries.path` and the 290 `files.filepath` rows in the database were
+changed with SQL while the app was stopped (a copy from before is
+`media/aerofoil/backup/aerofoil-before-repath-2026-12-07.db`). The next
+scan found 290 files, 0 new, 0 removed. The library went from 391 to 290 files (314 GB to 308 GB).
 The 101 files that went were second copies of a DLC or game that stays in
 the library at the same version, for example the same DLC as NSP and as
 NSZ. No title or version was lost (compared with the backup from before
@@ -159,7 +163,8 @@ image `luketanti/aerofoil:latest`, v2.6.0), at `shop.pcenicni.ca`
    to `aerofoil-data`, and its `saves` folder to `media/aerofoil/saves`.
    It had one empty folder, `admin`. 381 files in total.
 4. **Library:** not copied. It was already on the NAS.
-5. **Settings changed** for the cluster: `shop.host` to
+5. **Settings changed** for the cluster: `library.paths` to
+   `/games/roms/switch` (it was `/games`), `shop.host` to
    `shop.nikflix.ca`, `shop.hauth` emptied, `security.trust_proxy_headers`
    on with `trusted_proxies` (see above).
 
