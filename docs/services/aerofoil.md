@@ -33,8 +33,10 @@ flowchart LR
   is not a problem: the folders already belong to `1004`.
 - **Settings are in `/app/config/settings.yaml`**, not in env vars.
   Change them in the web UI (*Settings*), as an admin.
-- **Accounts are Aerofoil's own** (admin `admin`, users `Zoe` and
-  `gsdavidp`, and the service account `n8n-automation`). Tinfoil and
+- **Accounts are Aerofoil's own** (admins `admin` and `akadmin`, users
+  `Zoe` and `gsdavidp`, and the service account `n8n-automation`).
+  `akadmin` (made 2026-12-07) has its password in the macOS keychain of
+  the admin workstation (service `shop.nikflix.ca`). Tinfoil and
   CyberFoil send them as HTTP basic auth, so there is no authentik in
   front. **New accounts are self-service:** users ask in Help Desk
   (*Access to an app*, *Switch shop*); after an admin approves, n8n
