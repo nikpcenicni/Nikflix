@@ -775,7 +775,7 @@ without an enabled NPM host gets NPM's "Default Site" page.
 | `tube.pcenicni.ca` (5) | disabled (Tube Archivist, `media-server`) | none | Disabled. Delete the host |
 | `panel.pcenicni.ca` (3) | disabled (`192.168.50.47:8080`) | none | Disabled. Delete the host |
 | `komodo.pcenicni.ca` (13) | Komodo, `monitor` `192.168.50.110:9120` | ArgoCD (admins) | Keep while legacy stacks run |
-| `gitea.pcenicni.ca` (15) | Gitea, `192.168.50.203:3000` | none | Not in the cluster |
+| `gitea.pcenicni.ca` (15) | none (Gitea removed 2026-12-07) | Forgejo, `git.lab.pcenicni.dev` (LAN only) | Retired: the repositories were copied to the Forgejo org `legacy-gitea`. Delete the host if it is still there |
 | `adventure.pcenicni.ca`, `adventure-api.pcenicni.ca` (10, 11) | `192.168.50.140:8015`, `:8016` | none | Not in the cluster |
 | `bambuddy.pcenicni.ca` (6) | `192.168.50.130:8870` (3D printer) | none | Not in the cluster |
 | `shelfmark.pcenicni.ca` (14) | Shelfmark, arrs VM `192.168.50.120:8084` | BookOrbit's own book requests | Not in the cluster. Returns 502 on 2026-12-06 (Shelfmark is down) |
@@ -786,7 +786,7 @@ Gaps:
 
 - **Status page:** done. Gatus on the RackNerd VPS at `status.nikflix.ca`
   ([Status page](../services/status.md)).
-- **Legacy services with no cluster version:** Gitea, AdventureLog
+- **Legacy services with no cluster version:** AdventureLog
   (`adventure`), Bambuddy, Shelfmark, Aerofoil (`shop`), Komodo, and the
   `jellyfin-dev` test Jellyfin on `media-server`. Decide to move, keep or
   retire each one before the legacy hosts are shut down.

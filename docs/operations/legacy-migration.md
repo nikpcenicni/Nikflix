@@ -109,7 +109,7 @@ On 2026-12-06:
 
 ## Open decisions
 
-- **Legacy services with no cluster version:** Gitea, AdventureLog,
+- **Legacy services with no cluster version:** AdventureLog,
   Bambuddy, Shelfmark, Aerofoil, Komodo and `jellyfin-dev`. Move, keep or
   retire each one.
 
