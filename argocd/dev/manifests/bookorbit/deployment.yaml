@@ -33,6 +33,24 @@
 # /usenet (download-client path mappings /data/torrents -> /torrents and
 # /data/usenet -> /usenet), and copies it into the Book Dock.
 #
+# Downloads never go to the node's disk. Every folder under /data that
+# holds downloaded or imported files is a NAS folder
+# (media/bookdrop/bookorbit/<name>, volume "staging") mounted over its
+# place in the local data volume:
+#   /data/book-dock          Book Dock (BOOK_DOCK_PATH default)
+#   /data/request-downloads  direct downloads (Anna's Archive, LibGen, ...)
+#   /data/client-downloads   download-client staging
+#   /data/request-uploads    files uploaded to fulfil a request
+#   /data/upload-sessions    uploads in progress
+#   /data/tmp                release extraction (zip/rar) on import
+# Upstream (docs/STORAGE.md) prefers local disk for these; NFS is our
+# choice. The paths are fixed in BookOrbit (only the dock has an env var),
+# so they are mounted, not configured. Files move between them and into
+# the libraries by copy, not hardlink (separate mounts). The local volume
+# keeps only app data: covers, thumbnails, caches, plugins. /tmp (an
+# emptyDir on the node) holds only short-lived files: reader and Kobo
+# conversions, and browser uploads while they arrive.
+#
 # Runs as the NAS media account (UID 1004, GID 100), like the media stack.
 # The image's entrypoint drops from root with su-exec only when it starts
 # as root; started as a non-root user it checks that /data is writable,
@@ -141,6 +159,24 @@ spec:
             - name: usenet
               mountPath: /usenet
               readOnly: true
+            - name: staging
+              mountPath: /data/book-dock
+              subPath: book-dock
+            - name: staging
+              mountPath: /data/request-downloads
+              subPath: request-downloads
+            - name: staging
+              mountPath: /data/client-downloads
+              subPath: client-downloads
+            - name: staging
+              mountPath: /data/request-uploads
+              subPath: request-uploads
+            - name: staging
+              mountPath: /data/upload-sessions
+              subPath: upload-sessions
+            - name: staging
+              mountPath: /data/tmp
+              subPath: tmp
             - name: tmp
               mountPath: /tmp
           # The first start runs every database migration.
@@ -202,5 +238,11 @@ spec:
             server: 192.168.50.105
             path: /export/usenet
             readOnly: true
+        # Download and import staging on the NAS (see the header). The
+        # subfolders must exist: kubelet cannot make them (root squash).
+        - name: staging
+          nfs:
+            server: 192.168.50.105
+            path: /export/media/bookdrop/bookorbit
         - name: tmp
           emptyDir: {}
