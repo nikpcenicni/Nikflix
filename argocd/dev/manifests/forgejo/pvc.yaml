@@ -1,0 +1,15 @@
+# Forgejo's job queues (LevelDB). Local storage: LevelDB uses file locks
+# and mmap, which are not reliable on NFS. Nothing here is precious - a
+# lost queue only drops background jobs that were not finished yet.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: forgejo-local
+  labels:
+    app.kubernetes.io/name: forgejo
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 1Gi

@@ -1,0 +1,29 @@
+# HTTP (web UI, Git over HTTPS, LFS) behind the Ingress, and Forgejo's
+# built-in SSH server behind Traefik's `ssh` entrypoint (ingress.yaml).
+apiVersion: v1
+kind: Service
+metadata:
+  name: forgejo-http
+  labels:
+    app.kubernetes.io/name: forgejo
+spec:
+  selector:
+    app.kubernetes.io/name: forgejo
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: forgejo-ssh
+  labels:
+    app.kubernetes.io/name: forgejo
+spec:
+  selector:
+    app.kubernetes.io/name: forgejo
+  ports:
+    - name: ssh
+      port: 2222
+      targetPort: ssh

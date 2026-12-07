@@ -1,0 +1,11 @@
+# Forgejo - self-hosted Git server. See deployment.yaml.
+# ../../apps/forgejo.yaml deploys this.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: forgejo
+resources:
+  - postgres.yaml
+  - pvc.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml

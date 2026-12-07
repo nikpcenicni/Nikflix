@@ -1,0 +1,48 @@
+# git.lab.pcenicni.dev - LAN only, like the other *.lab names (the *.lab
+# wildcard already points at Traefik, 192.168.10.240).
+#   HTTPS: Ingress below, certificate from cert-manager.
+#   SSH:   Traefik's `ssh` entrypoint (port 22 on 192.168.10.240, see
+#          ../../values/traefik-values.yaml) passes raw TCP to Forgejo's
+#          built-in SSH server. Clone URLs are
+#          git@git.lab.pcenicni.dev:<owner>/<repo>.git.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: forgejo
+  labels:
+    app.kubernetes.io/name: forgejo
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: ["git.lab.pcenicni.dev"]
+      secretName: forgejo-tls
+  rules:
+    - host: git.lab.pcenicni.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: forgejo-http
+                port:
+                  name: http
+---
+# SSH has no SNI, so HostSNI(`*`): everything on the `ssh` entrypoint goes
+# to Forgejo.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRouteTCP
+metadata:
+  name: forgejo-ssh
+  labels:
+    app.kubernetes.io/name: forgejo
+spec:
+  entryPoints:
+    - ssh
+  routes:
+    - match: HostSNI(`*`)
+      services:
+        - name: forgejo-ssh
+          port: 2222
