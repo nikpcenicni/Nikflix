@@ -31,6 +31,7 @@ All dates are local time (Eastern).
 | NAS ownership | Legacy stack writes as `1000:100` | Cluster writes as `media` (`1004:1004`) | 2026-12-06 | Group, folder owners and share permissions on the NAS | Not needed: the legacy stack is turned off | [NAS user and group](../services/media-stack.md#nas-user-and-group) |
 | Status page | Status page on `192.168.20.16:8081` (down) | Gatus on a VPS, `status.nikflix.ca` | 2026-12-05 | New checks (nothing copied) | `status.pcenicni.ca` redirects | [Status page](../services/status.md) |
 | Live TV (Dispatcharr) | Komodo on the arrs VM, `192.168.50.120:1866` | Dispatcharr, Jellyfin tuner `192.168.10.241:9191`, UI `dispatcharr.lab.pcenicni.dev` | 2026-12-06 | All of `/data` (database, 2,184 channels, plugins, logos); Jellyfin tuner and guide URLs changed | Container stopped, volume kept | [Live TV](../services/media-stack.md#live-tv-dispatcharr) |
+| AdventureLog | Split frontend/backend on `192.168.50.140` (`adventure.pcenicni.ca`, `adventure-api.pcenicni.ca`) | AdventureLog 0.14.0, `adventure.nikflix.ca` | 2026-12-07 | PostgreSQL dump (10 users, 46 locations), media (276 files), the legacy `SECRET_KEY`; six sign-ins relinked to the cluster authentik. Registration is now closed and password login is off | Containers stopped (restart `no`), volumes kept. Redirects ready in Traefik | [AdventureLog: Data from the legacy app](../services/adventurelog.md#data-from-the-legacy-app) |
 | m3u-editor | Komodo on the arrs VM, `192.168.50.120:36400` | Removed 2026-12-06 after the move: nothing used it (no consumer, last viewer activity 2026-05-13, playlist refresh failing) | 2026-12-06 | - | Container stopped, volumes kept | [Live TV](../services/media-stack.md#live-tv-dispatcharr) |
 
 New services with no legacy version (not migrations): Help Desk, Gotify,
@@ -105,11 +106,12 @@ On 2026-12-06:
 | `auth1` (`192.168.50.190`) | Legacy authentik (Komodo signs in there), `pangolin-site` | - |
 | `monitor` (`192.168.50.110`) | Komodo | Tracearr container and volumes |
 | arrs VM (`192.168.50.120`) | Nothing that answers on the app ports (checked 2026-12-06). The VM itself is up | The legacy *arr apps and download clients (turned off 2026-12-06); Rewindarr (config in `/mnt/config/rewindarr`); Dispatcharr and m3u-editor (stopped 2026-12-06, volumes kept); Shelfmark |
+| `192.168.50.140` | Mealie, Actual Budget, Open WebUI, OpenGym, IT-Tools, Komodo Periphery | AdventureLog (stopped 2026-12-07; volumes `adventure-log_postgres_data`, `adventure-log_adventurelog_media`) |
 | `media-server` (`192.168.50.150`) | Aerofoil, the `jellyfin-dev` test Jellyfin, a Pangolin site (`newt-media`) | BookOrbit (volumes `bookorbit-data`, `bookorbit-postgres-data`); empty Komodo stacks |
 
 ## Open decisions
 
-- **Legacy services with no cluster version:** AdventureLog,
+- **Legacy services with no cluster version:**
   Bambuddy, Shelfmark, Aerofoil, Komodo and `jellyfin-dev`. Move, keep or
   retire each one.
 
@@ -128,7 +130,7 @@ Do these in order. Each item is also on the [Roadmap](../roadmap.md).
    weeks: stop the legacy authentik on `auth1`, and point the
    `auth.pcenicni.ca` NPM host at Traefik.
 4. Delete the stopped copies: Tracearr on `monitor`, Rewindarr,
-   Dispatcharr and m3u-editor on the arrs VM, BookOrbit on `media-server`, with their Komodo stacks and volumes.
+   Dispatcharr and m3u-editor on the arrs VM, BookOrbit on `media-server`, AdventureLog on `192.168.50.140`, with their Komodo stacks and volumes.
 5. Delete the disabled NPM hosts (`tracearr`, `tube`, `panel`), and set
    NPM's default site to 404.
 6. After 30-60 days, remove the `jellyfin.pcenicni.ca` alias. Check the

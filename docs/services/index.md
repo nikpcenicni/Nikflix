@@ -24,6 +24,7 @@ site, and the user article in Help Desk.</p>
 | **Help Desk** (Frappe Helpdesk) | `help.nikflix.ca` | `helpdesk.lab.pcenicni.dev` | authentik only (OIDC) | [Help Desk](help-desk.md), [Help Desk requests](help-desk-requests.md) | *Getting help: opening a ticket*, *Account requests: app access, sign-in help and changes*, *Inviting someone to Nikflix*, *Family groups* |
 | **Notifications** (Gotify) | `notify.nikflix.ca`, `inotify.nikflix.ca` | `gotify.lab.pcenicni.dev` | authentik (OIDC) | [Notifications](notifications.md) | *Getting notifications on your phone* |
 | **Books** (BookOrbit) | `books.nikflix.ca` | - | authentik (OIDC) | [Books](books.md) | *Reading books and listening to audiobooks* |
+| **AdventureLog** | `adventure.nikflix.ca` | - | authentik only (OIDC) | [AdventureLog](adventurelog.md) | - |
 | **Dashboard** (Homepage) | `dash.nikflix.ca` | - | authentik (forward-auth) | [Dashboard](dashboard.md) | *Welcome: what you can use*, *Signing in to your account* |
 | **Status** (Gatus) | `status.nikflix.ca` | - | - (public, read-only) | [Status page](status.md) | *Is Nikflix down? Checking the status page* |
 | **Nikflix account** (authentik) | `auth.nikflix.ca` | `auth.lab.pcenicni.dev` | - | [Identity (authentik)](identity.md) | *Welcome: what you can use*, *Signing in to your account*, *Changing or resetting your password* |
@@ -39,7 +40,7 @@ flowchart LR
     U["User on the internet"] --> CF["Cloudflare DNS<br/>nikflix.ca names<br/>(cf-ddns keeps the WAN IP current)"]
     CF --> NPM["Nginx Proxy Manager<br/>DMZ, VLAN 60"]
     NPM -->|"nikflix.ca"| JF["Jellyfin<br/>Mac Mini"]
-    NPM -->|"auth, help, request,<br/>rewind, notify, inotify,<br/>news, books"| T["Traefik<br/>192.168.10.240"]
+    NPM -->|"auth, help, request,<br/>rewind, notify, inotify,<br/>news, books,<br/>adventure"| T["Traefik<br/>192.168.10.240"]
     T --> APPS["Cluster apps"]
     L["User on the LAN"] -->|"Pi-hole sends the same names<br/>to the DMZ proxy"| NPM
 ```

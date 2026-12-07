@@ -722,12 +722,13 @@ proxy can reach every internal network today. That is the gap
 | `dash.nikflix.ca` | Users' dashboard (Homepage) | Traefik `192.168.10.240:80` → `dashboard:3000` | Through Nginx Proxy Manager. authentik forward-auth (Nikflix outpost), every user |
 | `status.nikflix.ca` | Gatus status page | RackNerd VPS `104.129.28.176` (Caddy :443) | Not through NPM: its own `A` record, DNS only, so it stays up when home is down |
 | `books.nikflix.ca` | BookOrbit (Books; Kobo and OPDS endpoints on the same name) | Traefik `192.168.10.240:80` → `bookorbit:3000` | Through Nginx Proxy Manager, WebSockets on. Sign-in with authentik (OIDC). Replaces the legacy `books.pcenicni.ca`. The Ingress is in `manifests/bookorbit/ingress.yaml` |
+| `adventure.nikflix.ca` | AdventureLog (one name: frontend, `/accounts`, `/admin`, `/media`) | Traefik `192.168.10.240:80` → `adventurelog:80` | Through Nginx Proxy Manager, WebSockets on. Sign-in with authentik only (OIDC). Replaces the legacy `adventure.pcenicni.ca` and `adventure-api.pcenicni.ca`. The Ingress is in `manifests/adventurelog/ingress.yaml` |
 | `pcenicni.ca` | Redirect to `https://request.nikflix.ca/` (302) | Traefik `192.168.10.240:80`, Middleware `media/pcenicni-ca-to-request` | Through Nginx Proxy Manager (its existing `pcenicni.ca` proxy host). The Ingress is in `public-nikflix-ca.yaml` |
 | `nikflix.ca` | Jellyfin | Mac mini (`192.168.50.155`), port `8096` | Through Nginx Proxy Manager. Jellyfin handles its own login (LDAP to the cluster authentik), so its apps keep working. The proxy does not add authentik forward-auth |
 
 ### Public cluster apps on nikflix.ca
 
-`auth`, `help`, `request`, `rewind`, `news`, `books`, `dash`, `notify` and `inotify.nikflix.ca` reach the cluster through Nginx
+`auth`, `help`, `request`, `rewind`, `news`, `books`, `adventure`, `dash`, `notify` and `inotify.nikflix.ca` reach the cluster through Nginx
 Proxy Manager:
 
 1. Cloudflare records (DNS only) point the names at the WAN IP: the
@@ -776,7 +777,7 @@ without an enabled NPM host gets NPM's "Default Site" page.
 | `panel.pcenicni.ca` (3) | disabled (`192.168.50.47:8080`) | none | Disabled. Delete the host |
 | `komodo.pcenicni.ca` (13) | Komodo, `monitor` `192.168.50.110:9120` | ArgoCD (admins) | Keep while legacy stacks run |
 | `gitea.pcenicni.ca` (15) | none (Gitea removed 2026-12-07) | Forgejo, `git.lab.pcenicni.dev` (LAN only) | Retired: the repositories were copied to the Forgejo org `legacy-gitea`. Delete the host if it is still there |
-| `adventure.pcenicni.ca`, `adventure-api.pcenicni.ca` (10, 11) | `192.168.50.140:8015`, `:8016` | none | Not in the cluster |
+| `adventure.pcenicni.ca`, `adventure-api.pcenicni.ca` (10, 11) | `192.168.50.140:8015`, `:8016` (stopped 2026-12-07) | `adventure.nikflix.ca` | Redirect (302, path kept) ready in `legacy-redirects.yaml`. Point both NPM hosts at Traefik |
 | `bambuddy.pcenicni.ca` (6) | `192.168.50.130:8870` (3D printer) | none | Not in the cluster |
 | `shelfmark.pcenicni.ca` (14) | Shelfmark, arrs VM `192.168.50.120:8084` | BookOrbit's own book requests | Not in the cluster. Returns 502 on 2026-12-06 (Shelfmark is down) |
 | `shop.pcenicni.ca` (17) | Aerofoil, `media-server` `192.168.50.150:8465` | none | Not in the cluster |
@@ -786,8 +787,9 @@ Gaps:
 
 - **Status page:** done. Gatus on the RackNerd VPS at `status.nikflix.ca`
   ([Status page](../services/status.md)).
-- **Legacy services with no cluster version:** AdventureLog
-  (`adventure`), Bambuddy, Shelfmark, Aerofoil (`shop`), Komodo, and the
+- **AdventureLog:** done. `adventure.nikflix.ca`
+  ([AdventureLog](../services/adventurelog.md)).
+- **Legacy services with no cluster version:** Bambuddy, Shelfmark, Aerofoil (`shop`), Komodo, and the
   `jellyfin-dev` test Jellyfin on `media-server`. Decide to move, keep or
   retire each one before the legacy hosts are shut down.
 - **Book requests:** Shelfmark served book downloads for the old Books.
