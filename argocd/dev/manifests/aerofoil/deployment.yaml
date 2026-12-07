@@ -13,12 +13,14 @@
 # It does no harm.
 #
 # Storage:
-#   /games               NAS, NFS 192.168.50.105:/export/media/games/
-#                        roms/switch - the Switch library, one folder per
-#                        title (about 310 GB), next to mods and save data.
-#                        Only roms/switch: Aerofoil serves Switch files
-#                        only, and its library maintenance must not touch
-#                        roms/wii or bios.
+#   /games               NAS, NFS 192.168.50.105:/export/media/games -
+#                        the parent of all ROMs (roms/switch, roms/wii,
+#                        bios). Aerofoil's library is only
+#                        /games/roms/switch (settings.yaml library.paths):
+#                        one folder per title (about 310 GB), next to mods
+#                        and save data. Library maintenance works only
+#                        inside the library, so roms/wii and bios are not
+#                        touched.
 #   /app/config          local-path (pvc.yaml): the SQLite database, the
 #                        settings and the keys. backup.yaml copies it to
 #                        the NAS every 6 hours.
@@ -53,7 +55,7 @@ metadata:
   labels:
     app.kubernetes.io/name: aerofoil
 spec:
-  replicas: 1
+  replicas: 0  # 1 when the library path is /games/roms/switch
   strategy:
     type: Recreate  # SQLite on a ReadWriteOnce volume
   selector:
@@ -141,4 +143,4 @@ spec:
         - name: games
           nfs:
             server: 192.168.50.105
-            path: /export/media/games/roms/switch
+            path: /export/media/games
