@@ -90,6 +90,19 @@ Torrents do not seed after the download:
    is on for both download clients). SABnzbd downloads are removed in the
    same way.
 
+qBittorrent queue (**Options → BitTorrent → Torrent Queueing**; in its
+`qBittorrent.conf`, not in git; set 2026-12-07):
+
+| Setting | Value |
+|---|---|
+| Maximum active downloads | 8 (was 3) |
+| Maximum active torrents | 12 (was 5) |
+| Do not count slow torrents in these limits | On: a torrent under 2 KiB/s for 60 seconds gives its slot to the next one in the queue |
+
+With 3 slots and slow torrents counted, one stalled torrent held a slot
+and about 30 downloads waited (Sonarr, Radarr and Books requests share
+the queue).
+
 Thus `torrents` and `usenet` contain only downloads that are in progress
 or that wait for import. If a download stays there for more than a day,
 it is a blocked import (see [Blocked imports](#blocked-imports)) or a
