@@ -191,6 +191,28 @@ spec:
         - port: 6246
           protocol: TCP
 ---
+# n8n's "Media: books first in qBittorrent" workflow moves BookOrbit's
+# torrents (categories books, audiobooks, comics) to the top of the queue.
+# qBittorrent accepts the pod network without a login.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-n8n-qbittorrent-ingress
+  namespace: media
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: qbittorrent
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: n8n
+      ports:
+        - port: 8080
+          protocol: TCP
+---
 # Notifications: post to Gotify in the cluster
 # (http://gotify.gotify.svc.cluster.local). See gotify.yaml.
 apiVersion: networking.k8s.io/v1
