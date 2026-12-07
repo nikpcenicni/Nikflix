@@ -1,0 +1,23 @@
+    # Actual Budget - personal budgets for Nikflix users at budget.nikflix.ca
+# (../manifests/actual/). Replaces the legacy Actual on 192.168.50.140.
+    # See docs/services/household-apps.md.
+    apiVersion: argoproj.io/v1alpha1
+    kind: Application
+    metadata:
+      name: actual
+      namespace: argocd
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/nikpcenicni/Nikflix.git
+        targetRevision: main
+        path: argocd/dev/manifests/actual
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: actual
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true

@@ -1,0 +1,28 @@
+# tools.lab.pcenicni.dev, LAN only, behind authentik forward-auth: only
+# Lab Admins (the "IT-Tools" application's policy in the authentik
+# blueprint, served by the Media stack outpost).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: it-tools
+  labels:
+    app.kubernetes.io/name: it-tools
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    traefik.ingress.kubernetes.io/router.middlewares: media-authentik-forward-auth@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: tools.lab.pcenicni.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: it-tools
+                port:
+                  name: http
+  tls:
+    - hosts: [tools.lab.pcenicni.dev]
+      secretName: it-tools-tls

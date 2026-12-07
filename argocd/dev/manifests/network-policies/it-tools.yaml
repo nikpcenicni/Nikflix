@@ -1,0 +1,47 @@
+# it-tools namespace - IT-Tools. Deny by default, then allow:
+#   in:  Traefik (tools.lab.pcenicni.dev, after forward-auth) to IT-Tools (80)
+#   out: nothing (the tools run in the browser)
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: it-tools
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns-egress
+  namespace: it-tools
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - {port: 53, protocol: UDP}
+        - {port: 53, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-it-tools-ingress
+  namespace: it-tools
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: it-tools
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+      ports:
+        - {port: 80, protocol: TCP}

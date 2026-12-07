@@ -1,0 +1,75 @@
+# Actual Budget (https://actualbudget.org) - envelope budgeting for
+# Nikflix users. Replaces the legacy Actual (Komodo stack actual-budget on
+# 192.168.50.140, port 5006, v26.12.0).
+#
+# Sign-in: OpenID through authentik (application "Actual Budget", slug
+# actual-budget). The OpenID settings (issuer, client, server host name)
+# are a row in Actual's own database (server-files/account.sqlite,
+# table auth, method openid), not env vars: they were changed from the
+# legacy authentik to https://auth.nikflix.ca when the data was copied
+# in. Password login is off (auth method password inactive). Users are
+# matched by user name, so the legacy accounts keep their budgets. A new
+# Nikflix user gets an account at the first sign-in; no group needed.
+#
+# The image runs as the user actual (1001).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: actual
+  labels:
+    app.kubernetes.io/name: actual
+spec:
+  replicas: 0  # 1 when the legacy data is copied in
+  strategy:
+    type: Recreate  # SQLite on a ReadWriteOnce volume
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: actual
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: actual
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: actual
+          image: docker.io/actualbudget/actual-server:26.12.0
+          env:
+            - name: TZ
+              value: America/Toronto
+            - name: ACTUAL_LOGIN_METHOD
+              value: openid
+          ports:
+            - name: http
+              containerPort: 5006
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 15
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 25m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: actual-data

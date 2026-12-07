@@ -1,0 +1,125 @@
+# Open WebUI (https://openwebui.com) - AI chat (OpenAI and Anthropic
+# models) for the members of the authentik group "Open WebUI Users".
+# Replaces the legacy Open WebUI (Komodo stack openweb-ui on
+# 192.168.50.140, port 11674, v0.13.5).
+#
+# Sign-in: authentik only (application "Open WebUI", slug open-webui).
+#   The application has a policy: only members of "Open WebUI Users" or
+#   "Open WebUI Admins" get through authentik. The API keys cost money,
+#   so it is not open to every Nikflix user. Users ask for it in Help
+#   Desk ("Access to an app", "AI chat").
+#   ENABLE_OAUTH_ROLE_MANAGEMENT: the groups claim sets the Open WebUI
+#   role at each sign-in: "Open WebUI Admins" = admin.
+#   OAUTH_MERGE_ACCOUNTS_BY_EMAIL: legacy accounts are matched by email.
+#   ENABLE_LOGIN_FORM=false: no password form.
+#
+# Most settings live in Open WebUI's database (Admin panel), and the
+# database wins over env vars. The OIDC settings below were deleted from
+# the copied database (config rows oauth.*, see
+# docs/services/household-apps.md), so these env vars apply. Do not
+# change OAuth settings in the Admin panel; change them here.
+#
+# The image runs as root; the container drops every capability.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: open-webui
+  labels:
+    app.kubernetes.io/name: open-webui
+spec:
+  replicas: 0  # 1 when the legacy data is copied in
+  strategy:
+    type: Recreate  # SQLite on a ReadWriteOnce volume
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: open-webui
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: open-webui
+    spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: open-webui
+          image: ghcr.io/open-webui/open-webui:v0.13.5
+          env:
+            - name: WEBUI_URL
+              value: https://ai.nikflix.ca
+            - name: ENV
+              value: prod
+            - name: DO_NOT_TRACK
+              value: "true"
+            - name: SCARF_NO_ANALYTICS
+              value: "true"
+            - name: ANONYMIZED_TELEMETRY
+              value: "false"
+            - name: WEBUI_SECRET_KEY
+              valueFrom: {secretKeyRef: {name: open-webui, key: WEBUI_SECRET_KEY}}
+            - name: ENABLE_OLLAMA_API
+              value: "false"
+            - name: OPENAI_API_KEY
+              valueFrom: {secretKeyRef: {name: open-webui, key: OPENAI_API_KEY}}
+            - name: ANTHROPIC_API_KEY
+              valueFrom: {secretKeyRef: {name: open-webui, key: ANTHROPIC_API_KEY}}
+            - name: AUXILIARY_EMBEDDING_MODEL
+              value: TaylorAI/bge-micro-v2
+            # Sign-in
+            - name: ENABLE_LOGIN_FORM
+              value: "false"
+            - name: ENABLE_OAUTH_SIGNUP
+              value: "true"
+            - name: OAUTH_MERGE_ACCOUNTS_BY_EMAIL
+              value: "true"
+            - name: OAUTH_PROVIDER_NAME
+              value: Nikflix
+            - name: OPENID_PROVIDER_URL
+              value: https://auth.nikflix.ca/application/o/open-webui/.well-known/openid-configuration
+            - name: OPENID_REDIRECT_URI
+              value: https://ai.nikflix.ca/oauth/oidc/callback
+            - name: OAUTH_CLIENT_ID
+              valueFrom: {secretKeyRef: {name: open-webui, key: OAUTH_CLIENT_ID}}
+            - name: OAUTH_CLIENT_SECRET
+              valueFrom: {secretKeyRef: {name: open-webui, key: OAUTH_CLIENT_SECRET}}
+            - name: OAUTH_SCOPES
+              value: openid email profile
+            - name: ENABLE_OAUTH_ROLE_MANAGEMENT
+              value: "true"
+            - name: OAUTH_ROLES_CLAIM
+              value: groups
+            - name: OAUTH_ALLOWED_ROLES
+              value: Open WebUI Users,Open WebUI Admins
+            - name: OAUTH_ADMIN_ROLES
+              value: Open WebUI Admins
+          ports:
+            - name: http
+              containerPort: 8080
+          volumeMounts:
+            - name: data
+              mountPath: /app/backend/data
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 15
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 1Gi
+            limits:
+              memory: 3Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: open-webui-data

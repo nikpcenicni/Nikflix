@@ -1,0 +1,15 @@
+    # Open WebUI's /app/backend/data: webui.db (SQLite: users, chats, settings),
+# uploads, the vector database and the model cache (about 2 GB today).
+# local-path: SQLite does not belong on NFS.
+    apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      name: open-webui-data
+      labels:
+        app.kubernetes.io/name: open-webui
+    spec:
+      accessModes: [ReadWriteOnce]
+      storageClassName: local-path
+      resources:
+        requests:
+          storage: 15Gi

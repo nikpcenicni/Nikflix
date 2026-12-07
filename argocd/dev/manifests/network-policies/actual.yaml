@@ -1,0 +1,73 @@
+# actual namespace - Actual Budget. Deny by default, then allow:
+#   in:  Traefik (budget.nikflix.ca) to Actual (5006)
+#   out: Nginx Proxy Manager (auth.nikflix.ca, OpenID), HTTPS on the
+#        internet (bank sync: GoCardless, SimpleFIN)
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: actual
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns-egress
+  namespace: actual
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - {port: 53, protocol: UDP}
+        - {port: 53, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-actual-ingress
+  namespace: actual
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: actual
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+      ports:
+        - {port: 5006, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-actual-egress
+  namespace: actual
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: actual
+  policyTypes: [Egress]
+  egress:
+    # auth.nikflix.ca: OIDC discovery, token exchange and JWKS (CoreDNS
+    # sends the name to Nginx Proxy Manager).
+    - to:
+        - ipBlock:
+            cidr: 192.168.60.20/32
+      ports:
+        - {port: 443, protocol: TCP}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+      ports:
+        - {port: 443, protocol: TCP}

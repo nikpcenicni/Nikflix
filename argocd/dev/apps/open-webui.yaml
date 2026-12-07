@@ -1,0 +1,25 @@
+    # Open WebUI - AI chat for the members of "Open WebUI Users" at ai.nikflix.ca
+# (../manifests/open-webui/). Replaces the legacy Open WebUI on
+# 192.168.50.140. Needs the open-webui SopsSecret
+# (../manifests/secrets/open-webui.yaml).
+    # See docs/services/household-apps.md.
+    apiVersion: argoproj.io/v1alpha1
+    kind: Application
+    metadata:
+      name: open-webui
+      namespace: argocd
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/nikpcenicni/Nikflix.git
+        targetRevision: main
+        path: argocd/dev/manifests/open-webui
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: open-webui
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true

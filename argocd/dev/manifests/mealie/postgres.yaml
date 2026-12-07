@@ -1,0 +1,97 @@
+# Mealie's own PostgreSQL (recipes, users, households, meal plans).
+# Official postgres image, one replica, local-path volume, like listmonk's.
+# The password is POSTGRES_PASSWORD in the mealie Secret
+# (../secrets/mealie.yaml); it is used only when the volume is empty. The
+# legacy database (PostgreSQL 15) was restored here with pg_dump/pg_restore.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mealie-postgres
+  labels:
+    app.kubernetes.io/name: mealie-postgres
+spec:
+  serviceName: mealie-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mealie-postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mealie-postgres
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: docker.io/library/postgres:17.7-alpine
+          env:
+            - name: POSTGRES_USER
+              value: mealie
+            - name: POSTGRES_DB
+              value: mealie
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: mealie, key: POSTGRES_PASSWORD}}
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - name: postgres
+              containerPort: 5432
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: run
+              mountPath: /var/run/postgresql
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "mealie", "-d", "mealie"]
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "mealie", "-d", "mealie"]
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 25m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: run
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          app.kubernetes.io/name: mealie-postgres
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: local-path
+        resources:
+          requests:
+            storage: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mealie-postgres
+  labels:
+    app.kubernetes.io/name: mealie-postgres
+spec:
+  selector:
+    app.kubernetes.io/name: mealie-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres

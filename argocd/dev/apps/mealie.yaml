@@ -1,0 +1,24 @@
+    # Mealie - recipes and meal plans for Nikflix users at recipes.nikflix.ca
+# (../manifests/mealie/). Replaces the legacy Mealie on 192.168.50.140.
+# Needs the mealie SopsSecret (../manifests/secrets/mealie.yaml).
+    # See docs/services/household-apps.md.
+    apiVersion: argoproj.io/v1alpha1
+    kind: Application
+    metadata:
+      name: mealie
+      namespace: argocd
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/nikpcenicni/Nikflix.git
+        targetRevision: main
+        path: argocd/dev/manifests/mealie
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: mealie
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true

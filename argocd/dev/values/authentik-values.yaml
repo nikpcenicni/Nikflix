@@ -240,6 +240,45 @@ global:
           name: authentik-adventurelog
           key: ADVENTURELOG_OAUTH_CLIENT_SECRET
           optional: true
+    # Mealie (application "Mealie", slug mealie) - ../manifests/secrets/mealie.yaml
+    - name: MEALIE_OAUTH_CLIENT_ID
+      valueFrom:
+        secretKeyRef:
+          name: authentik-mealie
+          key: MEALIE_OAUTH_CLIENT_ID
+          optional: true
+    - name: MEALIE_OAUTH_CLIENT_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: authentik-mealie
+          key: MEALIE_OAUTH_CLIENT_SECRET
+          optional: true
+    # Actual Budget (application "Actual Budget", slug actual-budget) - ../manifests/secrets/actual.yaml
+    - name: ACTUAL_OAUTH_CLIENT_ID
+      valueFrom:
+        secretKeyRef:
+          name: authentik-actual
+          key: ACTUAL_OAUTH_CLIENT_ID
+          optional: true
+    - name: ACTUAL_OAUTH_CLIENT_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: authentik-actual
+          key: ACTUAL_OAUTH_CLIENT_SECRET
+          optional: true
+    # Open WebUI (application "Open WebUI", slug open-webui) - ../manifests/secrets/open-webui.yaml
+    - name: OPENWEBUI_OAUTH_CLIENT_ID
+      valueFrom:
+        secretKeyRef:
+          name: authentik-open-webui
+          key: OPENWEBUI_OAUTH_CLIENT_ID
+          optional: true
+    - name: OPENWEBUI_OAUTH_CLIENT_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: authentik-open-webui
+          key: OPENWEBUI_OAUTH_CLIENT_SECRET
+          optional: true
     # Harbor - add HARBOR_OAUTH_CLIENT_ID and HARBOR_OAUTH_CLIENT_SECRET to
     # authentik-oauth-clients.yaml via `sops` before deploying harbor.yaml.
     - name: HARBOR_OAUTH_CLIENT_ID
@@ -1158,6 +1197,177 @@ additionalObjects:
               meta_launch_url: "https://adventure.nikflix.ca"
               meta_description: "Log your trips and plan new ones (AdventureLog)"
               open_in_new_tab: false
+          # --- Mealie ------------------------------------------------------
+          # Mealie (recipes.nikflix.ca, ../manifests/mealie/) signs users in
+          # only here (password login off). Mealie's callback is /login (with
+          # query strings), hence the regex. No policy binding: every user
+          # may sign in. Members of "Mealie Admins" are Mealie admins
+          # (OIDC_ADMIN_GROUP; the profile scope sends the groups claim).
+          - model: authentik_providers_oauth2.oauth2provider
+            id: provider-mealie
+            identifiers:
+              name: "Mealie"
+            attrs:
+              name: "Mealie"
+              authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+              invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+              client_type: confidential
+              grant_types:
+                - authorization_code
+                - refresh_token
+              client_id: !Env MEALIE_OAUTH_CLIENT_ID
+              client_secret: !Env MEALIE_OAUTH_CLIENT_SECRET
+              include_claims_in_id_token: true
+              redirect_uris:
+                - url: "https://recipes\\.nikflix\\.ca/login.*"
+                  matching_mode: regex
+              signing_key: !Find [authentik_crypto.certificatekeypair, [name, "authentik Self-signed Certificate"]]
+              property_mappings:
+                - !Find [authentik_providers_oauth2.scopemapping, [scope_name, openid]]
+                - !Find [authentik_providers_oauth2.scopemapping, [scope_name, email]]
+                - !Find [authentik_providers_oauth2.scopemapping, [scope_name, profile]]
+          - model: authentik_core.application
+            id: application-mealie
+            identifiers:
+              slug: mealie
+            attrs:
+              name: Mealie
+              slug: mealie
+              group: Apps
+              provider: !KeyOf provider-mealie
+              policy_engine_mode: any
+              meta_launch_url: "https://recipes.nikflix.ca"
+              meta_description: "Recipes and meal plans (Mealie)"
+              open_in_new_tab: false
+          - model: authentik_core.group
+            id: group-mealie-admins
+            identifiers:
+              name: Mealie Admins
+            attrs:
+              name: Mealie Admins
+              users:
+                - !Find [authentik_core.user, [username, akadmin]]
+                - !Find [authentik_core.user, [username, gsdavidp]]
+          # --- Actual Budget -----------------------------------------------
+          # Actual Budget (budget.nikflix.ca, ../manifests/actual/). Its
+          # OpenID settings (issuer, client) are a row in Actual's database,
+          # set when the legacy data was copied in. No policy binding: every
+          # user may sign in. Users are matched by preferred_username.
+          - model: authentik_providers_oauth2.oauth2provider
+            id: provider-actual
+            identifiers:
+              name: "Actual Budget"
+            attrs:
+              name: "Actual Budget"
+              authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+              invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+              client_type: confidential
+              grant_types:
+                - authorization_code
+                - refresh_token
+              client_id: !Env ACTUAL_OAUTH_CLIENT_ID
+              client_secret: !Env ACTUAL_OAUTH_CLIENT_SECRET
+              include_claims_in_id_token: true
+              redirect_uris:
+                - url: "https://budget.nikflix.ca/openid/callback"
+                  matching_mode: strict
+              signing_key: !Find [authentik_crypto.certificatekeypair, [name, "authentik Self-signed Certificate"]]
+              property_mappings:
+                - !Find [authentik_providers_oauth2.scopemapping, [scope_name, openid]]
+                - !Find [authentik_providers_oauth2.scopemapping, [scope_name, email]]
+                - !Find [authentik_providers_oauth2.scopemapping, [scope_name, profile]]
+          - model: authentik_core.application
+            id: application-actual
+            identifiers:
+              slug: actual-budget
+            attrs:
+              name: Actual Budget
+              slug: actual-budget
+              group: Apps
+              provider: !KeyOf provider-actual
+              policy_engine_mode: any
+              meta_launch_url: "https://budget.nikflix.ca"
+              meta_description: "Budgets (Actual)"
+              open_in_new_tab: false
+          # --- Open WebUI --------------------------------------------------
+          # Open WebUI (ai.nikflix.ca, ../manifests/open-webui/). The API keys
+          # cost money, so only "Open WebUI Users" and "Open WebUI Admins" may
+          # sign in (policy bindings below). Users ask for access in Help
+          # Desk ("Access to an app", "AI chat"); n8n adds them to
+          # "Open WebUI Users". Members are kept in the database, not here.
+          # Open WebUI maps the groups claim to its roles (Admins = admin).
+          - model: authentik_providers_oauth2.oauth2provider
+            id: provider-open-webui
+            identifiers:
+              name: "Open WebUI"
+            attrs:
+              name: "Open WebUI"
+              authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+              invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+              client_type: confidential
+              grant_types:
+                - authorization_code
+                - refresh_token
+              client_id: !Env OPENWEBUI_OAUTH_CLIENT_ID
+              client_secret: !Env OPENWEBUI_OAUTH_CLIENT_SECRET
+              include_claims_in_id_token: true
+              redirect_uris:
+                - url: "https://ai.nikflix.ca/oauth/oidc/callback"
+                  matching_mode: strict
+              signing_key: !Find [authentik_crypto.certificatekeypair, [name, "authentik Self-signed Certificate"]]
+              property_mappings:
+                - !Find [authentik_providers_oauth2.scopemapping, [scope_name, openid]]
+                - !Find [authentik_providers_oauth2.scopemapping, [scope_name, email]]
+                - !Find [authentik_providers_oauth2.scopemapping, [scope_name, profile]]
+          - model: authentik_core.application
+            id: application-open-webui
+            identifiers:
+              slug: open-webui
+            attrs:
+              name: Open WebUI
+              slug: open-webui
+              group: Apps
+              provider: !KeyOf provider-open-webui
+              policy_engine_mode: any
+              meta_launch_url: "https://ai.nikflix.ca"
+              meta_description: "AI chat (Open WebUI)"
+              open_in_new_tab: false
+          - model: authentik_core.group
+            id: group-open-webui-users
+            identifiers:
+              name: Open WebUI Users
+            attrs:
+              name: Open WebUI Users
+              attributes:
+                self_service_app: AI chat
+                self_service_description: Chat with AI models (Open WebUI)
+            permissions:
+              - permission: authentik_core.add_user_to_group
+                role: !Find [authentik_rbac.role, [name, n8n automation]]
+          - model: authentik_core.group
+            id: group-open-webui-admins
+            identifiers:
+              name: Open WebUI Admins
+            attrs:
+              name: Open WebUI Admins
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !KeyOf application-open-webui
+              group: !KeyOf group-open-webui-users
+            attrs:
+              order: 0
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !KeyOf application-open-webui
+              group: !KeyOf group-open-webui-admins
+            attrs:
+              order: 1
+              enabled: true
+              negate: false
+              timeout: 30
           # --- Dashboard (dash.nikflix.ca) -------------------------------
           # The users' dashboard: a Homepage that lists the public Nikflix
           # apps (../manifests/dashboard/). Forward-auth (forward_single)
@@ -1300,6 +1510,31 @@ additionalObjects:
               policy_engine_mode: any
               meta_launch_url: "https://n8n.lab.pcenicni.dev"
               meta_description: "Self-service approvals"
+          # IT-Tools (tools.lab.pcenicni.dev, ../manifests/it-tools/): forward
+          # auth through the Media stack outpost, Lab Admins only (binding
+          # below with the other admin apps).
+          - model: authentik_providers_proxy.proxyprovider
+            id: provider-it-tools
+            identifiers:
+              name: "IT-Tools"
+            attrs:
+              name: "IT-Tools"
+              mode: forward_single
+              external_host: "https://tools.lab.pcenicni.dev"
+              authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+              invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+          - model: authentik_core.application
+            id: application-it-tools
+            identifiers:
+              slug: it-tools
+            attrs:
+              name: IT-Tools
+              slug: it-tools
+              group: Admin
+              provider: !KeyOf provider-it-tools
+              policy_engine_mode: any
+              meta_launch_url: "https://tools.lab.pcenicni.dev"
+              meta_description: "Developer and admin tools"
 
           # --- Harbor container registry OAuth2/OIDC provider + application -
           # Harbor reads the groups claim to assign admin rights - the custom
@@ -1736,6 +1971,7 @@ additionalObjects:
                 - !Find [authentik_providers_proxy.proxyprovider, [name, "Maintainerr"]]
                 - !Find [authentik_providers_proxy.proxyprovider, [name, "Tracearr"]]
                 - !Find [authentik_providers_proxy.proxyprovider, [name, "n8n"]]
+                - !Find [authentik_providers_proxy.proxyprovider, [name, "IT-Tools"]]
           # --- Application access (who may sign in, and where it shows) -----
           # One expression policy per kind of app, bound alone to each app, so
           # an app is open only if BOTH hold:
@@ -1832,6 +2068,15 @@ additionalObjects:
           - model: authentik_policies.policybinding
             identifiers:
               target: !Find [authentik_core.application, [slug, bazarr-anime]]
+              policy: !KeyOf policy-nikflix-access-lab-admins
+            attrs:
+              order: 0
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !Find [authentik_core.application, [slug, it-tools]]
               policy: !KeyOf policy-nikflix-access-lab-admins
             attrs:
               order: 0
