@@ -30,6 +30,10 @@ spec:
       labels:
         app.kubernetes.io/name: actual
     spec:
+      # No Service env vars: the Service "actual" would add ACTUAL_PORT=
+      # tcp://..., and Actual reads every ACTUAL_* variable as its config
+      # ("port: ports must be within range").
+      enableServiceLinks: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 1001
