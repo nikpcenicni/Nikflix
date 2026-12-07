@@ -130,6 +130,7 @@ nav:
       - Automation (n8n): services/automation.md
       - Newsletter (listmonk): services/newsletter.md
       - Books (BookOrbit): services/books.md
+      - AdventureLog: services/adventurelog.md
       - Status page (Gatus): services/status.md
       - Dashboard: services/dashboard.md
       - Inactive accounts (planned): services/inactive-accounts.md
