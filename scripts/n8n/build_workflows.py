@@ -36,6 +36,10 @@ every file in the download has a safe extension.
 files out of BookOrbit's e-book library into Comics, and manga into Manga
 (book requests file every comic and manga as an e-book).
 
+"Books: audiobook chapters" runs every 15 minutes: it restores an
+audiobook's embedded chapters when BookOrbit stored a list that does not
+match the files (for example one read before the last file was imported).
+
 A thrown error runs "Alert: workflow failed", which sends a Gotify push.
 See docs/services/help-desk-requests.md.
 """
@@ -1397,7 +1401,7 @@ SORT_COMICS_JS = r"""
 //   - its publisher is a manga publisher (PUBLISHERS)
 // To keep a book in Comics, remove the genre/tag or correct the publisher.
 // To send one to Manga by hand, add the tag "Manga".
-// API key: BookOrbit "n8n: sort comics and manga" (write,
+// API key: BookOrbit "n8n: books automations" (write,
 // library_edit_metadata, libraries books, Comics and Manga only).
 const BOOKS = 'books', COMICS = 'Comics', MANGA_LIB = 'Manga';
 const COMIC_FORMATS = ['cbz', 'cbr', 'cb7', 'cbx'];
@@ -1504,6 +1508,79 @@ return [{ json: { moved, held, failed, waiting } }];
 """
 
 
+# -------------------------------------------------- books: audiobook chapters
+AUDIOBOOK_CHAPTERS_JS = r"""
+// --- Books: audiobook chapters (scripts/n8n/build_workflows.py) ---
+// BookOrbit reads an audiobook's chapters while it imports the files. When
+// a release has several files, it can read them before the last file has
+// arrived, and stores a short list (Project Hail Mary: 29 of 30 chapters).
+// Every 15 minutes this workflow checks each book that has audio. When the
+// stored chapters come from the files (source "embedded", or none stored)
+// and differ from the chapters the files carry now, it restores the files'
+// chapters with BookOrbit's "Revert to the files" (source "embedded").
+// Chapters a person edited ("manual"), a lookup supplied ("provider") or
+// that are locked are never touched. A book is checked again only when its
+// chapter revision changes (new files, a new import, an edit).
+// API key: BookOrbit "n8n: books automations" (library_edit_metadata).
+const AUDIO = ['m4b', 'mp3', 'm4a', 'opus', 'ogg', 'flac'];
+const FROM_FILES = ['embedded', 'tracks', null, undefined];
+const MAX_READS = 20;       // embedded reads per run (each reads every audio file over NFS)
+
+const bo = (method, path, body) => this.helpers.httpRequest({
+  method, url: `${$env.BOOKORBIT_URL}/api/v1/${path}`, body, json: true,
+  headers: { 'x-api-key': $env.BOOKORBIT_API_KEY } });
+const notify = (title, lines, priority) => this.helpers.httpRequest({
+  method: 'POST', url: `${$env.GOTIFY_URL}/message`, json: true,
+  headers: { Authorization: `Bearer ${$env.GOTIFY_MEDIA_TOKEN}` },
+  body: { title, message: lines.join('\n'), priority },
+});
+const same = (a, b) => a.length === b.length
+  && a.every((c, i) => c.title === b[i].title && Number(c.startMs) === Number(b[i].startMs));
+
+const state = $getWorkflowStaticData('global');
+state.checked = state.checked || {};   // bookId -> chapter revision last checked
+
+const libs = await bo('GET', 'libraries');
+const books = [];
+for (const lib of (Array.isArray(libs) ? libs : (libs.items || []))) {
+  for (let page = 0; ; page++) {
+    const res = await bo('POST', `libraries/${lib.id}/books`, {
+      filter: { type: 'group', join: 'AND', rules: [
+        { type: 'rule', field: 'format', operator: 'includesAny', value: AUDIO }] },
+      sort: [{ field: 'addedAt', dir: 'desc' }], pagination: { page, size: 100 } });
+    books.push(...(res.items || []));
+    if ((page + 1) * 100 >= (res.total || 0)) break;
+  }
+}
+
+const fixed = [];
+let reads = 0;
+for (const book of books) {
+  const cur = await bo('GET', `books/${book.id}/chapters`);
+  if (state.checked[book.id] === cur.revision) continue;
+  if (cur.locked || !FROM_FILES.includes(cur.source)) { state.checked[book.id] = cur.revision; continue; }
+  if (reads >= MAX_READS) break;
+  reads++;
+  const files = ((await bo('GET', `books/${book.id}/chapters/embedded`)).chapters || [])
+    .map((c) => ({ title: c.title, startMs: c.startMs }));
+  const stored = (cur.chapters || []).map((c) => ({ title: c.title, startMs: c.startMs }));
+  if (!files.length || (cur.source === 'embedded' && same(stored, files))) {
+    state.checked[book.id] = cur.revision;
+    continue;
+  }
+  const after = await bo('POST', `books/${book.id}/chapters/revert`, { baseRevision: cur.revision });
+  state.checked[book.id] = after.revision;
+  fixed.push(`${book.title}: ${stored.length} -> ${(after.chapters || []).length} chapters (${after.source})`);
+}
+// Forget books that no longer have audio.
+const ids = new Set(books.map((b) => String(b.id)));
+for (const id of Object.keys(state.checked)) if (!ids.has(id)) delete state.checked[id];
+
+if (fixed.length) await notify(`Audiobook chapters fixed (${fixed.length})`, fixed, 2);
+return [{ json: { books: books.length, read: reads, fixed } }];
+"""
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     username_field = {"fieldLabel": "Username",
@@ -1575,6 +1652,13 @@ def main():
         {**code("Sort", SORT_COMICS_JS, 220),
          "parameters": {"jsCode": SORT_COMICS_JS.strip() + "\n"}},
     ])
+    chapters = workflow("nfBooksChapters1", "Books: audiobook chapters", [
+        {"id": "every-15-minutes", "name": "Every 15 minutes", "type": "n8n-nodes-base.scheduleTrigger",
+         "typeVersion": 1.2, "position": [0, 0],
+         "parameters": {"rule": {"interval": [{"field": "minutes", "minutesInterval": 15}]}}},
+        {**code("Check chapters", AUDIOBOOK_CHAPTERS_JS, 220),
+         "parameters": {"jsCode": AUDIOBOOK_CHAPTERS_JS.strip() + "\n"}},
+    ])
     newer = {}
     for fname, wid, name, path, n, check, do in [
         ("helpdesk-app-access.json", "nfAppAccess00001", "Helpdesk: Access to an app",
@@ -1599,6 +1683,7 @@ def main():
                       ("media-route-and-approve-requests.json", approve),
                       ("media-leaving-soon-cleanup.json", leaving),
                       ("books-sort-comics.json", comics),
+                      ("books-audiobook-chapters.json", chapters),
                       ("helpdesk-invite-user.json", invite),
                       ("helpdesk-family-group.json", family),
                       ("alert-workflow-failed.json", alert)]:

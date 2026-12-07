@@ -1,0 +1,61 @@
+{
+  "id": "nfBooksChapters1",
+  "name": "Books: audiobook chapters",
+  "active": true,
+  "nodes": [
+    {
+      "id": "every-15-minutes",
+      "name": "Every 15 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "check-chapters",
+      "name": "Check chapters",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// --- Books: audiobook chapters (scripts/n8n/build_workflows.py) ---\n// BookOrbit reads an audiobook's chapters while it imports the files. When\n// a release has several files, it can read them before the last file has\n// arrived, and stores a short list (Project Hail Mary: 29 of 30 chapters).\n// Every 15 minutes this workflow checks each book that has audio. When the\n// stored chapters come from the files (source \"embedded\", or none stored)\n// and differ from the chapters the files carry now, it restores the files'\n// chapters with BookOrbit's \"Revert to the files\" (source \"embedded\").\n// Chapters a person edited (\"manual\"), a lookup supplied (\"provider\") or\n// that are locked are never touched. A book is checked again only when its\n// chapter revision changes (new files, a new import, an edit).\n// API key: BookOrbit \"n8n: books automations\" (library_edit_metadata).\nconst AUDIO = ['m4b', 'mp3', 'm4a', 'opus', 'ogg', 'flac'];\nconst FROM_FILES = ['embedded', 'tracks', null, undefined];\nconst MAX_READS = 20;       // embedded reads per run (each reads every audio file over NFS)\n\nconst bo = (method, path, body) => this.helpers.httpRequest({\n  method, url: `${$env.BOOKORBIT_URL}/api/v1/${path}`, body, json: true,\n  headers: { 'x-api-key': $env.BOOKORBIT_API_KEY } });\nconst notify = (title, lines, priority) => this.helpers.httpRequest({\n  method: 'POST', url: `${$env.GOTIFY_URL}/message`, json: true,\n  headers: { Authorization: `Bearer ${$env.GOTIFY_MEDIA_TOKEN}` },\n  body: { title, message: lines.join('\\n'), priority },\n});\nconst same = (a, b) => a.length === b.length\n  && a.every((c, i) => c.title === b[i].title && Number(c.startMs) === Number(b[i].startMs));\n\nconst state = $getWorkflowStaticData('global');\nstate.checked = state.checked || {};   // bookId -> chapter revision last checked\n\nconst libs = await bo('GET', 'libraries');\nconst books = [];\nfor (const lib of (Array.isArray(libs) ? libs : (libs.items || []))) {\n  for (let page = 0; ; page++) {\n    const res = await bo('POST', `libraries/${lib.id}/books`, {\n      filter: { type: 'group', join: 'AND', rules: [\n        { type: 'rule', field: 'format', operator: 'includesAny', value: AUDIO }] },\n      sort: [{ field: 'addedAt', dir: 'desc' }], pagination: { page, size: 100 } });\n    books.push(...(res.items || []));\n    if ((page + 1) * 100 >= (res.total || 0)) break;\n  }\n}\n\nconst fixed = [];\nlet reads = 0;\nfor (const book of books) {\n  const cur = await bo('GET', `books/${book.id}/chapters`);\n  if (state.checked[book.id] === cur.revision) continue;\n  if (cur.locked || !FROM_FILES.includes(cur.source)) { state.checked[book.id] = cur.revision; continue; }\n  if (reads >= MAX_READS) break;\n  reads++;\n  const files = ((await bo('GET', `books/${book.id}/chapters/embedded`)).chapters || [])\n    .map((c) => ({ title: c.title, startMs: c.startMs }));\n  const stored = (cur.chapters || []).map((c) => ({ title: c.title, startMs: c.startMs }));\n  if (!files.length || (cur.source === 'embedded' && same(stored, files))) {\n    state.checked[book.id] = cur.revision;\n    continue;\n  }\n  const after = await bo('POST', `books/${book.id}/chapters/revert`, { baseRevision: cur.revision });\n  state.checked[book.id] = after.revision;\n  fixed.push(`${book.title}: ${stored.length} -> ${(after.chapters || []).length} chapters (${after.source})`);\n}\n// Forget books that no longer have audio.\nconst ids = new Set(books.map((b) => String(b.id)));\nfor (const id of Object.keys(state.checked)) if (!ids.has(id)) delete state.checked[id];\n\nif (fixed.length) await notify(`Audiobook chapters fixed (${fixed.length})`, fixed, 2);\nreturn [{ json: { books: books.length, read: reads, fixed } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Every 15 minutes": {
+      "main": [
+        [
+          {
+            "node": "Check chapters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "errorWorkflow": "nfErrorAlert0001"
+  },
+  "pinData": {},
+  "tags": []
+}

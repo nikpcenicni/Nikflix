@@ -299,6 +299,32 @@ unless the requester picks another library on the request form. The n8n
 workflow **Books: sort comics and manga** then moves it (see
 [Comics and manga sorting](#comics-and-manga-sorting)).
 
+### Audiobook chapters
+
+The n8n workflow **Books: audiobook chapters**
+(`scripts/n8n/build_workflows.py`) runs every 15 minutes. BookOrbit reads
+an audiobook's chapters while it imports the files. With a release of
+several files, it can read them before the last file has arrived and
+store a short list. On 2026-12-07, Project Hail Mary (30 MP3s, one
+chapter tag in each) got 29 chapters: *Chapter 30* was missing in the
+player.
+
+For each book that has audio, the workflow compares the stored chapters
+with the chapters in the files (`GET /books/<id>/chapters/embedded`).
+When they differ, it restores the files' chapters with BookOrbit's
+**Revert to the files** (`POST /books/<id>/chapters/revert`), so the list
+shows source **embedded**. It changes only chapters that came from the
+files (source *embedded*, or none stored). It never changes chapters
+that a person edited (*manual*), that a lookup supplied (*provider*), or
+that are locked. A book is checked again only when its chapter revision
+changes, and at most 20 books are read in one run. Each fix sends a
+Gotify push (lab application *Media*). It uses the same API key as the
+comics sorting (below).
+
+To fix one book by hand: open the book's chapter editor and use
+*Revert to the files*. Saving the list in the editor also works, but then
+the source is *manual*, and the workflow no longer looks after that book.
+
 ### Comics and manga sorting
 
 The n8n workflow **Books: sort comics and manga**
@@ -329,8 +355,8 @@ moved: the workflow sends one Gotify push (lab application *Media*) with
 the list. Each move also sends a push. A failed run sends the usual
 *Alert: workflow failed* push.
 
-The workflow signs in with the BookOrbit API key **n8n: sort comics and
-manga** (owner `admin`; write; permission *Edit metadata* only; libraries
+The workflow signs in with the BookOrbit API key **n8n: books
+automations** (owner `admin`; write; permission *Edit metadata* only; libraries
 `books`, `Comics` and `Manga` only; no expiry). The key is
 `BOOKORBIT_API_KEY` in `argocd/dev/manifests/secrets/n8n-bookorbit.yaml`.
 If you rename one of the three libraries, change `BOOKS`, `COMICS` or
