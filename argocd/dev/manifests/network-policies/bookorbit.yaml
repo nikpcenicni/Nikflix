@@ -7,6 +7,7 @@
 #        (Send-to-Kindle), PostgreSQL in the namespace, and book
 #        requests: Prowlarr (9696, indexer search) and qBittorrent (8080,
 #        download client) in the media namespace
+#   in:  n8n to BookOrbit (3000): the "Books: move manga" workflow
 # The NAS library is an NFS volume: the node mounts it, not the pod, so it
 # needs no rule here.
 ---
@@ -138,3 +139,23 @@ spec:
               app.kubernetes.io/name: qbittorrent
       ports:
         - {port: 8080, protocol: TCP}
+---
+# n8n's "Books: move manga" workflow moves manga from Comics to Manga
+# through BookOrbit's API. The other side is allow-egress in n8n.yaml.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-n8n-ingress
+  namespace: bookorbit
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: bookorbit
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: n8n
+      ports:
+        - {port: 3000, protocol: TCP}

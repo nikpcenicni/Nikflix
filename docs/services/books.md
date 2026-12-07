@@ -147,8 +147,20 @@ Libraries → Add library**.
 | `Manga` | `media/manga` | `/manga` | Series folders | Tall cells |
 
 For all four libraries: **Read-only library** off, file writes and
-renames off, scheduled scan `0 */6 * * *`. *How files become books* is
-set when you make the library. You cannot change it later.
+renames off, watch on, scheduled scan `0 */6 * * *`. *How files become
+books* is set when you make the library. You cannot change it later.
+
+- **Audiobooks:** square covers, formats M4B, MP3, M4A, Opus, Ogg and
+  FLAC only.
+- **Comics and Manga:** formats CBZ, CBR, CB7 and PDF only. Regex
+  metadata (the *Series folders* preset) comes first in the metadata
+  order. File naming pattern
+  `<{series}|{title}>/<{originalFilename}|{title}>`, so a book that
+  BookOrbit moves or files into the library goes into its series folder
+  (the default pattern puts it under the author's name).
+
+The three libraries were made on 2026-12-07 (IDs 3, 4 and 5). New
+accounts get all four (**Settings → Users → Default library access**).
 
 `LIBRARY_BROWSE_ROOT` is `/`. BookOrbit refuses library folders and files
 outside this root, and the libraries are separate mounts. Only admins
@@ -242,12 +254,44 @@ database, not in git):
 | Default destination | e-book `books` (`/books`), audiobook `Audiobooks` (`/audiobooks`), comic `Comics` (`/comics`) |
 
 Requests have three media: e-book, audiobook and comic. Manga is
-requested as a comic, so it goes to `Comics`. Move it to `Manga` in the
-Book Dock or after the import.
+requested as a comic, so it goes to `Comics`. The n8n workflow
+**Books: move manga** then moves it to `Manga` (see
+[Manga from Comics to Manga](#manga-from-comics-to-manga)).
 
 The Usenet indexers in Prowlarr (NZBgeek, NzbPlanet) sync too. BookOrbit
 uses a Newznab source only when a Usenet download client is set. None is
 set, so requests use only the torrent indexers.
+
+### Manga from Comics to Manga
+
+The n8n workflow **Books: move manga** (`scripts/n8n/build_workflows.py`)
+runs every 15 minutes. It finds the books in `Comics` that look like
+manga and moves them, with their files, into `Manga`. It uses
+BookOrbit's own move job (`POST /api/v1/books/move`), so reading
+progress and shelves stay with the book. A book is manga when one of
+these is true:
+
+- a genre or tag is `Manga`, or a manga demographic (`Shonen`,
+  `Seinen`, `Shojo`, `Josei`);
+- its language is Japanese (`ja`, `jpn`);
+- its publisher contains the name of a manga publisher (VIZ, Kodansha,
+  Yen Press, Seven Seas, Square Enix, Vertical, Tokyopop, Dark Horse
+  Manga and others; the list is `PUBLISHERS` in the workflow).
+
+To send a book to `Manga` by hand, give it the tag `Manga`. To keep a
+book in `Comics`, remove that genre or tag, or correct the publisher.
+
+A book that has a file with the same name in `Manga` is not moved: the
+workflow sends one Gotify push (lab application *Media*) with the list.
+Each move also sends a push. A failed run sends the usual *Alert:
+workflow failed* push.
+
+The workflow signs in with the BookOrbit API key **n8n: move manga**
+(owner `admin`; write; permission *Edit metadata* only; libraries
+`Comics` and `Manga` only; no expiry). The key is
+`BOOKORBIT_API_KEY` in `argocd/dev/manifests/secrets/n8n-bookorbit.yaml`.
+If you rename the `Comics` or `Manga` library, change `FROM` or `TO` in
+the workflow.
 
 ### Sources
 
@@ -276,7 +320,8 @@ The `bookorbit` NetworkPolicies
   providers, Hardcover and StoryGraph sync, book request sources), SMTP
   587 (Send-to-Kindle), and Prowlarr (9696) and qBittorrent (8080) in
   the `media` namespace. The `media` policies
-  (`allow-bookorbit-requests` in `media.yaml`) let these in.
+  (`allow-bookorbit-requests` in `media.yaml`) let these in;
+- in: n8n to BookOrbit (port 3000), for *Books: move manga*.
 
 The node mounts the NFS libraries and the `torrents` share, not the
 pod. Thus, no rule is necessary for the NAS.

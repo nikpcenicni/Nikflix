@@ -1,0 +1,61 @@
+{
+  "id": "nfBooksManga0001",
+  "name": "Books: move manga",
+  "active": true,
+  "nodes": [
+    {
+      "id": "every-15-minutes",
+      "name": "Every 15 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "move-manga",
+      "name": "Move manga",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// --- Books: move manga (scripts/n8n/build_workflows.py) ---\n// BookOrbit book requests have three media: e-book, audiobook and comic.\n// A requested manga is a comic, so it is filed into the Comics library.\n// Every 15 minutes this workflow finds the books in Comics that look like\n// manga and moves them (files and all) into the Manga library, with\n// BookOrbit's own move job. A book is manga when any of these is true:\n//   - a genre or tag is Manga (or a manga demographic: Shonen, Seinen, ...)\n//   - its language is Japanese\n//   - its publisher is a manga publisher (PUBLISHERS)\n// To keep a book in Comics, remove the genre/tag or correct the publisher.\n// To send one to Manga by hand, add the tag \"Manga\".\n// API key: BookOrbit \"n8n: move manga\" (write, library_edit_metadata,\n// libraries Comics and Manga only).\nconst FROM = 'Comics', TO = 'Manga';\nconst MANGA = ['Manga', 'manga', 'MANGA', 'Shonen', 'Shounen', 'Seinen', 'Shojo', 'Shoujo', 'Josei'];\nconst JAPANESE = ['ja', 'jpn', 'jp', 'Japanese', 'japanese'];\nconst PUBLISHERS = ['VIZ', 'Kodansha', 'Yen Press', 'Seven Seas', 'Square Enix', 'Vertical', 'Tokyopop',\n  'Shueisha', 'Shogakukan', 'Denpa', 'Ghost Ship', 'Airship', 'Dark Horse Manga', 'SuBLime', 'Kadokawa',\n  'Hakusensha', 'Futabasha', 'Akita Shoten', 'One Peace', 'Kaiten', 'Titan Manga', 'J-Novel'];\n\nconst bo = (method, path, body) => this.helpers.httpRequest({\n  method, url: `${$env.BOOKORBIT_URL}/api/v1/${path}`, body, json: true,\n  headers: { 'x-api-key': $env.BOOKORBIT_API_KEY } });\nconst notify = (title, lines, priority) => this.helpers.httpRequest({\n  method: 'POST', url: `${$env.GOTIFY_URL}/message`, json: true,\n  headers: { Authorization: `Bearer ${$env.GOTIFY_MEDIA_TOKEN}` },\n  body: { title, message: lines.join('\\n'), priority },\n});\nconst status = (e) => Number(e.httpCode || e.statusCode || (e.response && e.response.status) || 0);\nconst message = (e) => {\n  const b = (e.response && e.response.body) || e.description || e.message;\n  return typeof b === 'string' ? b : JSON.stringify(b);\n};\n\nconst libs = await bo('GET', 'libraries');\nconst list = Array.isArray(libs) ? libs : (libs.items || libs.data || []);\nconst from = list.find((l) => l.name === FROM);\nconst to = list.find((l) => l.name === TO);\nif (!from || !to) throw new Error(`BookOrbit library \"${!from ? FROM : TO}\" not found`);\nconst folder = (to.folders || [])[0];\nif (!folder || !folder.id) throw new Error(`BookOrbit library \"${TO}\" has no folder`);\n\nconst filter = { type: 'group', join: 'OR', rules: [\n  { type: 'rule', field: 'genre', operator: 'includesAny', value: MANGA },\n  { type: 'rule', field: 'tag', operator: 'includesAny', value: MANGA },\n  { type: 'rule', field: 'language', operator: 'includesAny', value: JAPANESE },\n  ...PUBLISHERS.map((p) => ({ type: 'rule', field: 'publisher', operator: 'contains', value: p })),\n] };\nconst target = { targetLibraryId: to.id, targetFolderId: folder.id };\n\nlet plan;\ntry {\n  plan = await bo('POST', 'books/move/preview',\n    { selection: { query: { libraryId: from.id, filter } }, ...target });\n} catch (e) {\n  // 400 \"No books matched the selection\": nothing to do.\n  if (status(e) === 400 && /no books matched/i.test(message(e))) return [{ json: { moved: 0 } }];\n  // 409: a scan or another move is running in the library. Try next time.\n  if (status(e) === 409) return [{ json: { moved: 0, waiting: message(e) } }];\n  throw e;\n}\n\nconst ready = plan.ready || [];\nconst held = [...(plan.collisions || []), ...(plan.ineligible || [])]\n  .map((b) => `${b.title || `book ${b.bookId}`}: ${b.reason || 'a book with this file is already in Manga'}`);\n// Tell the admins about held books once, not every 15 minutes.\nconst state = $getWorkflowStaticData('global');\nconst heldKey = held.slice().sort().join('|');\nif (held.length && state.held !== heldKey) {\n  await notify('Manga not moved', [`In ${FROM}, not moved to ${TO}:`, ...held,\n    `Move them by hand: ${$env.BOOKORBIT_PUBLIC_URL}`], 5);\n}\nstate.held = heldKey;\nif (!ready.length) return [{ json: { moved: 0, held } }];\n\n// The move answers with a stream of server-sent events; the last one is\n// the summary ({ done: true, succeeded, failed, ... }).\nlet text;\ntry {\n  text = await this.helpers.httpRequest({\n    method: 'POST', url: `${$env.BOOKORBIT_URL}/api/v1/books/move`, json: false,\n    headers: { 'x-api-key': $env.BOOKORBIT_API_KEY, 'content-type': 'application/json' },\n    body: JSON.stringify({ selection: { bookIds: ready.map((b) => b.bookId) }, ...target,\n      collisionPolicy: 'skip' }),\n  });\n} catch (e) {\n  if (status(e) === 409) return [{ json: { moved: 0, waiting: message(e) } }];\n  throw e;\n}\nconst events = String(text).split('\\n').filter((l) => l.startsWith('data: '))\n  .map((l) => { try { return JSON.parse(l.slice(6)); } catch { return {}; } });\nconst done = events.reverse().find((ev) => ev.done) || {};\nconst titles = ready.map((b) => b.title || `book ${b.bookId}`);\nif (done.failed) {\n  await notify('Manga move failed', [`${done.failed} of ${ready.length} failed. Look at BookOrbit Jobs.`,\n    ...titles], 8);\n} else {\n  await notify(`Moved ${done.succeeded ?? ready.length} to ${TO}`, titles, 2);\n}\nreturn [{ json: { moved: done.succeeded ?? null, failed: done.failed ?? null, titles } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Every 15 minutes": {
+      "main": [
+        [
+          {
+            "node": "Move manga",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "errorWorkflow": "nfErrorAlert0001"
+  },
+  "pinData": {},
+  "tags": []
+}
