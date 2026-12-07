@@ -164,3 +164,41 @@ spec:
                 name: adventurelog
                 port:
                   number: 80
+---
+# Aerofoil (Switch game shop): keep the path, for browsers and bookmarks.
+# Tinfoil and CyberFoil do not get past it: Aerofoil accepts shop requests
+# only for its one shop.host (shop.nikflix.ca), so users must change the
+# shop address on the console (docs/services/aerofoil.md). Active only when
+# the NPM host shop.pcenicni.ca (17) points at Traefik.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: legacy-shop-redirect
+  namespace: aerofoil
+spec:
+  redirectRegex:
+    regex: ^https?://[^/]+(/.*)?$
+    replacement: https://shop.nikflix.ca${1}
+    permanent: false
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: shop-pcenicni-ca-redirect
+  namespace: aerofoil
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.middlewares: aerofoil-legacy-shop-redirect@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: shop.pcenicni.ca
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: aerofoil
+                port:
+                  number: 8465

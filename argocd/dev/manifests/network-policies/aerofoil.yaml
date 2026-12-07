@@ -1,0 +1,71 @@
+# aerofoil namespace - Aerofoil (Switch game shop). Deny by default, then
+# allow:
+#   in:  Traefik (shop.nikflix.ca) to Aerofoil (8465)
+#   out: HTTPS on the internet (TitleDB updates from GitHub, game icons and
+#        banners, the GeoIP database)
+# aerofoil-backup needs no network: the node mounts the NAS (NFS).
+# The download automation (Prowlarr, qBittorrent, SABnzbd) is off in
+# Aerofoil's settings; add egress to the media namespace before it is
+# turned on.
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: aerofoil
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns-egress
+  namespace: aerofoil
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - {port: 53, protocol: UDP}
+        - {port: 53, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-aerofoil-ingress
+  namespace: aerofoil
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: aerofoil
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+      ports:
+        - {port: 8465, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-aerofoil-egress
+  namespace: aerofoil
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: aerofoil
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+      ports:
+        - {port: 443, protocol: TCP}

@@ -1,0 +1,11 @@
+# Aerofoil - Switch game shop. See deployment.yaml and
+# docs/services/aerofoil.md. ../../apps/aerofoil.yaml deploys this.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: aerofoil
+resources:
+  - pvc.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+  - backup.yaml
