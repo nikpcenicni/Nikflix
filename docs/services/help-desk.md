@@ -111,7 +111,7 @@ The knowledge base holds every guide for users. Rules:
 
 | Category | Article | Covers |
 |---|---|---|
-| Getting started | Welcome: what you can use | The dashboard (`dash.nikflix.ca`), each service and its address (AdventureLog included), the status page |
+| Getting started | Welcome: what you can use | The dashboard (`dash.nikflix.ca`), each service and its address (AdventureLog and the Switch shop included; the shop has its own account), the status page |
 | Getting started | Signing in to your account | One account; Help Desk, Jellyfin, Seerr, Books, AdventureLog and dashboard sign-in; MFA and passkeys |
 | Getting started | Changing or resetting your password | Change, forgotten password, when an admin must help |
 | Getting started | Getting notifications on your phone | Gotify set-up page, Gotify and iGotify apps, test |
@@ -124,6 +124,7 @@ The knowledge base holds every guide for users. Rules:
 | Reading books | Recommended e-reader set-up: KOReader with ZenOS, ZenPM and BookOrbit | Install KOReader (Kobo: see the next article), ZenOS, ZenPM; the *Books* download and home folder; the KOReader login in Books; the BookOrbit plugin from ZenPM (or the preconfigured USB download) |
 | Reading books | Setting up a Kobo for KOReader (KoboPatch Web UI) | `kp.nicoverbruggen.be` for software 4.x, the beta `kp-dev.nicoverbruggen.be` for software 6 (5.x not supported), every option (NickelModManager on for software 6) and its setting (KOReader on, Sideload Mode only without a Kobo account), new Kobo, moving from an old Kobo (copy *Books* and KOReader statistics, not `.kobo`), folder layout, the Bluetooth/NickelMenu problem |
 | Travel | Logging your trips with AdventureLog | AdventureLog (`adventure.nikflix.ca`): sign-in with the Nikflix account only, accounts moved from the old address, what you can do, home-screen app, problems. Category id `travel`, article id `adventurelog` |
+| Games | Installing Switch games from the shop with CyberFoil | Switch shop (`shop.nikflix.ca`): its own account (not the Nikflix account; *Access to an app* request), a Switch that already runs homebrew (no help with that), browsing and *Requests* on the web, installing CyberFoil, *Settings › Remote* (WAN only, `shop.nikflix.ca`), installing games, updates and DLC, problems (old address, lockout after 5 wrong passwords). Category id `games`, article id `switchshop` |
 | Getting help | Getting help: opening a ticket | *What do you need?*, check the status page first, what to include, no sign-in |
 | Getting help | Is Nikflix down? Checking the status page | `status.nikflix.ca`: what green and red mean, when to open a ticket |
 | Getting help | Account requests: app access, sign-in help and changes | The *Access to an app*, *Sign-in help* and *Change or close an account* requests |
@@ -138,7 +139,7 @@ The table above is in the order that users see.
 
 - **Categories:** the knowledge base home (`/help`) shows the *pinned*
   categories in *pinned order*: 1 Getting started, 2 Watching with
-  Jellyfin, 3 Reading books, 4 Travel, 5 Getting help. (The category *Requesting
+  Jellyfin, 3 Reading books, 4 Travel, 5 Games, 6 Getting help. (The category *Requesting
   shows and movies* was merged into *Watching with Jellyfin* on
   2026-12-07, and deleted.) A category that is not pinned is not on the home page. *All
   categories* (`/help/categories`) is always in alphabetical order.
