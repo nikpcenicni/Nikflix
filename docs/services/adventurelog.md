@@ -4,6 +4,8 @@
 <code>adventure.nikflix.ca</code>, its sign-in (authentik only), and the
 data that came from the legacy app. For admins.</p>
 
+Users' guide (Help Desk knowledge base, signed-in users only): *Logging your trips with AdventureLog* (category *Travel*). The dashboard (`dash.nikflix.ca`) has an AdventureLog tile in the group *Travel*.
+
 ## Architecture
 
 ```mermaid
