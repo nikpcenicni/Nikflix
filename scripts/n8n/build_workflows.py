@@ -1600,9 +1600,11 @@ FIND_AUDIOBOOKS_JS = r"""
 // first inside a tier. Popular books are the most likely to have a good
 // audiobook release.
 // Before a book is filed, its title is cleaned in BookOrbit (cleanTitle:
-// no "01." numbering, "(2020)" years, edition notes or "by Author ...
-// Paperback" tails; an empty title comes from the folder name) and the
-// title field is locked, so the search uses a clean title.
+// no "01." numbering, "Series 03 -" prefixes, "(2020)" years, edition
+// notes or "by Author ... Paperback" tails; an empty title comes from the
+// folder name) and the title field is locked, so the search uses a clean
+// title. Junk author values ("authors_sort", "Unknown") are left out of the
+// request.
 // Paced so the indexers and the download queue are not flooded:
 //   - at most MAX_ACTIVE requests searching or downloading at one time
 //   - at most PER_RUN new requests every 15 minutes, PER_DAY in a day
@@ -1636,11 +1638,13 @@ const message = (e) => {
 };
 const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // A clean title for searching, or null when the title is already clean.
-const cleanTitle = (title, folder, authors) => {
+const cleanTitle = (title, folder, authors, series) => {
   let t = (title || '').trim();
   if (!t) t = String(folder || '').split('/').pop() || '';
   const orig = t;
   t = t.replace(/^\[[^\]]*\]\s*[•:\-–]?\s*/, '');
+  // "Harry Potter 03 - Harry Potter and the ...": the series name, a number and a dash.
+  if (series) t = t.replace(new RegExp(`^${esc(series)}\\s*\\d+(\\.\\d+)?\\s*[-–:]\\s+`, 'i'), '');
   t = t.replace(/^\d{1,3}(\.\d+)?[.)]\s+/, '');
   for (const a of authors || []) {
     const parts = a.split(/\s+/), last = parts[parts.length - 1], first = parts[0];
@@ -1725,7 +1729,9 @@ for (let i = 0; i < TIERS.length && filed.length < room; i++) {
       if (filed.length >= room) break;
       if (busy.has(b.id)) continue;
       let title = b.title;
-      const clean = cleanTitle(b.title, b.folderPath, b.authors);
+      const clean = cleanTitle(b.title, b.folderPath, b.authors, b.seriesName);
+      // Junk author values left by imports ("authors_sort", "Unknown") only spoil the search.
+      const authors = (b.authors || []).filter((a) => !/^(authors?[_ ]?sort|unknown( author)?)$/i.test(a.trim()));
       if (clean) {
         await bo('PATCH', `books/${b.id}/metadata`, { title: clean });
         await bo('PATCH', `books/${b.id}/metadata-locks`,
@@ -1736,7 +1742,7 @@ for (let i = 0; i < TIERS.length && filed.length < room; i++) {
       const body = {
         mediaKind: 'audiobook', targetBookId: b.id, title,
         ...(b.subtitle ? { subtitle: b.subtitle } : {}),
-        ...(b.authors && b.authors.length ? { authors: b.authors } : {}),
+        ...(authors.length ? { authors } : {}),
         ...(b.seriesName ? { seriesName: b.seriesName } : {}),
         ...(b.isbn13 ? { isbn13: b.isbn13 } : {}),
         ...(b.publishedYear ? { publishedYear: b.publishedYear } : {}),
