@@ -19,8 +19,8 @@ flowchart LR
   B -->|"OIDC"| AK["authentik (auth.nikflix.ca)"]
   B -->|"book requests"| SRC["Anna's Archive, LibGen,<br/>Gutenberg, LibriVox"]
   B -->|"book requests"| PR["Prowlarr"]
-  B -->|"book requests"| QB["qBittorrent"]
-  QB --> TOR["NAS torrents"]
+  B -->|"book requests"| QB["qBittorrent, SABnzbd"]
+  QB --> TOR["NAS torrents, usenet"]
   TOR -->|"read-only NFS"| B
 ```
 
@@ -159,8 +159,10 @@ books* is set when you make the library. You cannot change it later.
   BookOrbit moves or files into the library goes into its series folder
   (the default pattern puts it under the author's name).
 
-The three libraries were made on 2026-12-07 (IDs 3, 4 and 5). New
-accounts get all four (**Settings → Users → Default library access**).
+The three libraries were made on 2026-12-07 (IDs 3, 4 and 5). Every
+account can see all four: new accounts get them by default (**Settings →
+Users → Default library access**), and the accounts made before
+2026-12-07 were given *viewer* access.
 
 `LIBRARY_BROWSE_ROOT` is `/`. BookOrbit refuses library folders and files
 outside this root, and the libraries are separate mounts. Only admins
@@ -210,66 +212,77 @@ The library is writable, so its watcher uses inotify. Inotify does not
 see files that other hosts put on the NAS. Thus, the library also has a
 scheduled scan (`0 */6 * * *`, every 6 hours).
 
-### Torrents (Prowlarr and qBittorrent)
+### Torrents and Usenet (Prowlarr, qBittorrent, SABnzbd)
 
-Requests can also use the media stack's Prowlarr and qBittorrent. This
-gives audiobooks a source: Anna's Archive and LibGen have almost no
-audiobooks.
+Requests can also use the media stack's Prowlarr, qBittorrent and
+SABnzbd. This gives audiobooks a source: Anna's Archive and LibGen have
+almost no audiobooks.
 
 ```mermaid
 flowchart LR
-  B["BookOrbit"] -->|"search, category 3030"| P["Prowlarr<br/>(media)"]
-  P --> IDX["Torrent indexers"]
-  B -->|"add torrent,<br/>category audiobooks"| Q["qBittorrent<br/>(media, PIA VPN)"]
-  Q --> T["NAS torrents/audiobooks"]
+  B["BookOrbit"] -->|"search"| P["Prowlarr<br/>(media)"]
+  P --> IDX["Torrent and Usenet indexers"]
+  B -->|"torrent"| Q["qBittorrent<br/>(media, PIA VPN)"]
+  B -->|"NZB"| SAB["SABnzbd<br/>(media)"]
+  Q --> T["NAS torrents/&lt;category&gt;"]
+  SAB --> U["NAS usenet/complete/&lt;category&gt;"]
   T -->|"/torrents, read-only"| B
-  B --> DOCK["Book Dock<br/>/data/book-dock"] --> LIB["Audiobooks library"]
+  U -->|"/usenet, read-only"| B
+  B --> DOCK["Book Dock<br/>/data/book-dock"] --> LIB["books or Audiobooks"]
 ```
 
-1. BookOrbit searches the indexers that it syncs from Prowlarr.
-2. It sends the release it picks to qBittorrent, with the category for
-   the medium.
-3. qBittorrent downloads into `/data/torrents/<category>` on the NAS
-   `torrents` share and stops the torrent when it is complete (share
-   ratio limit `0`).
-4. BookOrbit reads the finished files from the same share, mounted
-   read-only at `/torrents`, and copies them into the Book Dock. The
-   share and the dock are on different file systems, so BookOrbit copies
-   them and does not make hardlinks.
-5. Auto-finalize files the book into the library for its medium.
-6. BookOrbit removes the torrent and its files from qBittorrent, as
-   Sonarr and Radarr do.
+1. BookOrbit searches the indexers that it syncs from Prowlarr: Torznab
+   (torrent) and Newznab (Usenet). Audiobook searches use category 3030
+   (or 3000), e-book searches 7020 and 7030 (or 7000).
+2. It sends the release it picks to SABnzbd (Usenet) or qBittorrent
+   (torrent), with the category for the medium.
+3. qBittorrent downloads into `/data/torrents/<category>` and stops the
+   torrent when it is complete (share ratio limit `0`). SABnzbd
+   downloads into `/data/usenet/complete/<category>`.
+4. BookOrbit reads the finished files from the same NAS share, mounted
+   read-only at `/torrents` or `/usenet`, and copies them into the Book
+   Dock. The shares and the dock are on different file systems, so
+   BookOrbit copies them and does not make hardlinks.
+5. Auto-finalize files the book into the request's library.
+6. SABnzbd: BookOrbit deletes the job and its files. qBittorrent:
+   BookOrbit keeps the torrent (it does not remove torrent downloads,
+   because it expects them to seed). The torrent is already stopped.
+   Remove old `books`, `audiobooks` and `comics` torrents (with their
+   files) in qBittorrent from time to time.
 
 Settings in BookOrbit (**Settings → Requests**; they are in its
-database, not in git):
+database, not in git; set 2026-12-07):
 
 | Setting | Value |
 |---|---|
-| Indexer manager | Type Prowlarr, URL `http://prowlarr.media.svc.cluster.local:9696`, Prowlarr API key (Prowlarr **Settings → General**), *Allow private addresses* on, sync new indexers on |
-| Download client | qBittorrent, URL `http://qbittorrent.media.svc.cluster.local:8080`, no username or password (qBittorrent accepts the pod network without a login) |
-| Categories | e-book `books`, audiobook `audiobooks`, comic `comics` |
-| Use hardlinks | Off |
-| Path mapping | remote `/data/torrents`, local `/torrents` |
-| Remove completed downloads | On |
-| Default destination | e-book `books` (`/books`), audiobook `Audiobooks` (`/audiobooks`), comic `Comics` (`/comics`) |
+| Indexer manager | `Prowlarr`, type Prowlarr, URL `http://prowlarr.media.svc.cluster.local:9696`, Prowlarr API key (Prowlarr **Settings → General**), *Allow private addresses* on, sync new indexers on. It syncs all 13 Prowlarr indexers; the anime and movie ones (Shana Project, SubsPlease, YTS) have no book categories, so BookOrbit does not search them |
+| Download client `SABnzbd` | Priority 1, URL `http://sabnzbd.media.svc.cluster.local:8080`, password = SABnzbd API key (SABnzbd **Config → General**), path mapping `/data/usenet` → `/usenet`, hardlinks off, remove completed downloads on |
+| Download client `qBittorrent` | Priority 2, URL `http://qbittorrent.media.svc.cluster.local:8080`, no username or password (qBittorrent accepts the pod network without a login), path mapping `/data/torrents` → `/torrents`, hardlinks off, remove completed downloads off (BookOrbit does not allow it for torrents) |
+| Categories (both clients) | e-book `books`, audiobook `audiobooks`, comic archive `comics`. SABnzbd has a category with the same name and folder for each. qBittorrent makes a category the first time it is used |
+| Default destination | e-book `books` (`/books`), audiobook `Audiobooks` (`/audiobooks`) |
 
-Requests have three media: e-book, audiobook and comic. Manga is
-requested as a comic, so it goes to `Comics`. The n8n workflow
-**Books: move manga** then moves it to `Manga` (see
-[Manga from Comics to Manga](#manga-from-comics-to-manga)).
+**Comics and manga.** BookOrbit 3.12 requests have two media: e-book
+and audiobook (the `comic` medium is retired). A comic or manga is an
+e-book request. A CBZ/CBR/CB7 release uses the `comics` download
+category, but the book is filed into the e-book destination (`books`),
+unless the requester picks another library on the request form. The n8n
+workflow **Books: sort comics and manga** then moves it (see
+[Comics and manga sorting](#comics-and-manga-sorting)).
 
-The Usenet indexers in Prowlarr (NZBgeek, NzbPlanet) sync too. BookOrbit
-uses a Newznab source only when a Usenet download client is set. None is
-set, so requests use only the torrent indexers.
+### Comics and manga sorting
 
-### Manga from Comics to Manga
+The n8n workflow **Books: sort comics and manga**
+(`scripts/n8n/build_workflows.py`) runs every 15 minutes. It uses
+BookOrbit's own move job (`POST /api/v1/books/move`), so the files,
+reading progress and shelves move with the book. In each run:
 
-The n8n workflow **Books: move manga** (`scripts/n8n/build_workflows.py`)
-runs every 15 minutes. It finds the books in `Comics` that look like
-manga and moves them, with their files, into `Manga`. It uses
-BookOrbit's own move job (`POST /api/v1/books/move`), so reading
-progress and shelves stay with the book. A book is manga when one of
-these is true:
+1. `books` → `Manga`: comic-only books that look like manga.
+2. `books` → `Comics`: the other comic-only books.
+3. `Comics` → `Manga`: books in `Comics` that look like manga.
+
+*Comic-only* means a file in CBZ, CBR or CB7 and no e-book file (EPUB,
+PDF, MOBI and others). A book looks like manga when one of these is
+true:
 
 - a genre or tag is `Manga`, or a manga demographic (`Shonen`,
   `Seinen`, `Shojo`, `Josei`);
@@ -281,17 +294,17 @@ these is true:
 To send a book to `Manga` by hand, give it the tag `Manga`. To keep a
 book in `Comics`, remove that genre or tag, or correct the publisher.
 
-A book that has a file with the same name in `Manga` is not moved: the
-workflow sends one Gotify push (lab application *Media*) with the list.
-Each move also sends a push. A failed run sends the usual *Alert:
-workflow failed* push.
+A book that has a file with the same name in the target library is not
+moved: the workflow sends one Gotify push (lab application *Media*) with
+the list. Each move also sends a push. A failed run sends the usual
+*Alert: workflow failed* push.
 
-The workflow signs in with the BookOrbit API key **n8n: move manga**
-(owner `admin`; write; permission *Edit metadata* only; libraries
-`Comics` and `Manga` only; no expiry). The key is
+The workflow signs in with the BookOrbit API key **n8n: sort comics and
+manga** (owner `admin`; write; permission *Edit metadata* only; libraries
+`books`, `Comics` and `Manga` only; no expiry). The key is
 `BOOKORBIT_API_KEY` in `argocd/dev/manifests/secrets/n8n-bookorbit.yaml`.
-If you rename the `Comics` or `Manga` library, change `FROM` or `TO` in
-the workflow.
+If you rename one of the three libraries, change `BOOKS`, `COMICS` or
+`MANGA_LIB` in the workflow.
 
 ### Sources
 
@@ -318,12 +331,12 @@ The `bookorbit` NetworkPolicies
 - out: Nginx Proxy Manager `192.168.60.20:443` (authentik, and the
   legacy app for a migration), HTTPS on the internet (metadata
   providers, Hardcover and StoryGraph sync, book request sources), SMTP
-  587 (Send-to-Kindle), and Prowlarr (9696) and qBittorrent (8080) in
+  587 (Send-to-Kindle), and Prowlarr (9696), qBittorrent and SABnzbd (8080) in
   the `media` namespace. The `media` policies
   (`allow-bookorbit-requests` in `media.yaml`) let these in;
-- in: n8n to BookOrbit (port 3000), for *Books: move manga*.
+- in: n8n to BookOrbit (port 3000), for *Books: sort comics and manga*.
 
-The node mounts the NFS libraries and the `torrents` share, not the
+The node mounts the NFS libraries and the `torrents` and `usenet` shares, not the
 pod. Thus, no rule is necessary for the NAS.
 
 ## Upgrade

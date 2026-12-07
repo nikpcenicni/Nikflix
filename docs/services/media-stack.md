@@ -64,7 +64,7 @@ container mounts the exports it needs under `/data`:
 │   └── incomplete/
 └── usenet/     /export/usenet   /data/usenet     SABnzbd
     ├── incomplete/
-    └── complete/{tv,movies,music,books}/
+    └── complete/{tv,movies,music,books,audiobooks,comics}/
 ```
 
 `media` also holds `games`, `models`, `netboot` and `photos`. `Data`
@@ -123,7 +123,7 @@ downloads:
 | `movies` | Radarr | `/data/torrents/movies` | `complete/movies` |
 | `tv-anime` | Sonarr (anime) | `/data/torrents/tv` | `complete/tv` |
 | `movies-anime` | Radarr (anime) | `/data/torrents/movies` | `complete/movies` |
-| `books`, `audiobooks`, `comics` | Books (BookOrbit) requests | `/data/torrents/<category>` | not used |
+| `books`, `audiobooks`, `comics` | Books (BookOrbit) requests | `/data/torrents/<category>` | `complete/<category>` |
 
 The anime categories save into the same folders as the main ones, so the
 folder tree stays the same.

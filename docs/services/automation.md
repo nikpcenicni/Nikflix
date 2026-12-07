@@ -48,13 +48,13 @@ one does, where it is defined, and how to change it. For admins.</p>
 | Helpdesk: Change or close an account | Helpdesk webhook | Asks an admin, then changes the name or email address, or makes the account inactive | [Help desk requests](help-desk-requests.md#approvals) |
 | Media: route and approve requests | Seerr's `MEDIA_PENDING` webhook (through *Notify: Seerr request updates*), and every 15 minutes | Puts each pending request on the main or anime Sonarr/Radarr, sets the quality profile (1080p, or 2160p Efficient for new and Criterion movies), and approves it | [Media stack settings: Request approval](media-stack.md#request-approval) |
 | Media: fix blocked imports | Every 15 minutes | Imports downloads that Sonarr or Radarr matched by ID only, after it checks the file types. Removes and blocklists unsafe downloads | [Media stack settings: Blocked imports](media-stack.md#blocked-imports) |
-| Books: move manga | Every 15 minutes | Moves the books in BookOrbit's `Comics` library that look like manga (genre or tag, Japanese language, manga publisher) into `Manga` | [Books: Manga from Comics to Manga](books.md#manga-from-comics-to-manga) |
+| Books: sort comics and manga | Every 15 minutes | Moves comic files (CBZ/CBR/CB7) out of BookOrbit's `books` library into `Comics`, and books that look like manga (genre or tag, Japanese language, manga publisher) into `Manga` | [Books: Comics and manga sorting](books.md#comics-and-manga-sorting) |
 | Notify: Seerr request updates | Seerr webhook | Sends the requester a personal Gotify update for each request and issue event | [Notifications: Personal notifications](notifications.md#personal-notifications) |
 | Notify: Help Desk ticket updates | Helpdesk webhook | Sends the requester a personal Gotify update for each reply and status change (Frappe webhooks `n8n: Ticket reply` and `n8n: Ticket status`) | [Notifications: Personal notifications](notifications.md#personal-notifications) |
 | Alert: workflow failed | Any failed execution (n8n's error workflow) | Sends a Gotify push to the admins (application *Approvals*) | [Notifications: Lab senders](notifications.md#lab-senders) |
 
 Gotify messages from n8n go to the lab application **Approvals** (admin
-requests, results, failures) and **Media** (imports, manga moves), and to each user's
+requests, results, failures) and **Media** (imports, comic and manga moves), and to each user's
 personal application.
 
 ## Change a workflow
@@ -88,7 +88,7 @@ new key, put it in the `n8n` SopsSecret:
 | Help Desk (the `n8n@example.com` agent) | `FRAPPE_API_KEY`, `FRAPPE_API_SECRET` |
 | authentik (the n8n service account) | `AUTHENTIK_TOKEN` |
 | Gotify | `GOTIFY_APPROVALS_TOKEN`, `GOTIFY_MEDIA_TOKEN`, `GOTIFY_BRIDGE_TOKEN` |
-| BookOrbit (key *n8n: move manga*) | `BOOKORBIT_API_KEY`, in its own SopsSecret `n8n-bookorbit` (`argocd/dev/manifests/secrets/n8n-bookorbit.yaml`) |
+| BookOrbit (key *n8n: sort comics and manga*) | `BOOKORBIT_API_KEY`, in its own SopsSecret `n8n-bookorbit` (`argocd/dev/manifests/secrets/n8n-bookorbit.yaml`) |
 
 The Help Desk webhooks and the n8n agent come back by themselves after a
 Help Desk rebuild: the `helpdesk-directory-sync` CronJob puts them back.

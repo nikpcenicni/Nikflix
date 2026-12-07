@@ -1,0 +1,61 @@
+{
+  "id": "nfBooksManga0001",
+  "name": "Books: sort comics and manga",
+  "active": true,
+  "nodes": [
+    {
+      "id": "every-15-minutes",
+      "name": "Every 15 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sort",
+      "name": "Sort",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// --- Books: sort comics and manga (scripts/n8n/build_workflows.py) ---\n// BookOrbit book requests have two media: e-book and audiobook. A comic or\n// manga is an e-book request, so it is filed into the e-book library\n// (\"books\") unless the requester picks another one. Every 15 minutes this\n// workflow moves, with BookOrbit's own move job (files, progress, shelves):\n//   1. books  -> Manga   comic-only books (CBZ/CBR/CB7) that look like manga\n//   2. books  -> Comics  the other comic-only books\n//   3. Comics -> Manga   books in Comics that look like manga\n// A book that also has an e-book file (EPUB, PDF, ...) is not moved out of\n// \"books\". A book looks like manga when any of these is true:\n//   - a genre or tag is Manga (or a manga demographic: Shonen, Seinen, ...)\n//   - its language is Japanese\n//   - its publisher is a manga publisher (PUBLISHERS)\n// To keep a book in Comics, remove the genre/tag or correct the publisher.\n// To send one to Manga by hand, add the tag \"Manga\".\n// API key: BookOrbit \"n8n: sort comics and manga\" (write,\n// library_edit_metadata, libraries books, Comics and Manga only).\nconst BOOKS = 'books', COMICS = 'Comics', MANGA_LIB = 'Manga';\nconst COMIC_FORMATS = ['cbz', 'cbr', 'cb7', 'cbx'];\nconst EBOOK_FORMATS = ['epub', 'kepub', 'mobi', 'azw3', 'azw', 'fb2', 'pdf', 'djvu'];\nconst MANGA = ['Manga', 'manga', 'MANGA', 'Shonen', 'Shounen', 'Seinen', 'Shojo', 'Shoujo', 'Josei'];\nconst JAPANESE = ['ja', 'jpn', 'jp', 'Japanese', 'japanese'];\nconst PUBLISHERS = ['VIZ', 'Kodansha', 'Yen Press', 'Seven Seas', 'Square Enix', 'Vertical', 'Tokyopop',\n  'Shueisha', 'Shogakukan', 'Denpa', 'Ghost Ship', 'Airship', 'Dark Horse Manga', 'SuBLime', 'Kadokawa',\n  'Hakusensha', 'Futabasha', 'Akita Shoten', 'One Peace', 'Kaiten', 'Titan Manga', 'J-Novel'];\n\nconst bo = (method, path, body) => this.helpers.httpRequest({\n  method, url: `${$env.BOOKORBIT_URL}/api/v1/${path}`, body, json: true,\n  headers: { 'x-api-key': $env.BOOKORBIT_API_KEY } });\nconst notify = (title, lines, priority) => this.helpers.httpRequest({\n  method: 'POST', url: `${$env.GOTIFY_URL}/message`, json: true,\n  headers: { Authorization: `Bearer ${$env.GOTIFY_MEDIA_TOKEN}` },\n  body: { title, message: lines.join('\\n'), priority },\n});\nconst status = (e) => Number(e.httpCode || e.statusCode || (e.response && e.response.status) || 0);\nconst message = (e) => {\n  const b = (e.response && e.response.body) || e.description || e.message;\n  return typeof b === 'string' ? b : JSON.stringify(b);\n};\n\nconst libs = await bo('GET', 'libraries');\nconst list = Array.isArray(libs) ? libs : (libs.items || libs.data || []);\nconst lib = (name) => {\n  const l = list.find((x) => x.name === name);\n  if (!l) throw new Error(`BookOrbit library \"${name}\" not found`);\n  const folder = (l.folders || [])[0];\n  if (!folder || !folder.id) throw new Error(`BookOrbit library \"${name}\" has no folder`);\n  return { id: l.id, folderId: folder.id, name };\n};\nconst books = lib(BOOKS), comics = lib(COMICS), manga = lib(MANGA_LIB);\n\nconst looksManga = { type: 'group', join: 'OR', rules: [\n  { type: 'rule', field: 'genre', operator: 'includesAny', value: MANGA },\n  { type: 'rule', field: 'tag', operator: 'includesAny', value: MANGA },\n  { type: 'rule', field: 'language', operator: 'includesAny', value: JAPANESE },\n  ...PUBLISHERS.map((p) => ({ type: 'rule', field: 'publisher', operator: 'contains', value: p })),\n] };\nconst comicOnly = { type: 'group', join: 'AND', rules: [\n  { type: 'rule', field: 'format', operator: 'includesAny', value: COMIC_FORMATS },\n  { type: 'rule', field: 'format', operator: 'excludesAll', value: EBOOK_FORMATS },\n] };\nconst STEPS = [\n  { from: books, to: manga, filter: { type: 'group', join: 'AND', rules: [comicOnly, looksManga] } },\n  { from: books, to: comics, filter: comicOnly },\n  { from: comics, to: manga, filter: looksManga },\n];\n\nconst state = $getWorkflowStaticData('global');\nconst moved = [], held = [], failed = [], waiting = [];\nfor (const step of STEPS) {\n  const label = `${step.from.name} -> ${step.to.name}`;\n  const target = { targetLibraryId: step.to.id, targetFolderId: step.to.folderId };\n  let plan;\n  try {\n    plan = await bo('POST', 'books/move/preview',\n      { selection: { query: { libraryId: step.from.id, filter: step.filter } }, ...target });\n  } catch (e) {\n    // 400 \"No books matched the selection\": nothing to do for this step.\n    if (status(e) === 400 && /no books matched/i.test(message(e))) continue;\n    // 409: a scan or another move is running in the library. Try next time.\n    if (status(e) === 409) { waiting.push(`${label}: ${message(e)}`); continue; }\n    throw e;\n  }\n  for (const b of [...(plan.collisions || []), ...(plan.ineligible || [])]) {\n    held.push(`${label}: ${b.title || `book ${b.bookId}`} (${b.reason || 'same file name already there'})`);\n  }\n  const ready = plan.ready || [];\n  if (!ready.length) continue;\n  // The move answers with server-sent events; the last one is the summary\n  // ({ done: true, succeeded, failed, ... }).\n  let text;\n  try {\n    text = await this.helpers.httpRequest({\n      method: 'POST', url: `${$env.BOOKORBIT_URL}/api/v1/books/move`, json: false,\n      headers: { 'x-api-key': $env.BOOKORBIT_API_KEY, 'content-type': 'application/json' },\n      body: JSON.stringify({ selection: { bookIds: ready.map((b) => b.bookId) }, ...target,\n        collisionPolicy: 'skip' }),\n    });\n  } catch (e) {\n    if (status(e) === 409) { waiting.push(`${label}: ${message(e)}`); continue; }\n    throw e;\n  }\n  const events = String(text).split('\\n').filter((l) => l.startsWith('data: '))\n    .map((l) => { try { return JSON.parse(l.slice(6)); } catch { return {}; } });\n  const done = events.reverse().find((ev) => ev.done) || {};\n  const titles = ready.map((b) => b.title || `book ${b.bookId}`);\n  if (done.failed) failed.push(`${label}: ${done.failed} of ${ready.length} failed (${titles.join(', ')})`);\n  else moved.push(...titles.map((t) => `${t} -> ${step.to.name}`));\n}\n\nif (moved.length) await notify(`Sorted ${moved.length} comic${moved.length === 1 ? '' : 's'}`, moved, 2);\nif (failed.length) await notify('Comic sort failed', [...failed, 'Look at BookOrbit Jobs.'], 8);\n// Tell the admins about held books once, not every 15 minutes.\nconst heldKey = held.slice().sort().join('|');\nif (held.length && state.held !== heldKey) {\n  await notify('Comics not moved', [...held, `Move them by hand: ${$env.BOOKORBIT_PUBLIC_URL}`], 5);\n}\nstate.held = heldKey;\nreturn [{ json: { moved, held, failed, waiting } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Every 15 minutes": {
+      "main": [
+        [
+          {
+            "node": "Sort",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "errorWorkflow": "nfErrorAlert0001"
+  },
+  "pinData": {},
+  "tags": []
+}

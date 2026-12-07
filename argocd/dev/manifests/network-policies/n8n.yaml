@@ -5,7 +5,7 @@
 #        nginx (Frappe API), Gotify and gotify-bridge (notifications), Seerr's API (5055),
 #        the Sonarr/Radarr APIs (8989/7878, "Media: fix blocked imports")
 #        Maintainerr's API (6246, "Media: Leaving Soon cleanup"),
-#        BookOrbit's API (3000, "Books: move manga")
+#        BookOrbit's API (3000, "Books: sort comics and manga")
 #        and en.wikipedia.org (443, Cilium FQDN rule: the Criterion list)
 # No other internet: telemetry, templates and version checks are off.
 ---

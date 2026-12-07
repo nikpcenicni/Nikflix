@@ -22,11 +22,13 @@
 # The libraries themselves are rows in BookOrbit's database, made in its
 # UI - see docs/services/books.md.
 #
-# Torrents: book requests can also go through Prowlarr and qBittorrent (in
-# the media namespace). qBittorrent saves to /data/torrents/<category> on
-# the NAS torrents share. BookOrbit reads the finished download from the
-# same share, mounted READ-ONLY at /torrents (download-client path mapping
-# /data/torrents -> /torrents), and copies it into the Book Dock.
+# Torrents and Usenet: book requests can also go through Prowlarr,
+# qBittorrent and SABnzbd (in the media namespace). qBittorrent saves to
+# /data/torrents/<category> on the NAS torrents share, SABnzbd to
+# /data/usenet/complete/<category> on the usenet share. BookOrbit reads the
+# finished download from the same share, mounted READ-ONLY at /torrents and
+# /usenet (download-client path mappings /data/torrents -> /torrents and
+# /data/usenet -> /usenet), and copies it into the Book Dock.
 #
 # Runs as the NAS media account (UID 1004, GID 100), like the media stack.
 # The image's entrypoint drops from root with su-exec only when it starts
@@ -135,6 +137,9 @@ spec:
             - name: torrents
               mountPath: /torrents
               readOnly: true
+            - name: usenet
+              mountPath: /usenet
+              readOnly: true
             - name: tmp
               mountPath: /tmp
           # The first start runs every database migration.
@@ -187,12 +192,18 @@ spec:
             server: 192.168.50.105
             path: /export/media/manga
         # qBittorrent's downloads (see the header). Read-only: BookOrbit
-        # only copies from here; qBittorrent removes the torrent and its
-        # files after the import.
+        # only copies from here.
         - name: torrents
           nfs:
             server: 192.168.50.105
             path: /export/torrents
+            readOnly: true
+        # SABnzbd's downloads. Read-only: BookOrbit only copies from here,
+        # then tells SABnzbd to delete the job and its files.
+        - name: usenet
+          nfs:
+            server: 192.168.50.105
+            path: /export/usenet
             readOnly: true
         - name: tmp
           emptyDir: {}

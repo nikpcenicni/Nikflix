@@ -211,8 +211,9 @@ spec:
           protocol: TCP
 ---
 # Books (BookOrbit, bookorbit namespace) book requests: it searches
-# through Prowlarr and sends torrents to qBittorrent. qBittorrent accepts
-# the pod network without a login (AuthSubnetWhitelist 10.244.0.0/16).
+# through Prowlarr and sends downloads to qBittorrent or SABnzbd.
+# qBittorrent accepts the pod network without a login (AuthSubnetWhitelist
+# 10.244.0.0/16); SABnzbd needs its API key (stored in BookOrbit).
 # The other side is allow-bookorbit-media-egress in bookorbit.yaml.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -224,7 +225,7 @@ spec:
     matchExpressions:
       - key: app.kubernetes.io/name
         operator: In
-        values: [prowlarr, qbittorrent]
+        values: [prowlarr, qbittorrent, sabnzbd]
   policyTypes: [Ingress]
   ingress:
     - from:
