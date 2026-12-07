@@ -2,7 +2,8 @@
 # Official postgres image, one replica, local-path volume, like listmonk's.
 # The password is POSTGRES_PASSWORD in the mealie Secret
 # (../secrets/mealie.yaml); it is used only when the volume is empty. The
-# legacy database (PostgreSQL 15) was restored here with pg_dump/pg_restore.
+# legacy database (PostgreSQL 15) was restored here with pg_dump/pg_restore
+# on 2026-12-07.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:

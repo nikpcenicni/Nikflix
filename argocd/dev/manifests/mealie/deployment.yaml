@@ -21,7 +21,7 @@ metadata:
   labels:
     app.kubernetes.io/name: mealie
 spec:
-  replicas: 0  # 1 when the legacy data is copied in
+  replicas: 1
   strategy:
     type: Recreate
   selector:
