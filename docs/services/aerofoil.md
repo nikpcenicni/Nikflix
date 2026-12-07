@@ -230,6 +230,25 @@ translation mods), cheats and save data, about 34 GB. Aerofoil leaves
 them where they are. Do not keep empty folders in `roms/switch`:
 maintenance deletes them.
 
+## Planned: OIDC sign-in
+
+Aerofoil has no OIDC: users have a shop account apart from their Nikflix
+account, n8n makes it, and the password goes out in the ticket reply. The
+plan ([Roadmap](../roadmap.md), *Platform*) is a custom build of
+Aerofoil:
+
+- **Web UI:** sign in with authentik (OIDC). Members of **Switch Shop
+  Users** get shop access; an `... Admins` group gets Aerofoil admin.
+- **Tinfoil and CyberFoil:** they can send only a user name and password
+  (HTTP basic auth), so each user still needs a shop password. The user
+  makes it on the web after the OIDC sign-in (an app password), not an
+  admin or n8n.
+- **Then:** the Aerofoil part of *Helpdesk: Access to an app*, the
+  `n8n-automation` account and the SopsSecret `n8n-aerofoil` go away, and
+  removing someone from the group ends their access.
+- **Build:** a fork on Forgejo, the image in Harbor, pinned in
+  `deployment.yaml`. The data volumes stay. Merge each upstream release.
+
 ## Data from the legacy app
 
 On 2026-12-07 the legacy Aerofoil was moved into the cluster. The legacy
