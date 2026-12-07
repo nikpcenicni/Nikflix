@@ -126,8 +126,8 @@ nothing to redirect.
 
 ## Open items
 
-- Publish `recipes`, `budget` and `ai.nikflix.ca` (Cloudflare, NPM,
-  Pi-hole), as above.
+- Turn on HSTS in the NPM hosts `budget` and `ai.nikflix.ca` (the
+  names were published on 2026-12-07; `recipes` has HSTS).
 - Rotate the legacy OpenAI key: part of it was shown in a migration
   session (2026-12-07). Change it in the Open WebUI Admin panel
   (connections and image generation) and in `secrets/open-webui.yaml` and

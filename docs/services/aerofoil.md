@@ -325,12 +325,6 @@ NPM host (17) points at Traefik
 
 ## Open items
 
-- Publish `shop.nikflix.ca` (by hand, as for the other public names): a
-  Cloudflare `CNAME` `shop` to `nikflix.ca` (DNS only), an NPM proxy
-  host `shop.nikflix.ca` to `http://192.168.10.240:80` (Force SSL, HSTS,
-  Let's Encrypt), and a Pi-hole local record to `192.168.60.20`.
-- Point the NPM host `shop.pcenicni.ca` (17) at Traefik
-  (`http://192.168.10.240:80`), for the redirect.
 - Tell the two users (`Zoe`, `gsdavidp`) to change the shop address in
   Tinfoil to `https://shop.nikflix.ca`.
 - Connect once from Tinfoil as `admin`, so Aerofoil saves the new
