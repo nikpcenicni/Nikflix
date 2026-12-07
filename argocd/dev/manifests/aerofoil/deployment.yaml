@@ -30,9 +30,11 @@
 #                        source file in the library).
 # The media/aerofoil folders belong to 1004:1004.
 #
+# The legacy database, settings, keys, TitleDB cache and saves were copied
+# in on 2026-12-07 (docs/services/aerofoil.md, "Data from the legacy app").
+#
 # Settings are in /app/config/settings.yaml, not in env vars. Three of them
-# were changed for the cluster when the legacy data was copied in
-# (docs/services/aerofoil.md):
+# were changed for the cluster when the legacy data was copied in:
 #   shop.host            shop.nikflix.ca. Tinfoil requests for any other
 #                        name get "Incorrect URL".
 #   shop.hauth           emptied: Tinfoil's host hash is per name. The next
@@ -48,7 +50,7 @@ metadata:
   labels:
     app.kubernetes.io/name: aerofoil
 spec:
-  replicas: 0  # 1 when the legacy data is copied in
+  replicas: 1
   strategy:
     type: Recreate  # SQLite on a ReadWriteOnce volume
   selector:
