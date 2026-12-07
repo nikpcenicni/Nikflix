@@ -112,6 +112,7 @@ priority over the season that it is in.
 | Watch | Rewind | `https://rewind.nikflix.ca` |
 | Read | Books | `https://books.nikflix.ca` |
 | Travel | AdventureLog | `https://adventure.nikflix.ca` |
+| Games | Switch shop | `https://shop.nikflix.ca` |
 | Account and help | Nikflix account | `https://auth.nikflix.ca/if/user/` |
 | Account and help | Help Desk | `https://help.nikflix.ca/helpdesk` |
 | Account and help | Notifications | `https://notify.nikflix.ca/setup` |
