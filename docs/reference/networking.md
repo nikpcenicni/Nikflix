@@ -723,10 +723,10 @@ proxy can reach every internal network today. That is the gap
 | `status.nikflix.ca` | Gatus status page | RackNerd VPS `104.129.28.176` (Caddy :443) | Not through NPM: its own `A` record, DNS only, so it stays up when home is down |
 | `books.nikflix.ca` | BookOrbit (Books; Kobo and OPDS endpoints on the same name) | Traefik `192.168.10.240:80` → `bookorbit:3000` | Through Nginx Proxy Manager, WebSockets on. Sign-in with authentik (OIDC). Replaces the legacy `books.pcenicni.ca`. The Ingress is in `manifests/bookorbit/ingress.yaml` |
 | `adventure.nikflix.ca` | AdventureLog (one name: frontend, `/accounts`, `/admin`, `/media`) | Traefik `192.168.10.240:80` → `adventurelog:80` | Through Nginx Proxy Manager, WebSockets on. Sign-in with authentik only (OIDC). Replaces the legacy `adventure.pcenicni.ca` and `adventure-api.pcenicni.ca`. The Ingress is in `manifests/adventurelog/ingress.yaml` |
-| `shop.nikflix.ca` | Aerofoil (Switch shop for Tinfoil and CyberFoil, web UI) | Traefik `192.168.10.240:80` → `aerofoil:8465` | Through Nginx Proxy Manager. Aerofoil's own accounts (HTTP basic auth from Tinfoil), no authentik. Replaces the legacy `shop.pcenicni.ca`. The Ingress is in `manifests/aerofoil/ingress.yaml`. Cloudflare, NPM and Pi-hole entries not made yet |
-| `recipes.nikflix.ca` | Mealie | Traefik `192.168.10.240:80` → `mealie:9000` | Through Nginx Proxy Manager. authentik only (OIDC). Cloudflare, NPM and Pi-hole entries not made yet |
-| `budget.nikflix.ca` | Actual Budget | Traefik `192.168.10.240:80` → `actual:5006` | Through Nginx Proxy Manager. authentik only (OpenID). Cloudflare, NPM and Pi-hole entries not made yet |
-| `ai.nikflix.ca` | Open WebUI | Traefik `192.168.10.240:80` → `open-webui:8080` | Through Nginx Proxy Manager, WebSockets on. authentik only, group Open WebUI Users. Cloudflare, NPM and Pi-hole entries not made yet |
+| `shop.nikflix.ca` | Aerofoil (Switch shop for Tinfoil and CyberFoil, web UI) | Traefik `192.168.10.240:80` → `aerofoil:8465` | Through Nginx Proxy Manager. Aerofoil's own accounts (HTTP basic auth from Tinfoil), no authentik. Replaces the legacy `shop.pcenicni.ca`. The Ingress is in `manifests/aerofoil/ingress.yaml`. Published 2026-12-07 |
+| `recipes.nikflix.ca` | Mealie | Traefik `192.168.10.240:80` → `mealie:9000` | Through Nginx Proxy Manager. authentik only (OIDC). Published 2026-12-07 |
+| `budget.nikflix.ca` | Actual Budget | Traefik `192.168.10.240:80` → `actual:5006` | Through Nginx Proxy Manager. authentik only (OpenID). Published 2026-12-07 |
+| `ai.nikflix.ca` | Open WebUI | Traefik `192.168.10.240:80` → `open-webui:8080` | Through Nginx Proxy Manager, WebSockets on. authentik only, group Open WebUI Users. Published 2026-12-07 |
 | `pcenicni.ca` | Redirect to `https://request.nikflix.ca/` (302) | Traefik `192.168.10.240:80`, Middleware `media/pcenicni-ca-to-request` | Through Nginx Proxy Manager (its existing `pcenicni.ca` proxy host). The Ingress is in `public-nikflix-ca.yaml` |
 | `nikflix.ca` | Jellyfin | Mac mini (`192.168.50.155`), port `8096` | Through Nginx Proxy Manager. Jellyfin handles its own login (LDAP to the cluster authentik), so its apps keep working. The proxy does not add authentik forward-auth |
 
@@ -785,7 +785,7 @@ without an enabled NPM host gets NPM's "Default Site" page.
 | `adventure.pcenicni.ca`, `adventure-api.pcenicni.ca` (10, 11) | Traefik | `adventure.nikflix.ca` | Redirect (302, path kept), `legacy-redirects.yaml` (set 2026-12-07) |
 | `bambuddy.pcenicni.ca` (6) | `192.168.50.130:8870` (3D printer) | none | Not in the cluster |
 | `shelfmark.pcenicni.ca` (14) | Shelfmark, arrs VM `192.168.50.120:8084` | BookOrbit's own book requests | Not in the cluster. Returns 502 on 2026-12-06 (Shelfmark is down) |
-| `shop.pcenicni.ca` (17) | Aerofoil, `media-server` `192.168.50.150:8465` (stopped 2026-12-07) | `shop.nikflix.ca` | Redirect ready in Traefik (302, path kept), `legacy-redirects.yaml`. Point NPM at Traefik. Tinfoil does not get past it: users must change the shop address |
+| `shop.pcenicni.ca` (17) | Traefik | `shop.nikflix.ca` | Redirect (302, path kept), `legacy-redirects.yaml` (set 2026-12-07). Tinfoil does not get past it: users must change the shop address |
 | `status.pcenicni.ca` (redirection host 1, Cloudflare-proxied) | NPM redirect | `status.nikflix.ca` (Gatus on the RackNerd VPS) | Redirect (302). The old target `192.168.20.16:8081` was down |
 
 Gaps:
@@ -794,9 +794,8 @@ Gaps:
   ([Status page](../services/status.md)).
 - **AdventureLog:** done. `adventure.nikflix.ca`
   ([AdventureLog](../services/adventurelog.md)).
-- **Aerofoil:** moved 2026-12-07 to `shop.nikflix.ca`
-  ([Aerofoil](../services/aerofoil.md)). Its Cloudflare, NPM and Pi-hole
-  entries are still to do.
+- **Aerofoil:** done. `shop.nikflix.ca`
+  ([Aerofoil](../services/aerofoil.md)).
 - **Household apps:** moved 2026-12-07 to `recipes`, `budget`,
   `ai.nikflix.ca` and `tools.lab.pcenicni.dev`
   ([Household apps](../services/household-apps.md)). Their old names had
