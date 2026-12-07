@@ -778,7 +778,7 @@ without an enabled NPM host gets NPM's "Default Site" page.
 | `gitea.pcenicni.ca` (15) | Gitea, `192.168.50.203:3000` | none | Not in the cluster |
 | `adventure.pcenicni.ca`, `adventure-api.pcenicni.ca` (10, 11) | `192.168.50.140:8015`, `:8016` | none | Not in the cluster |
 | `bambuddy.pcenicni.ca` (6) | `192.168.50.130:8870` (3D printer) | none | Not in the cluster |
-| `shelfmark.pcenicni.ca` (14) | Shelfmark, arrs VM `192.168.50.120:8084` | BookOrbit book requests (not set up) | Not in the cluster. Returns 502 on 2026-12-06 (Shelfmark is down) |
+| `shelfmark.pcenicni.ca` (14) | Shelfmark, arrs VM `192.168.50.120:8084` | BookOrbit's own book requests | Not in the cluster. Returns 502 on 2026-12-06 (Shelfmark is down) |
 | `shop.pcenicni.ca` (17) | Aerofoil, `media-server` `192.168.50.150:8465` | none | Not in the cluster |
 | `status.pcenicni.ca` (redirection host 1, Cloudflare-proxied) | NPM redirect | `status.nikflix.ca` (Gatus on the RackNerd VPS) | Redirect (302). The old target `192.168.20.16:8081` was down |
 
@@ -791,7 +791,8 @@ Gaps:
   `jellyfin-dev` test Jellyfin on `media-server`. Decide to move, keep or
   retire each one before the legacy hosts are shut down.
 - **Book requests:** Shelfmark served book downloads for the old Books.
-  BookOrbit has its own book requests; they are not set up.
+  BookOrbit's own book requests replace it (see
+  [Books](../services/books.md#book-requests)).
 - **Disabled hosts** (`tracearr`, `tube`, `panel`) still hold
   certificates. Delete them.
 - **Komodo stacks with nothing running** on `media-server`:

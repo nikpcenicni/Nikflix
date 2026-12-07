@@ -3,10 +3,16 @@
 # sync, OPDS and Send-to-Kindle. Replaces the legacy books.pcenicni.ca.
 #
 # Library: the NAS folder media/books (192.168.50.105:/export/media/books),
-# mounted READ-ONLY at /books. BookOrbit supports a network library only
-# read-only (docs/STORAGE.md upstream), so in BookOrbit the library must
-# have "Read-only library" on: metadata and cover edits stay in BookOrbit's
-# database and are not written into the files.
+# mounted READ-WRITE at /books. Book requests (Settings -> Requests) download
+# into /data/request-downloads, go through the Book Dock (/data/book-dock)
+# and are then copied into the library, which BookOrbit refuses for a
+# library marked "Read-only library". Upstream (docs/STORAGE.md) supports
+# only read-only network libraries; the legacy app ran this same writable
+# NFS library without problems. To keep the risk small, the library has
+# file writes and renames OFF: BookOrbit only adds new files and never
+# rewrites the existing ones. On a writable library the watcher uses
+# inotify, which does not see files that other hosts put on the NAS, so
+# the library also has a scheduled scan.
 #
 # Runs as the NAS media account (UID 1004, GID 100), like the media stack.
 # The image's entrypoint drops from root with su-exec only when it starts
@@ -102,7 +108,6 @@ spec:
               mountPath: /data
             - name: books
               mountPath: /books
-              readOnly: true
             - name: tmp
               mountPath: /tmp
           # The first start runs every database migration.
@@ -142,6 +147,5 @@ spec:
           nfs:
             server: 192.168.50.105
             path: /export/media/books
-            readOnly: true
         - name: tmp
           emptyDir: {}
