@@ -1,7 +1,8 @@
 # n8n namespace - self-service approvals. Deny by default, then allow:
 #   in:  Traefik (editor and approval forms, behind forward-auth),
 #        Helpdesk (ticket webhooks), Seerr in media (request webhooks)
-#   out: authentik-server (API, 9000, direct on its Service), Traefik, Helpdesk's
+#   out: authentik-server (API, 9000, direct on its Service), the Kubernetes
+#        API (6443: start the Help Desk directory sync), Traefik, Helpdesk's
 #        nginx (Frappe API), Gotify and gotify-bridge (notifications), Seerr's API (5055),
 #        the Sonarr/Radarr APIs (8989/7878, "Media: fix blocked imports")
 #        Maintainerr's API (6246, "Media: Leaving Soon cleanup"),
@@ -70,6 +71,14 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: traefik
+    # Kubernetes API on the control-plane nodes (same rule as cf-ddns):
+    # create a helpdesk-directory-sync Job (../n8n/helpdesk-sync-access.yaml).
+    - to:
+        - ipBlock:
+            cidr: 192.168.10.0/24
+      ports:
+        - port: 6443
+          protocol: TCP
     - to:
         - namespaceSelector:
             matchLabels:

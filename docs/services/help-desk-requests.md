@@ -127,8 +127,11 @@ flowchart LR
   edit the lists in Helpdesk: the next sync overwrites the changes.
 - **Two people with the same display name** show as `Jane Smith` and
   `Jane Smith (2)`.
-- **A new account or group** shows in the pickers within 15 minutes. To
-  sync now, see [Run the sync now](#run-the-sync-now).
+- **A new account or group** shows in the pickers within 15 minutes.
+  When n8n makes the change (an approved invite, family group change or
+  account change), it runs the sync at once, so the change shows within
+  about a minute. To sync now by hand, see
+  [Run the sync now](#run-the-sync-now).
 
 ## Offer another app
 
@@ -440,6 +443,14 @@ Check first that the requester may ask for this account: their own, or
 someone in their family group.
 
 ## Run the sync now
+
+n8n starts this sync itself after it creates or changes an account or
+family group. It creates a Job from the CronJob, as the command below
+does, with the token of the `n8n-helpdesk-sync` service account
+(`argocd/dev/manifests/n8n/helpdesk-sync-access.yaml`). That account may
+only read this CronJob and create Jobs in the `helpdesk` namespace. If
+the Job cannot start, the workflow continues and the 15-minute run
+catches up.
 
 ```sh
 export KUBECONFIG=development/talos/kubeconfig

@@ -9,6 +9,7 @@ resources:
   - service.yaml
   - ingress.yaml
   - ingress-forms.yaml
+  - helpdesk-sync-access.yaml
 # The workflows, imported by the init container on every start. The name
 # gets a content hash, so a changed workflow restarts n8n and re-imports.
 configMapGenerator:

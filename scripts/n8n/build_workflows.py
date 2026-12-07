@@ -81,6 +81,26 @@ const hd = (method, path, body) => this.helpers.httpRequest({
   method, url: `${HD}${path}`, body, json: true,
   headers: { Authorization: `token ${$env.FRAPPE_API_KEY}:${$env.FRAPPE_API_SECRET}` },
 });
+// Run the Help Desk directory sync now: a Job from the
+// helpdesk-directory-sync CronJob, as `kubectl create job --from=cronjob`.
+// The request pickers then show a new account or family group within a
+// minute, not after the next 15-minute run. Never throws: the CronJob
+// catches up anyway. Access: argocd/dev/manifests/n8n/helpdesk-sync-access.yaml.
+const refreshDirectory = async () => {
+  const K = 'https://kubernetes.default.svc/apis/batch/v1/namespaces/helpdesk';
+  const headers = { Authorization: `Bearer ${$env.K8S_HELPDESK_SYNC_TOKEN}` };
+  try {
+    const cj = await this.helpers.httpRequest({ url: `${K}/cronjobs/helpdesk-directory-sync`, json: true, headers });
+    await this.helpers.httpRequest({ method: 'POST', url: `${K}/jobs`, json: true, headers, body: {
+      apiVersion: 'batch/v1', kind: 'Job',
+      metadata: { generateName: 'helpdesk-directory-sync-n8n-',
+        labels: (cj.spec.jobTemplate.metadata || {}).labels || {},
+        ownerReferences: [{ apiVersion: 'batch/v1', kind: 'CronJob', name: cj.metadata.name, uid: cj.metadata.uid }] },
+      spec: cj.spec.jobTemplate.spec,
+    } });
+    return true;
+  } catch (e) { return false; }
+};
 const ticketMethod = (ticket, method, args) => hd('POST', '/api/method/run_doc_method',
   { dt: 'HD Ticket', dn: ticket, method, args: JSON.stringify(args) });
 const comment = (ticket, html) => ticketMethod(ticket, 'new_comment', { content: html });
@@ -468,6 +488,7 @@ try {
     + (done.length ? `<p>Already done: ${esc(done.join(', '))}. Finish the rest by hand in authentik.</p>` : ''));
   throw e;
 }
+if (await refreshDirectory()) done.push('refreshed the Help Desk lists');
 await setTicket(r.ticket, { nf_authentik_username: username });
 await comment(r.ticket, `<p>Approved: ${esc(done.join(', '))}.</p>` + issues.map((i) => `<p>⚠ ${esc(i)}</p>`).join(''));
 const startedFamily = done.find((d) => d.startsWith('created Family - '));
@@ -610,8 +631,11 @@ try {
   }
 } catch (e) { issues.push(akError(e)); }
 if (r.others) issues.push(`Not in the list, do by hand: ${r.others.replace(/\n+/g, '; ')}`);
+// New group or members: show them in the next request's pickers at once.
+const refreshed = done.length ? await refreshDirectory() : false;
 
 await comment(r.ticket, `<p>Approved.</p><ul>${done.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>`
+  + (refreshed ? '<p>Refreshed the Help Desk lists.</p>' : '')
   + issues.map((i) => `<p>⚠ ${esc(i)}</p>`).join(''));
 await reply(r.ticket, `<p>Your family group change was approved${issues.length ? '. Part of it needs an admin, who will finish it' : ' and is done'}.</p>`
   + (done.length ? `<ul>${done.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>` : '')
@@ -1019,6 +1043,8 @@ else {
     done.push({ name: `Name: ${r.newName}`, email: `Email: ${r.newEmail}`, is_active: 'Account closed (inactive)' }[Object.keys(values)[0]]);
   } catch (e) { issues.push(akError(e)); }
 }
+// New name or email, or a closed account: update the pickers at once.
+if (done.length) await refreshDirectory();
 const who = esc(r.target ? r.target.name : 'the account');
 return await finish(r, done, issues, {
   'Change the name': `<p>The name of ${who} is now ${esc(r.newName)}. Apps show it after the next sign-in.</p>`,
