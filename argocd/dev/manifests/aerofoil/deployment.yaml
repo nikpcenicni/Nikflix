@@ -55,7 +55,7 @@ metadata:
   labels:
     app.kubernetes.io/name: aerofoil
 spec:
-  replicas: 0  # 1 when the library path is /games/roms/switch
+  replicas: 1
   strategy:
     type: Recreate  # SQLite on a ReadWriteOnce volume
   selector:
