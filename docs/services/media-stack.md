@@ -142,6 +142,14 @@ downloads:
 The anime categories save into the same folders as the main ones, so the
 folder tree stays the same.
 
+In SABnzbd the `books`, `audiobooks` and `comics` categories have
+priority **High** (set 2026-12-07; in its `sabnzbd.ini`, not in git).
+Book downloads are small (an audiobook is about 100–500 MB), and with the
+default priority they waited behind the whole movie and TV queue (154
+jobs, about 1 TB). SABnzbd already fetches from several jobs at once
+(*Only get articles for top of queue* is off, 2 servers × 50
+connections), so the queue order is what decides when a job finishes.
+
 Naming and media management follow the TRaSH Guides, except for
 hardlinks (see [Copies, not hardlinks](#copies-not-hardlinks)). The anime
 instances use copies of the main instances' settings.
