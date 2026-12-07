@@ -734,7 +734,7 @@ Proxy Manager:
 1. Cloudflare records (DNS only) point the names at the WAN IP: the
    `nikflix.ca` apex `A` record (`cf-ddns` keeps it current), and one
    `CNAME` to `nikflix.ca` for each name: `auth`, `help`, `request`,
-   `rewind`, `books`, `dash`, `news`, `notify`, `inotify`. There is no
+   `rewind`, `books`, `adventure`, `dash`, `news`, `notify`, `inotify`. There is no
    `*.nikflix.ca` wildcard (deleted 2026-12-06), so a name without a
    record returns NXDOMAIN. `status` is an `A` record to the VPS. The
    `pcenicni.ca` zone keeps its wildcard for the legacy services.
@@ -749,7 +749,8 @@ Proxy Manager:
 5. Pi-hole local records send every name above (and `nikflix.ca`
    itself) to `192.168.60.20`, so LAN clients go straight to the proxy
    and not through the gateway. The last six (`nikflix.ca`, `books`,
-   `dash`, `news`, `notify`, `inotify`) were added on 2026-12-06. Clients
+   `dash`, `news`, `notify`, `inotify`) were added on 2026-12-06, and
+   `adventure` on 2026-12-07. Clients
    that use the gateway's DNS instead of Pi-hole still get the WAN IP
    and go through hairpin NAT. CoreDNS sends `auth.nikflix.ca` to
    `192.168.60.20` for pods (Helpdesk's OIDC token exchange).
@@ -777,7 +778,7 @@ without an enabled NPM host gets NPM's "Default Site" page.
 | `panel.pcenicni.ca` (3) | disabled (`192.168.50.47:8080`) | none | Disabled. Delete the host |
 | `komodo.pcenicni.ca` (13) | Komodo, `monitor` `192.168.50.110:9120` | ArgoCD (admins) | Keep while legacy stacks run |
 | `gitea.pcenicni.ca` (15) | none (Gitea removed 2026-12-07) | Forgejo, `git.lab.pcenicni.dev` (LAN only) | Retired: the repositories were copied to the Forgejo org `legacy-gitea`. Delete the host if it is still there |
-| `adventure.pcenicni.ca`, `adventure-api.pcenicni.ca` (10, 11) | `192.168.50.140:8015`, `:8016` (stopped 2026-12-07) | `adventure.nikflix.ca` | Redirect (302, path kept) ready in `legacy-redirects.yaml`. Point both NPM hosts at Traefik |
+| `adventure.pcenicni.ca`, `adventure-api.pcenicni.ca` (10, 11) | Traefik | `adventure.nikflix.ca` | Redirect (302, path kept), `legacy-redirects.yaml` (set 2026-12-07) |
 | `bambuddy.pcenicni.ca` (6) | `192.168.50.130:8870` (3D printer) | none | Not in the cluster |
 | `shelfmark.pcenicni.ca` (14) | Shelfmark, arrs VM `192.168.50.120:8084` | BookOrbit's own book requests | Not in the cluster. Returns 502 on 2026-12-06 (Shelfmark is down) |
 | `shop.pcenicni.ca` (17) | Aerofoil, `media-server` `192.168.50.150:8465` | none | Not in the cluster |
