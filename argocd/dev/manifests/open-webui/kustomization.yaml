@@ -1,0 +1,10 @@
+# Open WebUI. See deployment.yaml and docs/services/household-apps.md.
+# ../../apps/open-webui.yaml deploys this.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: open-webui
+resources:
+  - pvc.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml

@@ -1,0 +1,15 @@
+    # Actual's /data: server-files/account.sqlite (users, sign-in settings, the
+# list of budget files) and user-files (each budget). local-path: SQLite
+# does not belong on NFS.
+    apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      name: actual-data
+      labels:
+        app.kubernetes.io/name: actual
+    spec:
+      accessModes: [ReadWriteOnce]
+      storageClassName: local-path
+      resources:
+        requests:
+          storage: 2Gi

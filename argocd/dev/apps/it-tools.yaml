@@ -1,0 +1,24 @@
+    # IT-Tools - developer and admin utilities at tools.lab.pcenicni.dev
+# (../manifests/it-tools/), Lab Admins only. Replaces the legacy IT-Tools
+# on 192.168.50.140. No data.
+    # See docs/services/household-apps.md.
+    apiVersion: argoproj.io/v1alpha1
+    kind: Application
+    metadata:
+      name: it-tools
+      namespace: argocd
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/nikpcenicni/Nikflix.git
+        targetRevision: main
+        path: argocd/dev/manifests/it-tools
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: it-tools
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true

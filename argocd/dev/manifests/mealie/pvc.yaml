@@ -1,0 +1,13 @@
+# Mealie's /app/data: recipe images, backups, the secret key file. local-path.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mealie-data
+  labels:
+    app.kubernetes.io/name: mealie
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 2Gi

@@ -1,0 +1,30 @@
+# recipes.nikflix.ca - public, through Nginx Proxy Manager, the same path as the
+# other public names (../ingress-apps/public-nikflix-ca.yaml): NPM
+# terminates TLS, so this Ingress listens only on `web` and has no tls
+# section.
+#
+# Outside this repo (by hand): a Cloudflare CNAME recipes -> nikflix.ca
+# (DNS only), an NPM proxy host for recipes.nikflix.ca -> http://192.168.10.240:80
+# (WebSockets on, Force SSL, HSTS, Let's Encrypt), and a Pi-hole local
+# record -> 192.168.60.20.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mealie-public
+  labels:
+    app.kubernetes.io/name: mealie
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: recipes.nikflix.ca
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mealie
+                port:
+                  name: http

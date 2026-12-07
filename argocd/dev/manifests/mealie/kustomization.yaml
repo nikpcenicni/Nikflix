@@ -1,0 +1,11 @@
+# Mealie - recipes and meal plans. See deployment.yaml and
+# docs/services/household-apps.md. ../../apps/mealie.yaml deploys this.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: mealie
+resources:
+  - postgres.yaml
+  - pvc.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
