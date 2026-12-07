@@ -38,6 +38,7 @@ APPS = {
     "ballast": ("delivery", "Rightsizes CPU and memory requests for opted-in apps"),
     "harbor": ("delivery", "Container registry"),
     "headlamp": ("delivery", "Web UI for Kubernetes"),
+    "forgejo": ("delivery", "Self-hosted Git server"),
     # networking
     "traefik": ("networking", "Ingress controller and TLS termination"),
     "ingress-apps": ("networking", "Ingresses for ArgoCD, authentik, Grafana, Headlamp"),
@@ -47,10 +48,12 @@ APPS = {
     "cilium": ("networking", "CNI and kube-proxy replacement (manual sync)"),
     "wireguard": ("networking", "Remote-access VPN (wg-easy)"),
     "metrics-server": ("networking", "Kubernetes Metrics API"),
+    "cf-ddns": ("networking", "Cloudflare dynamic DNS for the WAN IP records"),
     # identity and security
     "authentik": ("security", "SSO identity provider"),
     "authentik-outpost": ("security", "Forward-auth proxy outpost"),
     "media-forward-auth": ("security", "Traefik middleware that sends requests to authentik"),
+    "authentik-branding": ("security", "authentik login branding assets"),
     "oidc-rbac": ("security", "RBAC for OIDC users of the Kubernetes API"),
     "cert-manager": ("security", "Issues and renews TLS certificates"),
     "cluster-issuers": ("security", "Let's Encrypt issuers (Cloudflare DNS-01)"),
@@ -65,6 +68,7 @@ APPS = {
     "sla": ("observability", "Uptime probes and the SLA dashboard"),
     "alloy": ("observability", "Ships pod logs to Loki"),
     "prometheus-pve-exporter": ("observability", "Proxmox metrics"),
+    "jellyfin-exporter": ("observability", "Jellyfin metrics for Grafana"),
     # media
     "seerr": ("media", "Request portal"),
     "maintainerr": ("media", "Rule-based library cleanup"),
@@ -78,14 +82,27 @@ APPS = {
     "bazarr": ("media", "Subtitles"),
     "bazarr-anime": ("media", "Subtitles for the anime instances"),
     "profilarr": ("media", "Quality profiles for Sonarr and Radarr"),
+    "dispatcharr": ("media", "IPTV proxy and guide for Jellyfin Live TV"),
+    "tracearr": ("media", "Playback monitoring for Jellyfin"),
+    "rewindarr": ("media", "Per-user Jellyfin rewind statistics"),
     # household apps
     "homepage": ("apps", "Admin dashboard for every app"),
     "vikunja": ("apps", "Task manager"),
     "gotify": ("apps", "Push notifications for alerts, approvals and users"),
     "n8n": ("apps", "Self-service approvals for Help Desk requests"),
-    "authentik-branding": ("platform", "authentik login branding assets"),
     "helpdesk": ("apps", "Ticketing (Frappe Helpdesk)"),
+    "helpdesk-directory-sync": ("apps", "Copies authentik accounts and family groups into Help Desk forms"),
+    "helpdesk-kb-sync": ("apps", "Publishes the help articles repo to the Help Desk knowledge base"),
     "opengym": ("apps", "Workout tracker"),
+    "dashboard": ("apps", "Users' dashboard at dash.nikflix.ca"),
+    "listmonk": ("apps", "Newsletters and announcements"),
+    "bookorbit": ("apps", "Books"),
+    "adventurelog": ("apps", "Travel log and trip planner"),
+    "aerofoil": ("apps", "Nintendo Switch game shop"),
+    "mealie": ("apps", "Recipes and meal plans"),
+    "actual": ("apps", "Personal budgets (Actual Budget)"),
+    "open-webui": ("apps", "AI chat"),
+    "it-tools": ("apps", "Developer and admin utilities"),
 }
 
 CATEGORIES = {
