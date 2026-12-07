@@ -6,8 +6,9 @@
 #
 # Outside this repo (by hand), as for the other public names: an NPM proxy
 # host for shop.nikflix.ca -> http://192.168.10.240:80 (Force SSL, HSTS,
-# Let's Encrypt; the *.nikflix.ca wildcard CNAME already covers the name),
-# and a Pi-hole local record -> 192.168.60.20.
+# Let's Encrypt), a Cloudflare CNAME shop -> nikflix.ca (DNS only; there
+# is no *.nikflix.ca wildcard), and a Pi-hole local record ->
+# 192.168.60.20.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
