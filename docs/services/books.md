@@ -369,6 +369,48 @@ The `bookorbit` NetworkPolicies
 The node mounts the NFS libraries and the `torrents` and `usenet` shares, not the
 pod. Thus, no rule is necessary for the NAS.
 
+## Read-aloud worker (planned)
+
+Not set up. It waits for the dedicated worker nodes (roadmap, Platform
+Phase 3), because alignment is CPU-heavy and runs for a long time.
+
+A read-aloud EPUB is an EPUB 3 with media overlays: the text, the
+audiobook, and a timing map, so the reader highlights each sentence as
+the narration plays. BookOrbit makes one from a book that has an EPUB
+and audio in the same book, with a separate worker. Without the worker,
+read-aloud EPUBs that already exist still play.
+
+What it needs (from upstream `docs/READ_ALOUD.md` and
+`docker-compose.yml`, checked 2026-12-07):
+
+- **Image:** `ghcr.io/bookorbit/bookorbit-read-aloud-worker` (source in
+  the main repository, `workers/read-aloud/`). Only `latest` is
+  published: pin a digest. Port 8787, health `GET /health` with the
+  token.
+- **Alignment:** Storyteller's STAlign with a CTC speech model per
+  language (about 190 MB for English), downloaded on the first job for
+  that language. It needs outbound HTTPS for that. CPU in the container
+  image (`READ_ALOUD_CTC_DEVICE=cpu`); the CUDA, MLX and WebGPU options do
+  not apply to the Talos VMs. Upstream gives no RAM or time per book:
+  measure with the first job.
+- **Storage (NAS only, as for the other download folders):** the worker
+  reads the books directly, not over HTTP. It mounts `/books`
+  read-only. BookOrbit and the worker share `/data/read-aloud`, which
+  must be a NAS folder (for example
+  `media/bookdrop/bookorbit/read-aloud`) mounted in both pods, with
+  `READ_ALOUD_WORK_ROOT=/data/read-aloud/jobs` and the worker's temp
+  folder on it too. A job needs about 4 × the audio + 7 × the EPUB +
+  about 115 MB per 10 hours of audio. The result is published into the
+  book's folder as `<book>.readaloud.epub` (about the audio's size).
+- **Settings:** `READ_ALOUD_WORKER_TOKEN` (at least 16 characters, the
+  same in both pods; a new SopsSecret), `READ_ALOUD_WORKER_URL` in
+  BookOrbit, `READ_ALOUD_LIBRARY_ROOTS=/books` in both.
+- **NetworkPolicies:** BookOrbit to the worker on 8787; the worker to
+  HTTPS on the internet (model downloads).
+- **In BookOrbit:** admins start jobs (up to 50 books at a time), review
+  the result and publish it. Unreviewed results are discarded after 14
+  days. Permission `library_generate_read_aloud` lets other users do it.
+
 ## Upgrade
 
 Change the image tag in `deployment.yaml`. BookOrbit runs its database
