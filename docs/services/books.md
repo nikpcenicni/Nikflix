@@ -163,7 +163,7 @@ Libraries → Add library**.
 
 | Library | NAS folder | Mount | How files become books | Grid |
 |---|---|---|---|---|
-| `books` | `media/books` | `/books` | Folder as Book | Tall cells |
+| `Books` | `media/books` | `/books` | Folder as Book | Tall cells |
 | `Comics` | `media/comics` | `/comics` | Series folders | Tall cells |
 | `Manga` | `media/manga` | `/manga` | Series folders | Tall cells |
 
@@ -171,7 +171,7 @@ For all three libraries: **Read-only library** off, file writes and
 renames off, watch on, scheduled scan `0 */6 * * *`. *How files become
 books* is set when you make the library. You cannot change it later.
 
-- **books:** every format, e-book and audio. An audiobook is not a
+- **Books:** every format, e-book and audio. An audiobook is not a
   separate book: its audio files go in the same folder as the e-book of
   that title, so BookOrbit shows one book with both formats. Read,
   listen and read-along then share one reading position. This is how
@@ -189,7 +189,8 @@ account can see all three libraries: new accounts get them by default
 (**Settings → Users → Default library access**), and the accounts made
 before 2026-12-07 were given *viewer* access. A separate `Audiobooks`
 library (ID 3, `media/audiobooks`) was made on the same day and deleted
-empty, when audiobooks were merged into `books`.
+empty, when audiobooks were merged into `books` (renamed `Books` on
+2026-12-07).
 
 `LIBRARY_BROWSE_ROOT` is `/`. BookOrbit refuses library folders and files
 outside this root, and the libraries are separate mounts. Only admins
@@ -205,7 +206,7 @@ media/comics/Saga/Saga #01.cbz           one folder for each series
 media/manga/One Piece/One Piece v01.cbz
 ```
 
-- **Audio in `books`:** keep it in the book's own folder. BookOrbit
+- **Audio in `Books`:** keep it in the book's own folder. BookOrbit
   makes one book from all the files in a folder, and all the audio files
   in it are one audiobook. Disc folders must have
   the names `CD N`, `Disc N`, `Disk N`, `Part N` or `Side N`. Put
@@ -216,25 +217,119 @@ media/manga/One Piece/One Piece v01.cbz
 
 ## Book requests
 
-Users request books in BookOrbit. BookOrbit searches its sources
-(**Settings → Requests**), downloads the file itself (no download
-client), and imports it:
+Users ask for books in BookOrbit (**Requests**). Requests are approved
+automatically, BookOrbit finds and downloads the book itself, and the
+file is added to the library without an admin. A set of n8n workflows
+looks after what BookOrbit does not do by itself: audiobooks for the
+books that are already there, held imports, audiobook chapters, and
+comics and manga.
 
-1. The file downloads to `/data/request-downloads/<key>/` (on the NAS).
-2. BookOrbit copies it into the Book Dock (`/data/book-dock`, also on
-   the NAS). They are separate mounts, so it copies and does not make a
-   hardlink.
-3. Book Dock auto-finalize (threshold 75, library `books`, folder
-   `/books`) copies it into the NAS library.
+### The process
 
-Every account can request books, and requests are approved
-automatically: *Request books* and *Auto-approve requests* are in the
-permissions of new users (above), and the accounts made before
-2026-12-07 have them too. Request auto-grab is on, so an approved
-request downloads without an admin. The two accounts from the legacy
-app also have *Download books directly*.
+```mermaid
+flowchart TD
+  U["User: Request a book<br/>(e-book, audiobook, or both)"] --> AP["Auto-approved"]
+  F["n8n: Books: find audiobooks<br/>(audio for every e-book)"] --> AP
+  AP --> S["Auto-search, all sources"]
+  S --> P["Plugins: Anna's Archive, LibGen,<br/>Gutenberg, LibriVox"]
+  S --> PR["Prowlarr: Usenet and<br/>torrent indexers"]
+  P -->|"direct download"| DL["NAS staging"]
+  PR -->|"NZB, priority 1"| SAB["SABnzbd (category High)"]
+  PR -->|"torrent, priority 2"| QB["qBittorrent (queue order)"]
+  SAB --> DL
+  QB --> DL
+  DL --> DOCK["Book Dock (NAS)"]
+  DOCK --> CHK{"Import check<br/>score 70+?"}
+  CHK -->|"yes"| LIB["Filed into Books<br/>(joins the same book)"]
+  CHK -->|"no"| HELD["Needs review"]
+  HELD -->|"n8n: file held imports<br/>(title matches)"| LIB
+  HELD -->|"other reasons"| ADM["Admin decides"]
+  LIB --> CH["n8n: audiobook chapters"]
+  LIB --> CM["n8n: sort comics and manga"]
+```
 
-The library must not be read-only. If it is, step 3 fails and the
+1. **Request.** Any user asks for a book on the request form and picks
+   *E-book*, *Audiobook*, or both (one submission makes two linked
+   requests). The form can also ask for the missing format of a book
+   that is already in the library: that request is aimed at the book
+   (`targetBookId`). The n8n workflow **Books: find audiobooks** files
+   such audiobook requests for every book that has no audio (see
+   [Finding audiobooks for every book](#finding-audiobooks-for-every-book)).
+2. **Approval.** Automatic. Every account has *Request books* and
+   *Auto-approve requests* (the permissions of new users, see
+   [OIDC provider](#oidc-provider); the accounts made before 2026-12-07
+   were given them too). No admin is asked.
+3. **Search.** Auto-grab is on, so BookOrbit searches at once, in every
+   enabled source:
+   - the plugins: Anna's Archive and Library Genesis (e-books), Project
+     Gutenberg and LibriVox (public domain e-books and audiobooks). See
+     [Sources](#sources);
+   - Prowlarr's indexers: Usenet (NZBgeek, NzbPlanet) and torrent sites.
+     Audiobooks come almost only from here. See
+     [Torrents and Usenet](#torrents-and-usenet-prowlarr-qbittorrent-sabnzbd).
+
+   BookOrbit gives each release a score out of 100 (title, author, ISBN,
+   format, size, seeders) and grabs the best one that scores **50** or
+   more. It tries up to 3 releases.
+4. **Download.** Plugin releases download directly, into
+   `/data/request-downloads` on the NAS. Usenet releases go to SABnzbd
+   (download client priority 1), torrents to qBittorrent (priority 2).
+   Book downloads go ahead of the movie and TV queue in both: SABnzbd
+   gives the book categories priority *High*, and the n8n workflow
+   **Media: qBittorrent queue order** moves book torrents to the top
+   (see [Media stack settings: Download clients](media-stack.md#download-clients)).
+   Nothing is downloaded to a node's disk.
+5. **Import.** BookOrbit copies the finished files into the Book Dock
+   (NAS) and checks them against the request (title, author, ISBN, year).
+   With a score of 70 or more it files them into the request's library:
+   `Books` for e-books and audiobooks. A request aimed at a book adds the
+   new format to that book, so the e-book and the audiobook are one book,
+   and read, listen and read-along share one position. A new title gets
+   its own folder (`Author/Title/`).
+6. **Held imports.** Below 70 the import waits in *needs review*. The n8n
+   workflow **Books: file held imports** files it when the title matches
+   and the author does not contradict it, and tells the admins about the
+   others (see [Held imports](#held-imports)).
+7. **After the import.** **Books: audiobook chapters** makes sure an
+   audiobook has all the chapters that its files carry
+   ([Audiobook chapters](#audiobook-chapters)). **Books: sort comics and
+   manga** moves comic files to `Comics` or `Manga`
+   ([Comics and manga sorting](#comics-and-manga-sorting)).
+8. **Done.** The request is *available*, and BookOrbit notifies the
+   requester.
+
+When nothing scores 50 or more, the request goes back to *approved* with
+the reason (for example *No release scored 50 or better*), and BookOrbit
+asks an admin to pick a release by hand: open the request under
+**Requests** and choose a release from its list. Nothing more
+happens to it on its own: BookOrbit's *keep looking* (periodic search) is
+off.
+
+### What is automatic, and what is not
+
+| Format | For a new title | For a book that is already there |
+|---|---|---|
+| E-book | Automatic, when a user requests it | Not needed: every book in `Books` has an e-book or audio file. An audio-only book gets its e-book only when a user requests it |
+| Audiobook | Automatic, when a user requests it | Automatic: **Books: find audiobooks** requests it, popular books first, a few at a time |
+
+### Automations
+
+All are n8n workflows (`scripts/n8n/build_workflows.py`), every 15
+minutes unless noted, with the BookOrbit API key **n8n: books
+automations**. They send their messages to the Gotify lab application
+*Media*. See also [Automation](automation.md).
+
+| Workflow | What it does |
+|---|---|
+| Books: find audiobooks | Requests the audiobook for each book that has no audio. [Details](#finding-audiobooks-for-every-book) |
+| Books: file held imports | Files held imports whose title matches; reports the others and stuck imports. [Details](#held-imports) |
+| Books: audiobook chapters | Restores an audiobook's embedded chapters when BookOrbit stored too few. [Details](#audiobook-chapters) |
+| Books: sort comics and manga | Moves comic files from `Books` to `Comics`, and manga to `Manga`. [Details](#comics-and-manga-sorting) |
+| Media: qBittorrent queue order (every 5 minutes) | Keeps book torrents at the top of qBittorrent's queue. [Details](media-stack.md#download-clients) |
+
+### Library notes
+
+The library must not be read-only. If it is, step 5 fails and the
 request stays in **needs review** or **failed**.
 
 The library is writable, so its watcher uses inotify. Inotify does not
@@ -290,12 +385,12 @@ database, not in git; set 2026-12-07):
 | Download client `SABnzbd` | Priority 1, URL `http://sabnzbd.media.svc.cluster.local:8080`, password = SABnzbd API key (SABnzbd **Config → General**), path mapping `/data/usenet` → `/usenet`, hardlinks off, remove completed downloads on |
 | Download client `qBittorrent` | Priority 2, URL `http://qbittorrent.media.svc.cluster.local:8080`, no username or password (qBittorrent accepts the pod network without a login), path mapping `/data/torrents` → `/torrents`, hardlinks off, remove completed downloads off (BookOrbit does not allow it for torrents) |
 | Categories (both clients) | e-book `books`, audiobook `audiobooks`, comic archive `comics`. SABnzbd has a category with the same name and folder for each. qBittorrent makes a category the first time it is used |
-| Default destination | e-book and audiobook: `books` (`/books`) |
+| Default destination | e-book and audiobook: `Books` (`/books`) |
 
 **Comics and manga.** BookOrbit 3.12 requests have two media: e-book
 and audiobook (the `comic` medium is retired). A comic or manga is an
 e-book request. A CBZ/CBR/CB7 release uses the `comics` download
-category, but the book is filed into the e-book destination (`books`),
+category, but the book is filed into the e-book destination (`Books`),
 unless the requester picks another library on the request form. The n8n
 workflow **Books: sort comics and manga** then moves it (see
 [Comics and manga sorting](#comics-and-manga-sorting)).
@@ -414,8 +509,8 @@ The n8n workflow **Books: sort comics and manga**
 BookOrbit's own move job (`POST /api/v1/books/move`), so the files,
 reading progress and shelves move with the book. In each run:
 
-1. `books` → `Manga`: comic-only books that look like manga.
-2. `books` → `Comics`: the other comic-only books.
+1. `Books` → `Manga`: comic-only books that look like manga.
+2. `Books` → `Comics`: the other comic-only books.
 3. `Comics` → `Manga`: books in `Comics` that look like manga.
 
 *Comic-only* means a file in CBZ, CBR or CB7 and no e-book file (EPUB,
@@ -437,12 +532,14 @@ moved: the workflow sends one Gotify push (lab application *Media*) with
 the list. Each move also sends a push. A failed run sends the usual
 *Alert: workflow failed* push.
 
-The workflow signs in with the BookOrbit API key **n8n: books
-automations** (owner `admin`; write; permission *Edit metadata* only; libraries
-`books`, `Comics` and `Manga` only; no expiry). The key is
+The Books workflows sign in with the BookOrbit API key **n8n: books
+automations** (owner `admin`; write; permissions *Edit metadata*,
+*Request books*, *Auto-approve requests* and *Manage book requests*;
+libraries `Books`, `Comics` and `Manga` only; no expiry). The key is
 `BOOKORBIT_API_KEY` in `argocd/dev/manifests/secrets/n8n-bookorbit.yaml`.
-If you rename one of the three libraries, change `BOOKS`, `COMICS` or
-`MANGA_LIB` in the workflow.
+The workflows find the libraries by name, without regard to case. If you
+rename one of the three libraries, change `BOOKS`, `COMICS` or
+`MANGA_LIB` (and `LIBRARY` in *Books: find audiobooks*).
 
 ### Sources
 
