@@ -319,20 +319,33 @@ constants at the top of the workflow):
 | `MAX_ACTIVE` | 3 | Requests searching, downloading or importing at one time |
 | `PER_RUN` | 2 | New requests every 15 minutes |
 | `PER_DAY` | 40 | New requests in one day (Toronto time) |
-| `RETRY_DAYS` | 90 | When nothing was found, the request is cancelled after this many days and filed again |
+| `TIERS` | 1,000,000 / 100,000 / 10,000 / 1,000 / the rest | Order: popular books first, by Goodreads rating count. Newest first inside a tier |
 
-Newest books first. A book is skipped while it has an open request.
+Popular books are the most likely to have a good audiobook release. On
+2026-12-07 the tiers held 32, 80, 24, 8 and 35 books.
 
-When no release scores 80 or more, BookOrbit puts the request back to
-*approved* with the reason (for example *No release scored 80 or
-better*) and asks an admin to pick a release by hand (**Requests**,
-filter *Audiobook*). The workflow leaves those requests alone and does
-not count them as active. If nobody picks one, it is cancelled after
-`RETRY_DAYS` and the book is tried again.
+**Titles.** Before it files a book, the workflow cleans the book's title
+in BookOrbit and locks the title field, so the search uses a clean title
+and a later refresh or rescan does not bring the old one back. The rules
+(`cleanTitle`): remove `[Series 01] •` prefixes, `01.` numbering,
+`(2020)` years, edition notes such as `(Enhanced Edition)` or
+`(Library)`, and `by Author (date) Paperback` tails; an empty title comes
+from the folder name. On 2026-12-07 the same rules cleaned 8 titles by
+hand (for example *The Fighter by Craig Davidson (5-Jan-2012) Paperback*
+→ *The Fighter*). BookOrbit's own metadata refresh was not used for
+this: it kept the junk titles (the providers return them) and matched
+*Zodiac Academy 6* and *9* to the Spanish edition of book 1.
+
+**No match.** When no release scores 80 or more, BookOrbit puts the
+request back to *approved* with the reason (for example *No release
+scored 80 or better*) and asks an admin to pick a release by hand
+(**Requests**, filter *Audiobook*). The workflow keeps the request as it
+is, does not count it as active, does not file that book again, and
+moves on to the next book.
 
 The requests belong to `admin` (the owner of the API key). Once a day the
 workflow sends a Gotify push (lab application *Media*) with the previous
-day's counts: requested, added to a book, not found, retried.
+day's counts: requested, added to a book, not found, titles cleaned.
 
 To stop it, deactivate the workflow in n8n, or set `PER_DAY` to `0`.
 
