@@ -157,7 +157,9 @@ Plugins are single `index.mjs` files in `/data/plugins/indexers/<type>/`
 on the app data volume, not in git. A plugin runs inside the BookOrbit
 process, with access to the database and the encryption keys. Read a
 plugin before you install or update it. The Anna's Archive account key
-is a BookOrbit setting, encrypted with `BOOK_REQUEST_ENCRYPTION_KEY`.
+is a plugin setting. BookOrbit keeps plugin settings as plain text in its
+database (not encrypted with `BOOK_REQUEST_ENCRYPTION_KEY`), so admins
+and database backups can read it. Do not put it in git.
 
 ## Network
 
