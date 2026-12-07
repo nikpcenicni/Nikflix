@@ -1,0 +1,92 @@
+# Runs every 5 minutes: kb_sync.py publishes the Help Desk knowledge base
+# from the Forgejo repository nikflix/helpdesk-articles (Git is the source;
+# edits in the agent desk are overwritten). Uses the Helpdesk image and the
+# site's `sites` volume, so it runs Frappe's own Python against the site
+# like the Helpdesk pods do - the same set-up as helpdesk-directory-sync.
+# The `sites` volume is local-path (ReadWriteOnce), so the Job lands on the
+# same node as the Helpdesk pods.
+#
+# Forgejo is reached through Traefik (git.lab.pcenicni.dev), which the
+# helpdesk NetworkPolicies already allow. The token is the read-only
+# token of the Forgejo user helpdesk-sync, a restricted account that can
+# read only this repository (../secrets/helpdesk-kb-sync.yaml).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: helpdesk-kb-sync
+  labels:
+    app.kubernetes.io/name: helpdesk-kb-sync
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 240
+      ttlSecondsAfterFinished: 3600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: helpdesk-kb-sync
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            supplementalGroups: [1000]
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: sync
+              # Same image and tag as Helpdesk (../../values/helpdesk-values.yaml).
+              image: ghcr.io/frappe/helpdesk:v16.3.0
+              command:
+                - /home/frappe/frappe-bench/env/bin/python
+                - -I
+                - /etc/helpdesk-kb-sync/kb_sync.py
+              env:
+                - name: KB_REPO_URL
+                  value: https://git.lab.pcenicni.dev/nikflix/helpdesk-articles.git
+                - name: KB_REPO_BRANCH
+                  value: main
+                - name: FRAPPE_SITE
+                  value: helpdesk.lab.pcenicni.dev
+                - name: FORGEJO_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: helpdesk-kb-sync
+                      key: FORGEJO_TOKEN
+              volumeMounts:
+                - name: script
+                  mountPath: /etc/helpdesk-kb-sync
+                  readOnly: true
+                - name: sites
+                  mountPath: /home/frappe/frappe-bench/sites
+                - name: logs
+                  mountPath: /home/frappe/frappe-bench/logs
+                # git clone goes to a temporary folder.
+                - name: tmp
+                  mountPath: /tmp
+              resources:
+                requests:
+                  cpu: 20m
+                  memory: 128Mi
+                limits:
+                  memory: 384Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+          volumes:
+            - name: script
+              configMap:
+                name: helpdesk-kb-sync
+            - name: sites
+              persistentVolumeClaim:
+                claimName: helpdesk
+            - name: logs
+              emptyDir: {}
+            - name: tmp
+              emptyDir: {}

@@ -22,7 +22,7 @@ uses.
 | `development/terraform/terraform.tfstate` | Workstation (git-ignored) | See [Terraform state is lost](#terraform-state-is-lost) |
 | Cloudflare API token | Password manager | Create a new one in Cloudflare (low impact) |
 | authentik `akadmin` password | Password manager | Reset with `ak create_recovery_key` in the authentik worker pod |
-| Help Desk knowledge base export (`helpdesk-kb-<date>.json`) | Your workstation, after each article change | Every user guide must be written again. See [Export the articles](../services/help-desk.md#export-the-articles) |
+| Help Desk knowledge base: the Forgejo repository `nikflix/helpdesk-articles` | Forgejo, on the NAS (`/export/forgejo-disk`). Keep a clone on your workstation too | Every user guide must be written again. With the repository, `helpdesk-kb-sync` publishes them again. See [Where the articles live](../services/help-desk.md#where-the-articles-live) |
 | NAS data (media library) | NAS | Not recoverable from this repository |
 | Hand-set network records: Nginx Proxy Manager proxy hosts, Pi-hole local records and wildcard, UniFi DHCP reservations and port forwards | NPM, Pi-hole, UniFi | Set them again from [Networking](../reference/networking.md). Back up the NPM and Pi-hole settings (both have an export) |
 | `~/.ssh/id_ed25519` (status VPS) | Workstation | Use the VPS provider's console to add a new key |

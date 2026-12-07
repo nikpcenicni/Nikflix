@@ -52,17 +52,44 @@ at the top of `argocd/dev/values/helpdesk-values.yaml`.
 | Request templates, `nf_` fields, pickers, new-ticket form script | Frappe database | [`scripts/helpdesk/request_templates.py`](https://github.com/nikpcenicni/Nikflix/blob/main/scripts/helpdesk/request_templates.py) |
 | n8n webhooks and agent | Frappe database | The `helpdesk-directory-sync` CronJob puts them back |
 | Agents | Frappe database | By hand |
-| **Knowledge base articles** | Frappe database | **From the latest export only.** See below |
+| Knowledge base articles and categories | Frappe database | The `helpdesk-kb-sync` CronJob publishes them again from Git within 5 minutes. See below |
 
-!!! warning "The knowledge base has no copy outside the Help Desk"
-    The articles are not in git (this repository is public, and the
-    articles are for signed-in users only), and the Help Desk database
-    is on `local-path` with no backup. If the database is lost, the
-    articles are lost. Until there is a backup, export the articles
-    after each change, and keep the export with the other files in
-    [What you must have before a disaster](../operations/disaster-recovery.md#what-you-must-have-before-a-disaster).
+!!! note "The articles are in a private Git repository, not in this one"
+    The articles are for signed-in users only, and this repository is
+    public, so they are in the private Forgejo repository
+    [`nikflix/helpdesk-articles`](https://git.lab.pcenicni.dev/nikflix/helpdesk-articles)
+    (LAN only). Forgejo keeps it on the NAS. See
+    [Where the articles live](#where-the-articles-live).
 
 ## Knowledge base
+
+### Where the articles live
+
+The source is the Forgejo repository
+[`nikflix/helpdesk-articles`](https://git.lab.pcenicni.dev/nikflix/helpdesk-articles):
+one Markdown file per article, a folder per category, and
+`categories.yaml` for the category names, descriptions and order. Its
+`README.md` has the file format.
+
+The CronJob `helpdesk-kb-sync` (`argocd/dev/manifests/helpdesk-kb-sync/`)
+publishes the repository to the Help Desk every 5 minutes:
+
+- It creates or updates every category and article that differs from Git.
+  A new article gets its `id` (or file name) as its Help Desk name, so its
+  address `/help/articles/<id>` is known before it is published.
+- It archives (does not delete) every article that is not in Git, except
+  in the category *General*.
+- It checks the whole repository first. An error (no front matter, an
+  unknown folder, a repeated id) stops the run before it changes anything,
+  and the Job fails.
+- It reads the repository with the read-only token of the Forgejo user
+  `helpdesk-sync` (SopsSecret `helpdesk-kb-sync`).
+
+**Edit articles only in Git.** A change made in the agent desk is
+overwritten on the next run. To see what a run changed:
+`kubectl -n helpdesk logs job/<latest helpdesk-kb-sync job>`.
+
+### Rules
 
 The knowledge base holds every guide for users. Rules:
 
@@ -118,26 +145,13 @@ The table above is in the order that users see.
   without changing the rest. Give every new article a weight, or it
   goes to the end (weight 0).
 
-Set both in the agent desk (*Knowledge base*), or in the bench console
-with `frappe.db.set_value(..., update_modified=False)`.
+Set both in Git: the order of `categories.yaml` is the pinned order, and
+each article's front matter has its `weight`. Every category in
+`categories.yaml` is pinned.
 
 The default category *General* holds only Frappe's sample draft
 *Introduction*. Users cannot see drafts. Frappe does not let you delete
 the *General* category or its last article, so leave the draft there.
-
-### Export the articles
-
-Run this from the repository root. It writes every article, with its
-category and status, to a JSON file. Keep the file outside the lab, not
-in git.
-
-```sh
-export KUBECONFIG=development/talos/kubeconfig
-echo 'import frappe, json; open("/tmp/kb.json","w").write(json.dumps([frappe.get_doc("HD Article", a).as_dict() for a in frappe.get_all("HD Article", pluck="name")], default=str))' \
-  | kubectl -n helpdesk exec -i deploy/helpdesk-gunicorn -- bash -lc \
-    'cd /home/frappe/frappe-bench && bench --site helpdesk.lab.pcenicni.dev console' >/dev/null
-kubectl -n helpdesk exec deploy/helpdesk-gunicorn -- cat /tmp/kb.json > helpdesk-kb-$(date +%F).json
-```
 
 ## Related pages
 
