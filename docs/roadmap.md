@@ -205,6 +205,7 @@ kept, anonymized. Go-live: end of Q1 2027.
 | Phase 1: Longhorn on today's nodes (fix the SSDs on neon and argon first) | <span class="pill plan">Planned</span> | [Future stack](future/index.md#roadmap) |
 | Phase 2: add krypton, xenon, radon and oganesson | <span class="pill plan">Planned</span> | [Add a Proxmox node](tutorials/add-a-node.md) |
 | Phase 3: worker VMs and Longhorn on all seven SSDs | <span class="pill plan">Planned</span> | [Future stack](future/index.md#roadmap) |
+| After Phase 3: BookOrbit read-aloud worker (builds read-along EPUBs from a book's EPUB and audiobook). CPU-heavy, so it waits for the dedicated worker nodes | <span class="pill plan">Planned</span> | [Books: Read-aloud worker](services/books.md#read-aloud-worker-planned) |
 | Phase 4: backups to S3 on the NAS (Garage or SeaweedFS) | <span class="pill plan">Planned</span> | [Future stack](future/index.md#roadmap) |
 | Phase 5: production cluster cutover | <span class="pill plan">Planned</span> | [Production cluster](future/production.md) |
 | Optional: single sign-on button for the Jellyfin web player (on top of LDAP) | <span class="pill plan">Planned</span> | — |
