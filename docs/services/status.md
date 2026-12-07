@@ -43,6 +43,11 @@ body, or a certificate that expires in less than 7 days.
 | Watch | Requests | `https://request.nikflix.ca/api/v1/status` |
 | Watch | Rewind | `https://rewind.nikflix.ca/` |
 | Read | Books | `https://books.nikflix.ca/api/v1/health` (`status` = `ok`) |
+| Travel | AdventureLog | `https://adventure.nikflix.ca/health` (`ok` = `true`) |
+| Games | Switch shop | `https://shop.nikflix.ca/login` |
+| Home | Recipes | `https://recipes.nikflix.ca/api/app/about` (`production` = `true`) |
+| Home | Budget | `https://budget.nikflix.ca/health` (`status` = `UP`) |
+| Home | AI chat | `https://ai.nikflix.ca/health` (`status` = `true`) |
 | Account and help | Nikflix account (sign-in) | `https://auth.nikflix.ca/-/health/live/` |
 | Account and help | Help Desk | `https://help.nikflix.ca/api/method/ping` |
 | Account and help | Notifications | `https://notify.nikflix.ca/health` (`health` = `green`) |
