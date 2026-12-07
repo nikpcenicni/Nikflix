@@ -132,6 +132,7 @@ nav:
       - Books (BookOrbit): services/books.md
       - AdventureLog: services/adventurelog.md
       - Switch shop (Aerofoil): services/aerofoil.md
+      - Recipes, budget, AI chat, IT-Tools: services/household-apps.md
       - Status page (Gatus): services/status.md
       - Dashboard: services/dashboard.md
       - Inactive accounts (planned): services/inactive-accounts.md

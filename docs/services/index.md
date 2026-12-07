@@ -26,6 +26,9 @@ site, and the user article in Help Desk.</p>
 | **Books** (BookOrbit) | `books.nikflix.ca` | - | authentik (OIDC) | [Books](books.md) | *Reading books and listening to audiobooks* |
 | **AdventureLog** | `adventure.nikflix.ca` | - | authentik only (OIDC) | [AdventureLog](adventurelog.md) | *Logging your trips with AdventureLog* |
 | **Switch shop** (Aerofoil) | `shop.nikflix.ca` | - | Its own account, made by n8n after an *Access to an app* request | [Aerofoil](aerofoil.md) | *Installing Switch games from the shop with CyberFoil* |
+| **Recipes** (Mealie) | `recipes.nikflix.ca` | - | authentik only (OIDC) | [Household apps](household-apps.md#mealie) | *Recipes, budgets and AI chat* |
+| **Budget** (Actual) | `budget.nikflix.ca` | - | authentik only (OpenID) | [Household apps](household-apps.md#actual-budget) | *Recipes, budgets and AI chat* |
+| **AI chat** (Open WebUI) | `ai.nikflix.ca` | - | authentik only (OIDC), group **Open WebUI Users** (*Access to an app*, *AI chat*) | [Household apps](household-apps.md#open-webui) | *Recipes, budgets and AI chat* |
 | **Dashboard** (Homepage) | `dash.nikflix.ca` | - | authentik (forward-auth) | [Dashboard](dashboard.md) | *Welcome: what you can use*, *Signing in to your account* |
 | **Status** (Gatus) | `status.nikflix.ca` | - | - (public, read-only) | [Status page](status.md) | *Is Nikflix down? Checking the status page* |
 | **Nikflix account** (authentik) | `auth.nikflix.ca` | `auth.lab.pcenicni.dev` | - | [Identity (authentik)](identity.md) | *Welcome: what you can use*, *Signing in to your account*, *Changing or resetting your password* |
@@ -41,7 +44,7 @@ flowchart LR
     U["User on the internet"] --> CF["Cloudflare DNS<br/>nikflix.ca names<br/>(cf-ddns keeps the WAN IP current)"]
     CF --> NPM["Nginx Proxy Manager<br/>DMZ, VLAN 60"]
     NPM -->|"nikflix.ca"| JF["Jellyfin<br/>Mac Mini"]
-    NPM -->|"auth, help, request,<br/>rewind, notify, inotify,<br/>news, books,<br/>adventure"| T["Traefik<br/>192.168.10.240"]
+    NPM -->|"auth, help, request,<br/>rewind, notify, inotify,<br/>news, books,<br/>adventure, shop,<br/>recipes, budget, ai"| T["Traefik<br/>192.168.10.240"]
     T --> APPS["Cluster apps"]
     L["User on the LAN"] -->|"Pi-hole sends the same names<br/>to the DMZ proxy"| NPM
 ```

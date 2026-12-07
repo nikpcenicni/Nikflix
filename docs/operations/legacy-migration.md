@@ -33,6 +33,10 @@ All dates are local time (Eastern).
 | Live TV (Dispatcharr) | Komodo on the arrs VM, `192.168.50.120:1866` | Dispatcharr, Jellyfin tuner `192.168.10.241:9191`, UI `dispatcharr.lab.pcenicni.dev` | 2026-12-06 | All of `/data` (database, 2,184 channels, plugins, logos); Jellyfin tuner and guide URLs changed | Container stopped, volume kept | [Live TV](../services/media-stack.md#live-tv-dispatcharr) |
 | AdventureLog | Split frontend/backend on `192.168.50.140` (`adventure.pcenicni.ca`, `adventure-api.pcenicni.ca`) | AdventureLog 0.14.0, `adventure.nikflix.ca` | 2026-12-07 | PostgreSQL dump (10 users, 46 locations), media (276 files), the legacy `SECRET_KEY`; six sign-ins relinked to the cluster authentik. Registration is now closed and password login is off | Containers stopped (restart `no`), volumes kept. `adventure.pcenicni.ca` and `adventure-api.pcenicni.ca` redirect | [AdventureLog: Data from the legacy app](../services/adventurelog.md#data-from-the-legacy-app) |
 | Switch shop (Aerofoil) | Komodo on `media-server` (`192.168.50.150:8465`, `shop.pcenicni.ca`) | Aerofoil 2.6.2, `shop.nikflix.ca` | 2026-12-07 | SQLite database (3 users, 83 titles), settings, keys, TitleDB cache, saves. The game library was already on the NAS (`media/games`). Shop host changed, so Tinfoil users must change the shop address | Container stopped (restart `no`), volumes kept. `shop.pcenicni.ca` redirects when NPM host 17 points at Traefik | [Aerofoil: Data from the legacy app](../services/aerofoil.md#data-from-the-legacy-app) |
+| Recipes (Mealie) | Komodo on `192.168.50.140:9925` | Mealie v3.32.0, `recipes.nikflix.ca` | 2026-12-07 | PostgreSQL dump (11 users, 17 recipes, 5 households) and `/app/data`; sign-in moved to the cluster authentik (matched by user name) | Containers stopped (restart `no`), volumes kept | [Household apps](../services/household-apps.md#data-from-the-legacy-apps) |
+| Budget (Actual) | Komodo on `192.168.50.140:5006` | Actual 26.12.0, `budget.nikflix.ca` | 2026-12-07 | `/data` (29 users, their budget files); OpenID settings changed to the cluster authentik | Container stopped (restart `no`), volume kept | [Household apps](../services/household-apps.md#actual-budget) |
+| AI chat (Open WebUI) | Komodo on `192.168.50.140:11674` | Open WebUI v0.13.5, `ai.nikflix.ca` | 2026-12-07 | `/app/backend/data` (7 users, 286 chats, settings); access now only for the group **Open WebUI Users** | Container stopped (restart `no`), volume kept | [Household apps](../services/household-apps.md#open-webui) |
+| IT-Tools | Komodo on `192.168.50.140:1234` | IT-Tools, `tools.lab.pcenicni.dev` (Lab Admins) | 2026-12-07 | Nothing (no data) | Container stopped (restart `no`) | [Household apps](../services/household-apps.md#it-tools) |
 | m3u-editor | Komodo on the arrs VM, `192.168.50.120:36400` | Removed 2026-12-06 after the move: nothing used it (no consumer, last viewer activity 2026-05-13, playlist refresh failing) | 2026-12-06 | - | Container stopped, volumes kept | [Live TV](../services/media-stack.md#live-tv-dispatcharr) |
 
 New services with no legacy version (not migrations): Help Desk, Gotify,
@@ -107,14 +111,15 @@ On 2026-12-06:
 | `auth1` (`192.168.50.190`) | Legacy authentik (Komodo signs in there), `pangolin-site` | - |
 | `monitor` (`192.168.50.110`) | Komodo | Tracearr container and volumes |
 | arrs VM (`192.168.50.120`) | Nothing that answers on the app ports (checked 2026-12-06). The VM itself is up | The legacy *arr apps and download clients (turned off 2026-12-06); Rewindarr (config in `/mnt/config/rewindarr`); Dispatcharr and m3u-editor (stopped 2026-12-06, volumes kept); Shelfmark |
-| `192.168.50.140` | Mealie, Actual Budget, Open WebUI, OpenGym, IT-Tools, Komodo Periphery | AdventureLog (stopped 2026-12-07; volumes `adventure-log_postgres_data`, `adventure-log_adventurelog_media`) |
-| `media-server` (`192.168.50.150`) | The `jellyfin-dev` test Jellyfin, a Pangolin site (`newt-media`) | BookOrbit (volumes `bookorbit-data`, `bookorbit-postgres-data`); Aerofoil (stopped 2026-12-07; volumes `aerofoil_config`, `aerofoil_data`, `aerofoil_conversion_tmp`); empty Komodo stacks |
+| `192.168.50.140` | Komodo Periphery only (checked 2026-12-07; OpenGym was not running there) | AdventureLog, Mealie (and its PostgreSQL), Actual Budget, Open WebUI, IT-Tools (all stopped 2026-12-07, restart `no`); volumes `adventure-log_*`, `mealie_mealie-data`, `mealie_mealie-pgdata`, `actual-budget_actual-budget`, `openweb-ui_open-webui`, and an old `grocy_grocy` |
+| `media-server` (`192.168.50.150`) | Komodo Periphery only (checked 2026-12-07: no `jellyfin-dev`, no Pangolin site) | BookOrbit (volumes `bookorbit-data`, `bookorbit-postgres-data`); Aerofoil (stopped 2026-12-07; volumes `aerofoil_config`, `aerofoil_data`, `aerofoil_conversion_tmp`); empty Komodo stacks |
 
 ## Open decisions
 
-- **Legacy services with no cluster version:**
-  Bambuddy, Shelfmark, Komodo and `jellyfin-dev`. Move, keep or
-  retire each one.
+- **Legacy services with no cluster version** (decided 2026-12-07: retire,
+  not move): Shelfmark (stopped; BookOrbit's book requests replace it),
+  Bambuddy (`192.168.50.130`, 3D printer; disable its public NPM host 6),
+  Komodo (goes with the legacy stack). `jellyfin-dev` was already gone.
 
 ## Retire the legacy stack
 
@@ -131,7 +136,7 @@ Do these in order. Each item is also on the [Roadmap](../roadmap.md).
    weeks: stop the legacy authentik on `auth1`, and point the
    `auth.pcenicni.ca` NPM host at Traefik.
 4. Delete the stopped copies: Tracearr on `monitor`, Rewindarr,
-   Dispatcharr and m3u-editor on the arrs VM, BookOrbit and Aerofoil on `media-server`, AdventureLog on `192.168.50.140`, with their Komodo stacks and volumes.
+   Dispatcharr and m3u-editor on the arrs VM, BookOrbit and Aerofoil on `media-server`, AdventureLog, Mealie, Actual Budget, Open WebUI and IT-Tools on `192.168.50.140`, with their Komodo stacks and volumes.
 5. Delete the disabled NPM hosts (`tracearr`, `tube`, `panel`), and set
    NPM's default site to 404.
 6. After 30-60 days, remove the `jellyfin.pcenicni.ca` alias. Check the
