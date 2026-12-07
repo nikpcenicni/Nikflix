@@ -13,7 +13,7 @@ the fields for that request.
 | What do you need? | Use it to | n8n does, after approval |
 |---|---|---|
 | **A question or a problem** | Everything else | Nothing: an agent answers |
-| **Access to an app** | Use an app, for example Jellyfin | Adds the account to the app's group |
+| **Access to an app** | Use an app, for example Jellyfin or the Switch shop | Adds the account to the app's group (for the Switch shop, also creates the shop account) |
 | **Sign-in help** | Send an invitation email again, or remove two-factor sign-in (lost phone or key) | Sends the set-password email, or deletes the two-factor devices |
 | **Change or close an account** | A new name or email address, or close an account | Changes the user, or makes it inactive |
 | **Invite a new user** | Ask for an account for someone new, and if wanted a new family group with them as its contact | Creates the account (and the family group) |
@@ -160,6 +160,39 @@ WebUI):
 Without the permission, n8n reports "authentik refused (403)" and you add
 the person by hand. Do not mark a group that gives admin rights.
 
+### Switch shop accounts
+
+The Switch shop (Aerofoil, [Aerofoil](aerofoil.md)) does not use
+authentik sign-in: Tinfoil and CyberFoil send a user name and a password
+of the shop's own. Its group **Switch Shop Users** has a third
+attribute, `self_service_provision: aerofoil`. For such a group,
+*Helpdesk: Access to an app* also:
+
+- **When it checks the request:** signs in to Aerofoil and looks for a
+  shop account with the same user name as the authentik account (not
+  case-sensitive). If there is one, the push says so with ⚠.
+- **After approval:** creates the shop account: the authentik user name,
+  a random password of 16 letters and digits (no look-alikes), shop and
+  cheats access, no save backups, not admin. An existing account is not
+  changed.
+- **The reply to the requester** has the user name, the password, the
+  steps to change it (*Profile* on `shop.nikflix.ca`), and the CyberFoil
+  article. The password is **only** in that reply (and its email): not
+  in the internal comment, the admin push, or n8n's ticket fields.
+- **If it fails** (Aerofoil down, login refused), the ticket stays
+  *Open* with ⚠: make the account by hand in Aerofoil (*Users*).
+
+n8n signs in to Aerofoil as the Aerofoil admin account `n8n-automation`
+(Aerofoil has no API keys; n8n posts to `/login` and uses the session
+cookie). Its password is in the SopsSecret `n8n-aerofoil`
+(`argocd/dev/manifests/secrets/n8n-aerofoil.yaml`). Code nodes may
+`require('crypto')` (`NODE_FUNCTION_ALLOW_BUILTIN=crypto` in the n8n
+Deployment) for the password.
+
+Closing an authentik account or removing someone from **Switch Shop
+Users** does not change the shop account. Freeze or delete it by hand in
+Aerofoil (*Users*).
+
 ## Fields
 
 The templates use custom fields on *HD Ticket*. All their names start
@@ -244,7 +277,7 @@ sequenceDiagram
 |---|---|---|
 | Invite a new user | Creates the account (type *Internal*), adds it to **Jellyfin Users** and to the family group. With *Start a new family group for them*, it creates `Family - <name>` with the new account as its only member and family contact. Then it emails a set-password link (valid 7 days), writes the username on the ticket, replies, sets the ticket to *Resolved* | Replies "not approved" with your message, sets the ticket to *Closed* |
 | Family group change | Creates the group if it does not exist yet (except to remove people), adds or removes the picked people, sets the family contact, replies, sets *Resolved* | Same as above |
-| Access to an app | Adds the account to the app's group | Same as above |
+| Access to an app | Adds the account to the app's group. For the **Switch shop** it also creates the Aerofoil account (see [Switch shop accounts](#switch-shop-accounts)) | Same as above |
 | Sign-in help: invitation | Emails a set-password link (valid 7 days). The push shows ⚠ if the account signed in before | Same as above |
 | Sign-in help: two-factor | Deletes every two-factor device of the account (TOTP apps, passkeys and security keys, recovery codes, email, SMS, Duo). The push lists them. The MFA stage skips users with no device, so the user then signs in with the password only, until they set up two-factor again | Same as above |
 | Change or close an account | Changes the name or the email, or makes the account inactive (nothing is deleted) | Same as above |
