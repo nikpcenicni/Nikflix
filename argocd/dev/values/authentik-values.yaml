@@ -1350,6 +1350,10 @@ additionalObjects:
               name: Open WebUI Admins
             attrs:
               name: Open WebUI Admins
+              # akadmin is seeded, like the other app admin groups. A blueprint
+              # sets this list exactly on every apply: add other admins here.
+              users:
+                - !Find [authentik_core.user, [username, akadmin]]
           - model: authentik_policies.policybinding
             identifiers:
               target: !KeyOf application-open-webui

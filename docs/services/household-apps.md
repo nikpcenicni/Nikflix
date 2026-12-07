@@ -114,8 +114,8 @@ data was copied:
 
 Open WebUI group members: 6 of the 7 legacy accounts were added to *Open
 WebUI Users* by email. The 7th, the legacy admin account, has an email
-with no cluster account. **Open WebUI Admins is empty**: add the admin by
-hand in authentik.
+with no cluster account. **Open WebUI Admins** has `akadmin` (in the
+blueprint, which sets the list on every apply: add other admins there).
 
 The legacy containers are stopped with restart policy `no`, not deleted.
 Their volumes stay on `192.168.50.140` as a fallback:
@@ -128,7 +128,6 @@ nothing to redirect.
 
 - Publish `recipes`, `budget` and `ai.nikflix.ca` (Cloudflare, NPM,
   Pi-hole), as above.
-- Add the Open WebUI admin to **Open WebUI Admins**.
 - Rotate the legacy OpenAI key: part of it was shown in a migration
   session (2026-12-07). Change it in the Open WebUI Admin panel
   (connections and image generation) and in `secrets/open-webui.yaml` and
