@@ -156,13 +156,12 @@ What moved, and what still runs on each legacy host, is on
 | Tell users the new Jellyfin address `https://nikflix.ca`, and that passkeys must be registered again. Drafted as the listmonk campaign *Server move and new sign-in (Dec 31 - Jan 2)*, with the other new addresses and the 2026-12-31 to 2027-01-02 downtime | listmonk | [Newsletter](services/newsletter.md) |
 | Point Bambuddy (`192.168.50.130`) at the cluster authentik (application *Bambuddy* is ready: issuer `https://auth.nikflix.ca/application/o/bambuddy/`, client in `secrets/bambuddy.yaml`), then stop the legacy authentik on `auth1` (containers stopped, restart `no`, volumes kept). Bambuddy moves to its own Pi later | SSH to `.130` | [Legacy stack migration](operations/legacy-migration.md#what-still-runs-on-the-legacy-stack) |
 | Stop the Komodo Periphery agents on `192.168.50.140` and `media-server` (Komodo Core is stopped; SSH from the workstation was blocked by the UniFi IPS on 2026-12-07) | SSH | [Legacy stack migration](operations/legacy-migration.md#what-still-runs-on-the-legacy-stack) |
-| Delete the NPM hosts `komodo.pcenicni.ca` (13, Komodo stopped), `shelfmark` (14), the disabled hosts, and `gitea.pcenicni.ca` (15) | Nginx Proxy Manager | [Legacy names](reference/networking.md#legacy-names) |
 | Switch shop (moved 2026-12-07): tell `Zoe` and `gsdavidp` to change the shop address in Tinfoil to `shop.nikflix.ca`, and connect once from Tinfoil as `admin` (new `Hauth`) | Users, a Switch | [Aerofoil: Open items](services/aerofoil.md#open-items) |
 | Household apps (moved and published 2026-12-07): turn on HSTS in the NPM hosts `budget` and `ai.nikflix.ca`, and rotate the legacy OpenAI key (part of it was shown in a session) | Nginx Proxy Manager, OpenAI | [Household apps: Open items](services/household-apps.md#open-items) |
 | After 30–60 days, remove the `jellyfin.pcenicni.ca` alias (check Nginx Proxy Manager logs first) | Nginx Proxy Manager | [Public cluster apps](reference/networking.md#public-cluster-apps-on-nikflixca) |
 | Later, delete the stopped legacy BookOrbit stack on `media-server` (`192.168.50.150`) and its volumes `bookorbit-data`, `bookorbit-postgres-data` | `media-server` VM | [Books](services/books.md#data-from-the-legacy-app) |
 | Later, delete the stopped legacy Rewindarr container and its Komodo stack on the arrs VM (its config stays in `/mnt/config/rewindarr`) | arrs VM | [Rewindarr](services/media-stack.md#rewindarr) |
-| Remove the public `tracearr.pcenicni.ca` host from Nginx Proxy Manager (it is disabled in NPM, host 16; delete it). Later, delete the stopped legacy Tracearr container and its volumes on `monitor`, and its Komodo stack | Nginx Proxy Manager, `monitor` | [Tracearr](services/media-stack.md#tracearr) |
+| Later, delete the stopped legacy Tracearr container and its volumes on `monitor`, and its Komodo stack | Nginx Proxy Manager, `monitor` | [Tracearr](services/media-stack.md#tracearr) |
 
 ### 3. Media stack go-live
 

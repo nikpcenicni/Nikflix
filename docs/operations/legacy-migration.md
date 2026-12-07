@@ -138,8 +138,8 @@ Do these in order. Each item is also on the [Roadmap](../roadmap.md).
    `auth.pcenicni.ca` NPM host at Traefik.
 4. Delete the stopped copies: Tracearr on `monitor`, Rewindarr,
    Dispatcharr and m3u-editor on the arrs VM, BookOrbit and Aerofoil on `media-server`, AdventureLog, Mealie, Actual Budget, Open WebUI and IT-Tools on `192.168.50.140`, with their Komodo stacks and volumes.
-5. Delete the disabled NPM hosts (`tracearr`, `tube`, `panel`), and set
-   NPM's default site to 404.
+5. The disabled NPM hosts and the hosts of retired services are deleted
+   (done 2026-12-07). Next, set NPM's default site to 404.
 6. After 30-60 days, remove the `jellyfin.pcenicni.ca` alias. Check the
    NPM logs first.
 7. When nothing is left on a legacy host, shut it down.
