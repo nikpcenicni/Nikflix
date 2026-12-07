@@ -14,9 +14,12 @@
 # inotify, which does not see files that other hosts put on the NAS, so
 # the library also has a scheduled scan.
 #
+# Audiobooks are in the books library, in the same book as their e-book
+# (one book, several formats: read, listen and read-along with shared
+# progress). There is no separate audiobook library.
+#
 # More libraries, each its own NAS folder under media/, mounted READ-WRITE
 # the same way (file writes and renames off, scheduled scan):
-#   /audiobooks  media/audiobooks  library "Audiobooks" (Folder as Book)
 #   /comics      media/comics      library "Comics" (Series folders)
 #   /manga       media/manga       library "Manga" (Series folders)
 # The libraries themselves are rows in BookOrbit's database, made in its
@@ -88,8 +91,8 @@ spec:
             - name: OIDC_ALLOW_LOCAL_ISSUERS
               value: "true"
             # BookOrbit refuses library folders and files outside this
-            # root. The libraries are separate mounts (/books, /audiobooks,
-            # /comics, /manga), so the root is the container's /. Moving
+            # root. The libraries are separate mounts (/books, /comics,
+            # /manga), so the root is the container's /. Moving
             # them all under one folder would change the paths that
             # BookOrbit stored for every existing book.
             - name: LIBRARY_BROWSE_ROOT
@@ -128,8 +131,6 @@ spec:
               mountPath: /data
             - name: books
               mountPath: /books
-            - name: audiobooks
-              mountPath: /audiobooks
             - name: comics
               mountPath: /comics
             - name: manga
@@ -179,10 +180,6 @@ spec:
           nfs:
             server: 192.168.50.105
             path: /export/media/books
-        - name: audiobooks
-          nfs:
-            server: 192.168.50.105
-            path: /export/media/audiobooks
         - name: comics
           nfs:
             server: 192.168.50.105
