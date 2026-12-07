@@ -97,7 +97,7 @@ The old `*.pcenicni.ca` names that now point at the cluster:
 | `rewind.pcenicni.ca` | Redirect to `rewind.nikflix.ca` |
 | `status.pcenicni.ca` | Redirect to `status.nikflix.ca` (NPM redirection host) |
 | `jellyfin.pcenicni.ca` | Alias of `nikflix.ca` (no redirect: Jellyfin apps do not follow redirects) |
-| `auth.pcenicni.ca` | Still the legacy authentik. The redirect to `auth.nikflix.ca` is ready in Traefik |
+| `auth.pcenicni.ca` | Redirects to `auth.nikflix.ca` (since 2026-12-07) |
 
 The full inventory, with the names that have no cluster version, is in
 [Networking: Legacy names](../reference/networking.md#legacy-names).
@@ -108,18 +108,19 @@ On 2026-12-06:
 
 | Host | Still running | Stopped, kept as a fallback |
 |---|---|---|
-| `auth1` (`192.168.50.190`) | Legacy authentik (Komodo signs in there), `pangolin-site` | - |
-| `monitor` (`192.168.50.110`) | Komodo | Tracearr container and volumes |
+| `auth1` (`192.168.50.190`) | Legacy authentik, no longer public (only Bambuddy's old sign-in; stops when Bambuddy is moved to the cluster authentik) | Komodo Periphery (stopped 2026-12-07) |
+| `monitor` (`192.168.50.110`) | Nothing (checked 2026-12-07) | Komodo Core, its MongoDB and Periphery (stopped 2026-12-07, restart `no`, volumes kept); Tracearr container and volumes |
 | arrs VM (`192.168.50.120`) | Nothing that answers on the app ports (checked 2026-12-06). The VM itself is up | The legacy *arr apps and download clients (turned off 2026-12-06); Rewindarr (config in `/mnt/config/rewindarr`); Dispatcharr and m3u-editor (stopped 2026-12-06, volumes kept); Shelfmark |
-| `192.168.50.140` | Komodo Periphery only (checked 2026-12-07; OpenGym was not running there) | AdventureLog, Mealie (and its PostgreSQL), Actual Budget, Open WebUI, IT-Tools (all stopped 2026-12-07, restart `no`); volumes `adventure-log_*`, `mealie_mealie-data`, `mealie_mealie-pgdata`, `actual-budget_actual-budget`, `openweb-ui_open-webui`, and an old `grocy_grocy` |
-| `media-server` (`192.168.50.150`) | Komodo Periphery only (checked 2026-12-07: no `jellyfin-dev`, no Pangolin site) | BookOrbit (volumes `bookorbit-data`, `bookorbit-postgres-data`); Aerofoil (stopped 2026-12-07; volumes `aerofoil_config`, `aerofoil_data`, `aerofoil_conversion_tmp`); empty Komodo stacks |
+| `192.168.50.140` | Komodo Periphery only, to stop (checked 2026-12-07; OpenGym was not running there) | AdventureLog, Mealie (and its PostgreSQL), Actual Budget, Open WebUI, IT-Tools (all stopped 2026-12-07, restart `no`); volumes `adventure-log_*`, `mealie_mealie-data`, `mealie_mealie-pgdata`, `actual-budget_actual-budget`, `openweb-ui_open-webui`, and an old `grocy_grocy` |
+| `media-server` (`192.168.50.150`) | Komodo Periphery only, to stop (checked 2026-12-07: no `jellyfin-dev`, no Pangolin site) | BookOrbit (volumes `bookorbit-data`, `bookorbit-postgres-data`); Aerofoil (stopped 2026-12-07; volumes `aerofoil_config`, `aerofoil_data`, `aerofoil_conversion_tmp`); empty Komodo stacks |
 
 ## Open decisions
 
 - **Legacy services with no cluster version** (decided 2026-12-07: retire,
   not move): Shelfmark (stopped; BookOrbit's book requests replace it),
   Bambuddy (`192.168.50.130`, 3D printer; disable its public NPM host 6),
-  Komodo (goes with the legacy stack). `jellyfin-dev` was already gone.
+  Komodo (stopped 2026-12-07). Bambuddy stays on `192.168.50.130` until
+  it moves to its own Pi. `jellyfin-dev` was already gone.
 
 ## Retire the legacy stack
 

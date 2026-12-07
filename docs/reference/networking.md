@@ -775,12 +775,12 @@ without an enabled NPM host gets NPM's "Default Site" page.
 | `pcenicni.ca` (12) | Traefik | `request.nikflix.ca` | Redirect (302), `public-nikflix-ca.yaml` |
 | `books.pcenicni.ca` (9, Cloudflare-proxied) | Traefik | `books.nikflix.ca` | Redirect (302, path kept), `ingress-apps/legacy-redirects.yaml` |
 | `rewind.pcenicni.ca` (20) | Traefik | `rewind.nikflix.ca` | Redirect (302, path kept), `legacy-redirects.yaml` |
-| `auth.pcenicni.ca` (8) | legacy authentik, `auth1` `192.168.50.190:10443` | `auth.nikflix.ca` | Redirect ready in Traefik. Point NPM at Traefik when `auth1` is retired: legacy apps (Komodo) still sign in there |
+| `auth.pcenicni.ca` (8) | Traefik | `auth.nikflix.ca` | Redirect (302, every path to the start page), `legacy-redirects.yaml` (NPM pointed at Traefik on 2026-12-07). The legacy authentik is no longer public |
 | `jellyfin.pcenicni.ca` (1) | Jellyfin, Mac mini | `nikflix.ca` | Alias, no redirect on purpose (Jellyfin apps do not follow redirects). Remove after 30-60 days |
 | `tracearr.pcenicni.ca` (16) | disabled | `tracearr.lab.pcenicni.dev` (LAN, admins) | Disabled. Delete the host |
 | `tube.pcenicni.ca` (5) | disabled (Tube Archivist, `media-server`) | none | Disabled. Delete the host |
 | `panel.pcenicni.ca` (3) | disabled (`192.168.50.47:8080`) | none | Disabled. Delete the host |
-| `komodo.pcenicni.ca` (13) | Komodo, `monitor` `192.168.50.110:9120` | ArgoCD (admins) | Keep while legacy stacks run |
+| `komodo.pcenicni.ca` (13) | none (Komodo stopped 2026-12-07; 502) | ArgoCD (admins) | Retired. Delete the host |
 | `gitea.pcenicni.ca` (15) | none (Gitea removed 2026-12-07) | Forgejo, `git.lab.pcenicni.dev` (LAN only) | Retired: the repositories were copied to the Forgejo org `legacy-gitea`. Delete the host if it is still there |
 | `adventure.pcenicni.ca`, `adventure-api.pcenicni.ca` (10, 11) | Traefik | `adventure.nikflix.ca` | Redirect (302, path kept), `legacy-redirects.yaml` (set 2026-12-07) |
 | `bambuddy.pcenicni.ca` (6) | `192.168.50.130:8870` (3D printer) | none | Not in the cluster |
@@ -800,9 +800,10 @@ Gaps:
   `ai.nikflix.ca` and `tools.lab.pcenicni.dev`
   ([Household apps](../services/household-apps.md)). Their old names had
   no NPM host.
-- **Legacy services with no cluster version:** retired (decided
-  2026-12-07): Shelfmark, Bambuddy (disable NPM host 6), Komodo (with the
-  legacy stack). `jellyfin-dev` is gone.
+- **Legacy services with no cluster version** (2026-12-07): Komodo
+  retired (stopped; it had open sign-up). Shelfmark retired. Bambuddy
+  stays on `192.168.50.130` and moves to its own Pi later; its sign-in
+  moves to the cluster authentik. `jellyfin-dev` is gone.
 - **Book requests:** Shelfmark served book downloads for the old Books.
   BookOrbit's own book requests replace it (see
   [Books](../services/books.md#book-requests)).
