@@ -299,6 +299,43 @@ unless the requester picks another library on the request form. The n8n
 workflow **Books: sort comics and manga** then moves it (see
 [Comics and manga sorting](#comics-and-manga-sorting)).
 
+### Finding audiobooks for every book
+
+The n8n workflow **Books: find audiobooks**
+(`scripts/n8n/build_workflows.py`, since 2026-12-07) files an audiobook
+request for each book in the `Books` library that has an e-book file but
+no audio. Each request is aimed at that book (`targetBookId`), so the
+audio is added to the same book and read, listen and read-along share
+one position. BookOrbit searches Prowlarr (Usenet and torrent), grabs
+the best release that scores 80 or more, downloads it to the NAS and
+imports it. *Books: audiobook chapters* (below) then checks the
+chapters.
+
+Pacing, so the indexers and the download queue are not flooded (the
+constants at the top of the workflow):
+
+| Constant | Value | Meaning |
+|---|---|---|
+| `MAX_ACTIVE` | 3 | Requests searching, downloading or importing at one time |
+| `PER_RUN` | 2 | New requests every 15 minutes |
+| `PER_DAY` | 40 | New requests in one day (Toronto time) |
+| `RETRY_DAYS` | 90 | When nothing was found, the request is cancelled after this many days and filed again |
+
+Newest books first. A book is skipped while it has an open request.
+
+When no release scores 80 or more, BookOrbit puts the request back to
+*approved* with the reason (for example *No release scored 80 or
+better*) and asks an admin to pick a release by hand (**Requests**,
+filter *Audiobook*). The workflow leaves those requests alone and does
+not count them as active. If nobody picks one, it is cancelled after
+`RETRY_DAYS` and the book is tried again.
+
+The requests belong to `admin` (the owner of the API key). Once a day the
+workflow sends a Gotify push (lab application *Media*) with the previous
+day's counts: requested, added to a book, not found, retried.
+
+To stop it, deactivate the workflow in n8n, or set `PER_DAY` to `0`.
+
 ### Audiobook chapters
 
 The n8n workflow **Books: audiobook chapters**

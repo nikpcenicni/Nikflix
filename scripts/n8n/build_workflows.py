@@ -40,6 +40,10 @@ files out of BookOrbit's e-book library into Comics, and manga into Manga
 audiobook's embedded chapters when BookOrbit stored a list that does not
 match the files (for example one read before the last file was imported).
 
+"Books: find audiobooks" runs every 15 minutes: it files a BookOrbit
+audiobook request for each book that has an e-book but no audio, a few at
+a time, so the audio joins the same book.
+
 A thrown error runs "Alert: workflow failed", which sends a Gotify push.
 See docs/services/help-desk-requests.md.
 """
@@ -1429,7 +1433,8 @@ const message = (e) => {
 const libs = await bo('GET', 'libraries');
 const list = Array.isArray(libs) ? libs : (libs.items || libs.data || []);
 const lib = (name) => {
-  const l = list.find((x) => x.name === name);
+  // Case-insensitive: a library renamed only in case ("books" -> "Books") still matches.
+  const l = list.find((x) => String(x.name).toLowerCase() === name.toLowerCase());
   if (!l) throw new Error(`BookOrbit library "${name}" not found`);
   const folder = (l.folders || [])[0];
   if (!folder || !folder.id) throw new Error(`BookOrbit library "${name}" has no folder`);
@@ -1581,6 +1586,141 @@ return [{ json: { books: books.length, read: reads, fixed } }];
 """
 
 
+# ----------------------------------------------------- books: find audiobooks
+FIND_AUDIOBOOKS_JS = r"""
+// --- Books: find audiobooks (scripts/n8n/build_workflows.py) ---
+// For each book in BookOrbit's "books" library that has an e-book but no
+// audio, files a BookOrbit audiobook request aimed at that book
+// (targetBookId). BookOrbit searches Prowlarr (Usenet and torrent), grabs
+// the best release (score 80 or more), downloads it to the NAS and adds
+// the audio to the same book, so read, listen and read-along share one
+// position. "Books: audiobook chapters" then checks the chapters.
+// Paced so the indexers and the download queue are not flooded:
+//   - at most MAX_ACTIVE requests searching or downloading at one time
+//   - at most PER_RUN new requests every 15 minutes, PER_DAY in a day
+// A request that found nothing good enough goes back to "approved" with a
+// reason (BookOrbit asks an admin to pick a release by hand). It no longer
+// counts as active; after RETRY_DAYS it is cancelled and filed again, in
+// case a release has appeared. A book is skipped while it has a request.
+// API key: BookOrbit "n8n: books automations" (book_request_access,
+// book_request_auto_approve). The requests belong to its owner, admin.
+const LIBRARY = 'books';
+const AUDIO = ['m4b', 'mp3', 'm4a', 'opus', 'ogg', 'flac'];
+const EBOOK = ['epub', 'kepub', 'mobi', 'azw3', 'azw', 'fb2', 'pdf', 'djvu'];
+const MAX_ACTIVE = 3, PER_RUN = 2, PER_DAY = 40, RETRY_DAYS = 90;
+const TZ = 'America/Toronto';
+const ACTIVE = ['pending', 'searching', 'grabbed', 'downloading', 'importing'];
+const OPEN = [...ACTIVE, 'approved', 'needs_review'];
+
+const bo = (method, path, body) => this.helpers.httpRequest({
+  method, url: `${$env.BOOKORBIT_URL}/api/v1/${path}`, body, json: true,
+  headers: { 'x-api-key': $env.BOOKORBIT_API_KEY } });
+const notify = (title, lines, priority) => this.helpers.httpRequest({
+  method: 'POST', url: `${$env.GOTIFY_URL}/message`, json: true,
+  headers: { Authorization: `Bearer ${$env.GOTIFY_MEDIA_TOKEN}` },
+  body: { title, message: lines.join('\n'), priority },
+});
+const status = (e) => Number(e.httpCode || e.statusCode || (e.response && e.response.status) || 0);
+const message = (e) => {
+  const b = (e.response && e.response.body) || e.description || e.message;
+  return typeof b === 'string' ? b : JSON.stringify(b);
+};
+const daysSince = (iso) => (Date.now() - Date.parse(iso)) / 864e5;
+const today = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' })
+  .format(new Date());
+const state = $getWorkflowStaticData('global');
+if (state.day !== today) {
+  if (state.day && state.counts) {
+    const c = state.counts;
+    await notify('Audiobook finder: yesterday', [
+      `Requested: ${c.requested}`, `Added to a book: ${c.available}`,
+      `Nothing good enough found (left for a hand pick): ${c.notFound}`,
+      `Retried after ${RETRY_DAYS} days: ${c.retried}`], 2);
+  }
+  state.day = today;
+  state.counts = { requested: 0, available: 0, notFound: 0, retried: 0 };
+}
+state.seen = state.seen || {};   // request id -> last status seen, for the daily counts
+
+// Our audiobook requests (the key's owner is the requester).
+const mine = [];
+for (let page = 1; ; page++) {
+  const res = await bo('GET', `book-requests?mediaKind=audiobook&limit=100&page=${page}&includeDismissed=true`);
+  mine.push(...(res.items || []));
+  if (page * 100 >= (res.total || 0)) break;
+}
+const handBack = (r) => r.status === 'approved' && (r.failureCode || r.statusReason);
+for (const r of mine) {
+  const before = state.seen[r.id];
+  const now = handBack(r) ? 'not_found' : r.status;
+  if (before !== now) {
+    if (now === 'available') state.counts.available++;
+    if (now === 'not_found') state.counts.notFound++;
+    state.seen[r.id] = now;
+  }
+}
+
+// Requests that found nothing for RETRY_DAYS: cancel, so the book is filed again.
+for (const r of mine.filter((x) => handBack(x) && daysSince(x.updatedAt || x.createdAt) >= RETRY_DAYS)) {
+  await bo('POST', `book-requests/${r.id}/cancel`, {});
+  r.status = 'cancelled';
+  state.counts.retried++;
+}
+
+const active = mine.filter((r) => ACTIVE.includes(r.status) || (r.status === 'approved' && !handBack(r))).length;
+const room = Math.min(MAX_ACTIVE - active, PER_RUN, PER_DAY - state.counts.requested);
+if (room <= 0) return [{ json: { active, requested: 0, reason: 'at the limit' } }];
+
+const busy = new Set(mine.filter((r) => OPEN.includes(r.status))
+  .map((r) => r.targetBookId || r.matchedBookId).filter(Boolean));
+
+const libs = await bo('GET', 'libraries');
+const lib = (Array.isArray(libs) ? libs : (libs.items || []))
+  .find((l) => String(l.name).toLowerCase() === LIBRARY.toLowerCase());
+if (!lib) throw new Error(`BookOrbit library "${LIBRARY}" not found`);
+
+// Books with an e-book file and no audio, newest first.
+const filter = { type: 'group', join: 'AND', rules: [
+  { type: 'rule', field: 'format', operator: 'includesAny', value: EBOOK },
+  { type: 'rule', field: 'format', operator: 'excludesAll', value: AUDIO },
+  { type: 'rule', field: 'fileAvailability', operator: 'isPresent' },
+] };
+const filed = [], refused = [];
+for (let page = 0; filed.length < room; page++) {
+  const res = await bo('POST', `libraries/${lib.id}/books`,
+    { filter, sort: [{ field: 'addedAt', dir: 'desc' }], pagination: { page, size: 50 } });
+  const items = res.items || [];
+  for (const b of items) {
+    if (filed.length >= room) break;
+    if (busy.has(b.id)) continue;
+    const body = {
+      mediaKind: 'audiobook', targetBookId: b.id, title: b.title,
+      ...(b.subtitle ? { subtitle: b.subtitle } : {}),
+      ...(b.authors && b.authors.length ? { authors: b.authors } : {}),
+      ...(b.seriesName ? { seriesName: b.seriesName } : {}),
+      ...(b.isbn13 ? { isbn13: b.isbn13 } : {}),
+      ...(b.publishedYear ? { publishedYear: b.publishedYear } : {}),
+      ...(b.language ? { language: b.language } : {}),
+      note: 'Filed by n8n "Books: find audiobooks"',
+    };
+    try {
+      await bo('POST', 'book-requests', body);
+      filed.push(b.title);
+      busy.add(b.id);
+      state.counts.requested++;
+    } catch (e) {
+      // Refused (for example the book got audio meanwhile, or a duplicate):
+      // note it and go on with the next book.
+      if (status(e) >= 400 && status(e) < 500) { refused.push(`${b.title}: ${message(e).slice(0, 160)}`); busy.add(b.id); continue; }
+      throw e;
+    }
+  }
+  if ((page + 1) * 50 >= (res.total || 0) || !items.length) break;
+}
+return [{ json: { active, requested: filed, refused } }];
+"""
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     username_field = {"fieldLabel": "Username",
@@ -1659,6 +1799,13 @@ def main():
         {**code("Check chapters", AUDIOBOOK_CHAPTERS_JS, 220),
          "parameters": {"jsCode": AUDIOBOOK_CHAPTERS_JS.strip() + "\n"}},
     ])
+    finder = workflow("nfBooksAudio0001", "Books: find audiobooks", [
+        {"id": "every-15-minutes", "name": "Every 15 minutes", "type": "n8n-nodes-base.scheduleTrigger",
+         "typeVersion": 1.2, "position": [0, 0],
+         "parameters": {"rule": {"interval": [{"field": "minutes", "minutesInterval": 15}]}}},
+        {**code("Find audiobooks", FIND_AUDIOBOOKS_JS, 220),
+         "parameters": {"jsCode": FIND_AUDIOBOOKS_JS.strip() + "\n"}},
+    ])
     newer = {}
     for fname, wid, name, path, n, check, do in [
         ("helpdesk-app-access.json", "nfAppAccess00001", "Helpdesk: Access to an app",
@@ -1684,6 +1831,7 @@ def main():
                       ("media-leaving-soon-cleanup.json", leaving),
                       ("books-sort-comics.json", comics),
                       ("books-audiobook-chapters.json", chapters),
+                      ("books-find-audiobooks.json", finder),
                       ("helpdesk-invite-user.json", invite),
                       ("helpdesk-family-group.json", family),
                       ("alert-workflow-failed.json", alert)]:
