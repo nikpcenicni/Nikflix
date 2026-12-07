@@ -130,7 +130,7 @@ spec:
             # "Media: Leaving Soon cleanup" (Maintainerr's API, no key in-cluster)
             - name: MAINTAINERR_URL
               value: http://maintainerr.media.svc.cluster.local:6246
-            # "Books: move manga" (BookOrbit's API, bookorbit namespace)
+            # "Books: sort comics and manga" (BookOrbit's API, bookorbit namespace)
             - name: BOOKORBIT_URL
               value: http://bookorbit.bookorbit.svc.cluster.local:3000
             - name: BOOKORBIT_PUBLIC_URL

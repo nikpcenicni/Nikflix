@@ -32,9 +32,9 @@ Sonarr and Radarr.
 that Sonarr/Radarr matched by ID but would not import, after checking that
 every file in the download has a safe extension.
 
-"Books: move manga" runs every 15 minutes: it moves the books in
-BookOrbit's Comics library that look like manga into the Manga library
-(book requests file every comic into Comics).
+"Books: sort comics and manga" runs every 15 minutes: it moves comic
+files out of BookOrbit's e-book library into Comics, and manga into Manga
+(book requests file every comic and manga as an e-book).
 
 A thrown error runs "Alert: workflow failed", which sends a Gotify push.
 See docs/services/help-desk-requests.md.
@@ -1380,22 +1380,28 @@ return [{ json: { step: 'idle', today, nextDelete } }];
 """
 
 
-# ------------------------------------------------------------ books: manga
-MOVE_MANGA_JS = r"""
-// --- Books: move manga (scripts/n8n/build_workflows.py) ---
-// BookOrbit book requests have three media: e-book, audiobook and comic.
-// A requested manga is a comic, so it is filed into the Comics library.
-// Every 15 minutes this workflow finds the books in Comics that look like
-// manga and moves them (files and all) into the Manga library, with
-// BookOrbit's own move job. A book is manga when any of these is true:
+# ------------------------------------------------------- books: comics and manga
+SORT_COMICS_JS = r"""
+// --- Books: sort comics and manga (scripts/n8n/build_workflows.py) ---
+// BookOrbit book requests have two media: e-book and audiobook. A comic or
+// manga is an e-book request, so it is filed into the e-book library
+// ("books") unless the requester picks another one. Every 15 minutes this
+// workflow moves, with BookOrbit's own move job (files, progress, shelves):
+//   1. books  -> Manga   comic-only books (CBZ/CBR/CB7) that look like manga
+//   2. books  -> Comics  the other comic-only books
+//   3. Comics -> Manga   books in Comics that look like manga
+// A book that also has an e-book file (EPUB, PDF, ...) is not moved out of
+// "books". A book looks like manga when any of these is true:
 //   - a genre or tag is Manga (or a manga demographic: Shonen, Seinen, ...)
 //   - its language is Japanese
 //   - its publisher is a manga publisher (PUBLISHERS)
 // To keep a book in Comics, remove the genre/tag or correct the publisher.
 // To send one to Manga by hand, add the tag "Manga".
-// API key: BookOrbit "n8n: move manga" (write, library_edit_metadata,
-// libraries Comics and Manga only).
-const FROM = 'Comics', TO = 'Manga';
+// API key: BookOrbit "n8n: sort comics and manga" (write,
+// library_edit_metadata, libraries books, Comics and Manga only).
+const BOOKS = 'books', COMICS = 'Comics', MANGA_LIB = 'Manga';
+const COMIC_FORMATS = ['cbz', 'cbr', 'cb7', 'cbx'];
+const EBOOK_FORMATS = ['epub', 'kepub', 'mobi', 'azw3', 'azw', 'fb2', 'pdf', 'djvu'];
 const MANGA = ['Manga', 'manga', 'MANGA', 'Shonen', 'Shounen', 'Seinen', 'Shojo', 'Shoujo', 'Josei'];
 const JAPANESE = ['ja', 'jpn', 'jp', 'Japanese', 'japanese'];
 const PUBLISHERS = ['VIZ', 'Kodansha', 'Yen Press', 'Seven Seas', 'Square Enix', 'Vertical', 'Tokyopop',
@@ -1418,70 +1424,83 @@ const message = (e) => {
 
 const libs = await bo('GET', 'libraries');
 const list = Array.isArray(libs) ? libs : (libs.items || libs.data || []);
-const from = list.find((l) => l.name === FROM);
-const to = list.find((l) => l.name === TO);
-if (!from || !to) throw new Error(`BookOrbit library "${!from ? FROM : TO}" not found`);
-const folder = (to.folders || [])[0];
-if (!folder || !folder.id) throw new Error(`BookOrbit library "${TO}" has no folder`);
+const lib = (name) => {
+  const l = list.find((x) => x.name === name);
+  if (!l) throw new Error(`BookOrbit library "${name}" not found`);
+  const folder = (l.folders || [])[0];
+  if (!folder || !folder.id) throw new Error(`BookOrbit library "${name}" has no folder`);
+  return { id: l.id, folderId: folder.id, name };
+};
+const books = lib(BOOKS), comics = lib(COMICS), manga = lib(MANGA_LIB);
 
-const filter = { type: 'group', join: 'OR', rules: [
+const looksManga = { type: 'group', join: 'OR', rules: [
   { type: 'rule', field: 'genre', operator: 'includesAny', value: MANGA },
   { type: 'rule', field: 'tag', operator: 'includesAny', value: MANGA },
   { type: 'rule', field: 'language', operator: 'includesAny', value: JAPANESE },
   ...PUBLISHERS.map((p) => ({ type: 'rule', field: 'publisher', operator: 'contains', value: p })),
 ] };
-const target = { targetLibraryId: to.id, targetFolderId: folder.id };
+const comicOnly = { type: 'group', join: 'AND', rules: [
+  { type: 'rule', field: 'format', operator: 'includesAny', value: COMIC_FORMATS },
+  { type: 'rule', field: 'format', operator: 'excludesAll', value: EBOOK_FORMATS },
+] };
+const STEPS = [
+  { from: books, to: manga, filter: { type: 'group', join: 'AND', rules: [comicOnly, looksManga] } },
+  { from: books, to: comics, filter: comicOnly },
+  { from: comics, to: manga, filter: looksManga },
+];
 
-let plan;
-try {
-  plan = await bo('POST', 'books/move/preview',
-    { selection: { query: { libraryId: from.id, filter } }, ...target });
-} catch (e) {
-  // 400 "No books matched the selection": nothing to do.
-  if (status(e) === 400 && /no books matched/i.test(message(e))) return [{ json: { moved: 0 } }];
-  // 409: a scan or another move is running in the library. Try next time.
-  if (status(e) === 409) return [{ json: { moved: 0, waiting: message(e) } }];
-  throw e;
+const state = $getWorkflowStaticData('global');
+const moved = [], held = [], failed = [], waiting = [];
+for (const step of STEPS) {
+  const label = `${step.from.name} -> ${step.to.name}`;
+  const target = { targetLibraryId: step.to.id, targetFolderId: step.to.folderId };
+  let plan;
+  try {
+    plan = await bo('POST', 'books/move/preview',
+      { selection: { query: { libraryId: step.from.id, filter: step.filter } }, ...target });
+  } catch (e) {
+    // 400 "No books matched the selection": nothing to do for this step.
+    if (status(e) === 400 && /no books matched/i.test(message(e))) continue;
+    // 409: a scan or another move is running in the library. Try next time.
+    if (status(e) === 409) { waiting.push(`${label}: ${message(e)}`); continue; }
+    throw e;
+  }
+  for (const b of [...(plan.collisions || []), ...(plan.ineligible || [])]) {
+    held.push(`${label}: ${b.title || `book ${b.bookId}`} (${b.reason || 'same file name already there'})`);
+  }
+  const ready = plan.ready || [];
+  if (!ready.length) continue;
+  // The move answers with server-sent events; the last one is the summary
+  // ({ done: true, succeeded, failed, ... }).
+  let text;
+  try {
+    text = await this.helpers.httpRequest({
+      method: 'POST', url: `${$env.BOOKORBIT_URL}/api/v1/books/move`, json: false,
+      headers: { 'x-api-key': $env.BOOKORBIT_API_KEY, 'content-type': 'application/json' },
+      body: JSON.stringify({ selection: { bookIds: ready.map((b) => b.bookId) }, ...target,
+        collisionPolicy: 'skip' }),
+    });
+  } catch (e) {
+    if (status(e) === 409) { waiting.push(`${label}: ${message(e)}`); continue; }
+    throw e;
+  }
+  const events = String(text).split('\n').filter((l) => l.startsWith('data: '))
+    .map((l) => { try { return JSON.parse(l.slice(6)); } catch { return {}; } });
+  const done = events.reverse().find((ev) => ev.done) || {};
+  const titles = ready.map((b) => b.title || `book ${b.bookId}`);
+  if (done.failed) failed.push(`${label}: ${done.failed} of ${ready.length} failed (${titles.join(', ')})`);
+  else moved.push(...titles.map((t) => `${t} -> ${step.to.name}`));
 }
 
-const ready = plan.ready || [];
-const held = [...(plan.collisions || []), ...(plan.ineligible || [])]
-  .map((b) => `${b.title || `book ${b.bookId}`}: ${b.reason || 'a book with this file is already in Manga'}`);
+if (moved.length) await notify(`Sorted ${moved.length} comic${moved.length === 1 ? '' : 's'}`, moved, 2);
+if (failed.length) await notify('Comic sort failed', [...failed, 'Look at BookOrbit Jobs.'], 8);
 // Tell the admins about held books once, not every 15 minutes.
-const state = $getWorkflowStaticData('global');
 const heldKey = held.slice().sort().join('|');
 if (held.length && state.held !== heldKey) {
-  await notify('Manga not moved', [`In ${FROM}, not moved to ${TO}:`, ...held,
-    `Move them by hand: ${$env.BOOKORBIT_PUBLIC_URL}`], 5);
+  await notify('Comics not moved', [...held, `Move them by hand: ${$env.BOOKORBIT_PUBLIC_URL}`], 5);
 }
 state.held = heldKey;
-if (!ready.length) return [{ json: { moved: 0, held } }];
-
-// The move answers with a stream of server-sent events; the last one is
-// the summary ({ done: true, succeeded, failed, ... }).
-let text;
-try {
-  text = await this.helpers.httpRequest({
-    method: 'POST', url: `${$env.BOOKORBIT_URL}/api/v1/books/move`, json: false,
-    headers: { 'x-api-key': $env.BOOKORBIT_API_KEY, 'content-type': 'application/json' },
-    body: JSON.stringify({ selection: { bookIds: ready.map((b) => b.bookId) }, ...target,
-      collisionPolicy: 'skip' }),
-  });
-} catch (e) {
-  if (status(e) === 409) return [{ json: { moved: 0, waiting: message(e) } }];
-  throw e;
-}
-const events = String(text).split('\n').filter((l) => l.startsWith('data: '))
-  .map((l) => { try { return JSON.parse(l.slice(6)); } catch { return {}; } });
-const done = events.reverse().find((ev) => ev.done) || {};
-const titles = ready.map((b) => b.title || `book ${b.bookId}`);
-if (done.failed) {
-  await notify('Manga move failed', [`${done.failed} of ${ready.length} failed. Look at BookOrbit Jobs.`,
-    ...titles], 8);
-} else {
-  await notify(`Moved ${done.succeeded ?? ready.length} to ${TO}`, titles, 2);
-}
-return [{ json: { moved: done.succeeded ?? null, failed: done.failed ?? null, titles } }];
+return [{ json: { moved, held, failed, waiting } }];
 """
 
 
@@ -1549,12 +1568,12 @@ def main():
          "parameters": {"rule": {"interval": [{"field": "minutes", "minutesInterval": 15}]}}},
         code("Clean up", LEAVING_SOON_JS, 220),
     ])
-    manga = workflow("nfBooksManga0001", "Books: move manga", [
+    comics = workflow("nfBooksManga0001", "Books: sort comics and manga", [
         {"id": "every-15-minutes", "name": "Every 15 minutes", "type": "n8n-nodes-base.scheduleTrigger",
          "typeVersion": 1.2, "position": [0, 0],
          "parameters": {"rule": {"interval": [{"field": "minutes", "minutesInterval": 15}]}}},
-        {**code("Move manga", MOVE_MANGA_JS, 220),
-         "parameters": {"jsCode": MOVE_MANGA_JS.strip() + "\n"}},
+        {**code("Sort", SORT_COMICS_JS, 220),
+         "parameters": {"jsCode": SORT_COMICS_JS.strip() + "\n"}},
     ])
     newer = {}
     for fname, wid, name, path, n, check, do in [
@@ -1579,7 +1598,7 @@ def main():
                       ("media-fix-blocked-imports.json", imports),
                       ("media-route-and-approve-requests.json", approve),
                       ("media-leaving-soon-cleanup.json", leaving),
-                      ("books-move-manga.json", manga),
+                      ("books-sort-comics.json", comics),
                       ("helpdesk-invite-user.json", invite),
                       ("helpdesk-family-group.json", family),
                       ("alert-workflow-failed.json", alert)]:
