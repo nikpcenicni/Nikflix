@@ -5,6 +5,7 @@
 #        name to 192.168.60.20), HTTPS on the internet (world data,
 #        geocoding, Wikipedia, map tiles for PDF exports), PostgreSQL in
 #        the namespace
+#   in:  adventurelog-admin-sync (CronJob) to PostgreSQL (5432)
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -65,6 +66,29 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: adventurelog
+    # adventurelog-admin-sync (admin flags from the authentik group).
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: adventurelog-admin-sync
+      ports:
+        - {port: 5432, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-admin-sync-egress
+  namespace: adventurelog
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: adventurelog-admin-sync
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: adventurelog-postgres
       ports:
         - {port: 5432, protocol: TCP}
 ---

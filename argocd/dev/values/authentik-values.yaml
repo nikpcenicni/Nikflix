@@ -473,6 +473,18 @@ additionalObjects:
               name: "Forgejo Admins"
               users:
                 - !Find [authentik_core.user, [username, akadmin]]
+          # AdventureLog admins (superuser and staff in AdventureLog). The
+          # adventurelog-admin-sync CronJob (../manifests/adventurelog/
+          # admin-sync.yaml) reads this group from the `groups` claim that
+          # AdventureLog stores at each sign-in.
+          - model: authentik_core.group
+            id: group-adventurelog-admins
+            identifiers:
+              name: "AdventureLog Admins"
+            attrs:
+              name: "AdventureLog Admins"
+              users:
+                - !Find [authentik_core.user, [username, akadmin]]
           - model: authentik_core.group
             id: group-argocd-admins
             identifiers:
