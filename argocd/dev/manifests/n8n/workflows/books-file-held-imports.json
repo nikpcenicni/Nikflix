@@ -1,0 +1,61 @@
+{
+  "id": "nfBooksHeldImp01",
+  "name": "Books: file held imports",
+  "active": true,
+  "nodes": [
+    {
+      "id": "every-15-minutes",
+      "name": "Every 15 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "file-held-imports",
+      "name": "File held imports",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// --- Books: file held imports (scripts/n8n/build_workflows.py) ---\n// BookOrbit checks each finished request download against the request\n// (title, author, ISBN, year) before it files it from the Book Dock. Below\n// the import-check threshold (70) the import is held: the request waits in\n// \"needs review\" until an admin files or discards it. Every 15 minutes\n// this workflow looks at every held request and files it (\"File anyway\",\n// POST /admin/book-requests/<id>/force-file) when all of these are true:\n//   - the title matches, and the author does not contradict it\n//   - the hold is not an author or edition mismatch\n//   - nobody asked to review it first, and BookOrbit has a library for it\n// Everything else stays held, with one Gotify push (Media) giving the\n// reason. A request \"importing\" for more than STUCK_HOURS also gets one push.\n// API key: BookOrbit \"n8n: books automations\" (manage_book_requests).\nconst STUCK_HOURS = 2;\nconst NO_AUTO = ['author_mismatch', 'edition_mismatch'];\n\nconst bo = (method, path, body) => this.helpers.httpRequest({\n  method, url: `${$env.BOOKORBIT_URL}/api/v1/${path}`, body, json: true,\n  headers: { 'x-api-key': $env.BOOKORBIT_API_KEY } });\nconst notify = (title, lines, priority) => this.helpers.httpRequest({\n  method: 'POST', url: `${$env.GOTIFY_URL}/message`, json: true,\n  headers: { Authorization: `Bearer ${$env.GOTIFY_MEDIA_TOKEN}` },\n  body: { title, message: lines.join('\\n'), priority },\n});\nconst list = async (st) => {\n  const out = [];\n  for (let page = 1; ; page++) {\n    const res = await bo('GET', `admin/book-requests?status=${st}&limit=100&page=${page}`);\n    out.push(...(res.items || []));\n    if (page * 100 >= (res.total || 0)) break;\n  }\n  return out;\n};\nconst state = $getWorkflowStaticData('global');\nstate.told = state.told || {};   // request id -> what we last said about it\nconst tell = async (r, key, title, lines, priority) => {\n  if (state.told[r.id] === key) return;\n  state.told[r.id] = key;\n  await notify(title, lines, priority);\n};\nconst ui = `${$env.BOOKORBIT_PUBLIC_URL}/requests`;\nconst filed = [], held = [];\n\nfor (const r of await list('needs_review')) {\n  const label = `${r.title} (${r.mediaKind}, #${r.id})`;\n  const rv = await bo('GET', `admin/book-requests/${r.id}/review`);\n  const v = rv.verification;\n  const row = (f) => (v && v.rows || []).find((x) => x.field === f) || {};\n  let why = null;\n  if (!rv.bookDockFileId) why = 'the Book Dock entry is gone';\n  else if (!rv.canFile) why = 'the request has no library to file into';\n  else if (rv.heldOnRequest) why = 'someone asked to review it first';\n  else if (!v) why = 'it was held for a reason other than the import check';\n  else if (NO_AUTO.includes(v.reason)) why = `the import check says ${v.reason.replace('_', ' ')}`;\n  else if (row('title').verdict !== 'match') why = `the title does not match (\"${row('title').imported || '?'}\")`;\n  else if (row('authors').verdict === 'mismatch') why = `the author does not match (\"${row('authors').imported || '?'}\")`;\n  if (why) {\n    held.push(`${label}: ${why}`);\n    await tell(r, `held:${why}`, 'Book import needs a look',\n      [label, `Kept in \"needs review\": ${why}.`, `Score ${v ? v.score : '-'} of ${v ? v.threshold : '-'}.`, ui], 5);\n    continue;\n  }\n  await bo('POST', `admin/book-requests/${r.id}/force-file`, {});\n  state.told[r.id] = 'filed';\n  filed.push(`${label}: score ${v.score}, title match`);\n}\n\nfor (const r of await list('importing')) {\n  const hours = (Date.now() - Date.parse(r.updatedAt || r.createdAt)) / 36e5;\n  if (hours < STUCK_HOURS) continue;\n  await tell(r, 'stuck', 'Book import stuck',\n    [`${r.title} (${r.mediaKind}, #${r.id}) has been importing for ${Math.floor(hours)} hours.`,\n     'Look at the Book Dock and at BookOrbit Jobs.', ui], 5);\n}\n\nif (filed.length) await notify(`Filed ${filed.length} held import${filed.length === 1 ? '' : 's'}`, filed, 2);\nreturn [{ json: { filed, held } }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Every 15 minutes": {
+      "main": [
+        [
+          {
+            "node": "File held imports",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
+    "errorWorkflow": "nfErrorAlert0001"
+  },
+  "pinData": {},
+  "tags": []
+}

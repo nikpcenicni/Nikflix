@@ -357,6 +357,30 @@ day's counts: requested, added to a book, not found, titles cleaned.
 
 To stop it, deactivate the workflow in n8n, or set `PER_DAY` to `0`.
 
+### Held imports
+
+BookOrbit checks each finished request download against the request
+(title, author, ISBN, year) before it files it from the Book Dock. Below
+the import-check threshold (70) it holds the import: the request waits in
+*needs review* until an admin files it (*File anyway*) or discards it.
+
+The n8n workflow **Books: file held imports**
+(`scripts/n8n/build_workflows.py`) runs every 15 minutes. For every held
+request (all users, e-books and audiobooks), it reads the review
+(`GET /admin/book-requests/<id>/review`) and files the import
+(`POST /admin/book-requests/<id>/force-file`) when all of these are true:
+
+- the title matches, and the author does not contradict it;
+- the hold is not an *author mismatch* or *edition mismatch*;
+- nobody asked to review the import first, and the request has a library.
+
+Everything else stays held, and the workflow sends one Gotify push (lab
+application *Media*) with the reason: open **Requests**, filter *Needs
+review*. It also sends one push for a request that has been *importing*
+for more than 2 hours (BookOrbit retries stalled downloads and imports
+itself; the push is for the ones it does not get out of). Each automatic
+filing sends a push too.
+
 ### Audiobook chapters
 
 The n8n workflow **Books: audiobook chapters**
