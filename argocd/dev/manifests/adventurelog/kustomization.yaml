@@ -1,0 +1,11 @@
+# AdventureLog - travel log and trip planner. See deployment.yaml and
+# docs/services/adventurelog.md. ../../apps/adventurelog.yaml deploys this.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: adventurelog
+resources:
+  - postgres.yaml
+  - pvc.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml

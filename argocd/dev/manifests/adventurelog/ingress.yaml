@@ -1,0 +1,32 @@
+# adventure.nikflix.ca - public, through Nginx Proxy Manager, the same path
+# as the other public names (../ingress-apps/public-nikflix-ca.yaml): NPM
+# terminates TLS, so this Ingress listens only on `web` and has no tls
+# section. One name for everything: the image's nginx sends /accounts
+# (the OIDC callback), /admin and /media to Django, the rest to the
+# frontend.
+#
+# Outside this repo (by hand), as for the other public names: a Cloudflare
+# CNAME adventure -> nikflix.ca (DNS only), an NPM proxy host for
+# adventure.nikflix.ca -> http://192.168.10.240:80 (WebSockets on, Force
+# SSL, HSTS, Let's Encrypt), and a Pi-hole local record -> 192.168.60.20.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: adventurelog-public
+  labels:
+    app.kubernetes.io/name: adventurelog
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: adventure.nikflix.ca
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: adventurelog
+                port:
+                  name: http

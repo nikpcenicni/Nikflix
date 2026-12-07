@@ -116,3 +116,51 @@ spec:
                 name: rewindarr
                 port:
                   number: 8383
+---
+# AdventureLog: the legacy app had two names, the frontend (adventure) and
+# the API (adventure-api, which also served /media and the OIDC callback).
+# The new app serves all of it on adventure.nikflix.ca, so both keep the
+# path. Active only when the NPM hosts adventure.pcenicni.ca (10) and
+# adventure-api.pcenicni.ca (11) point at Traefik.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: legacy-adventure-redirect
+  namespace: adventurelog
+spec:
+  redirectRegex:
+    regex: ^https?://[^/]+(/.*)?$
+    replacement: https://adventure.nikflix.ca${1}
+    permanent: false
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: adventure-pcenicni-ca-redirect
+  namespace: adventurelog
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.middlewares: adventurelog-legacy-adventure-redirect@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: adventure.pcenicni.ca
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: adventurelog
+                port:
+                  number: 80
+    - host: adventure-api.pcenicni.ca
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: adventurelog
+                port:
+                  number: 80

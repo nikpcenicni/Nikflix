@@ -1,0 +1,99 @@
+# adventurelog namespace - AdventureLog. Deny by default, then allow:
+#   in:  Traefik (adventure.nikflix.ca) to AdventureLog (80);
+#        AdventureLog to PostgreSQL (5432)
+#   out: Nginx Proxy Manager (auth.nikflix.ca for OIDC; CoreDNS sends the
+#        name to 192.168.60.20), HTTPS on the internet (world data,
+#        geocoding, Wikipedia, map tiles for PDF exports), PostgreSQL in
+#        the namespace
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: adventurelog
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns-egress
+  namespace: adventurelog
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - {port: 53, protocol: UDP}
+        - {port: 53, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-adventurelog-ingress
+  namespace: adventurelog
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: adventurelog
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+      ports:
+        - {port: 80, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-postgres-ingress
+  namespace: adventurelog
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: adventurelog-postgres
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: adventurelog
+      ports:
+        - {port: 5432, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-adventurelog-egress
+  namespace: adventurelog
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: adventurelog
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: adventurelog-postgres
+      ports:
+        - {port: 5432, protocol: TCP}
+    # auth.nikflix.ca: OIDC discovery, token exchange and JWKS.
+    - to:
+        - ipBlock:
+            cidr: 192.168.60.20/32
+      ports:
+        - {port: 443, protocol: TCP}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+      ports:
+        - {port: 443, protocol: TCP}
