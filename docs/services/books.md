@@ -328,14 +328,21 @@ Popular books are the most likely to have a good audiobook release. On
 **Titles.** Before it files a book, the workflow cleans the book's title
 in BookOrbit and locks the title field, so the search uses a clean title
 and a later refresh or rescan does not bring the old one back. The rules
-(`cleanTitle`): remove `[Series 01] •` prefixes, `01.` numbering,
+(`cleanTitle`): remove `[Series 01] •` prefixes, `Series 03 -`
+prefixes (the book's series name, a number and a dash), `01.` numbering,
 `(2020)` years, edition notes such as `(Enhanced Edition)` or
 `(Library)`, and `by Author (date) Paperback` tails; an empty title comes
-from the folder name. On 2026-12-07 the same rules cleaned 8 titles by
+from the folder name. Junk author values that some imports left
+(`authors_sort`, `Unknown`) are left out of the request. On 2026-12-07
+the same rules cleaned 8 titles by
 hand (for example *The Fighter by Craig Davidson (5-Jan-2012) Paperback*
 → *The Fighter*). BookOrbit's own metadata refresh was not used for
 this: it kept the junk titles (the providers return them) and matched
-*Zodiac Academy 6* and *9* to the Spanish edition of book 1.
+*Zodiac Academy 6* and *9* to the Spanish edition of book 1. Two Harry
+Potter books (*Prisoner of Azkaban*, *Order of the Phoenix*) had the
+title `Harry Potter 03 - ...` and the author `authors_sort`, so no
+indexer matched them; their title and author were set by hand
+(author *J.K. Rowling*) and locked.
 
 **No match.** When no release scores 50 or more, BookOrbit puts the
 request back to *approved* with the reason (for example *No release
