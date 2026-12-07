@@ -30,6 +30,7 @@ configMapGenerator:
       - workflows/books-find-audiobooks.json
       - workflows/media-qbittorrent-queue-order.json
       - workflows/books-file-held-imports.json
+      - workflows/games-approve-shop-requests.json
 generatorOptions:
   labels:
     app.kubernetes.io/name: n8n
