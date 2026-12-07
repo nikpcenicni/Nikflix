@@ -285,7 +285,8 @@ database, not in git; set 2026-12-07):
 
 | Setting | Value |
 |---|---|
-| Indexer manager | `Prowlarr`, type Prowlarr, URL `http://prowlarr.media.svc.cluster.local:9696`, Prowlarr API key (Prowlarr **Settings → General**), *Allow private addresses* on, sync new indexers on. It syncs all 13 Prowlarr indexers; the anime and movie ones (Shana Project, SubsPlease, YTS) have no book categories, so BookOrbit does not search them |
+| Indexer manager | `Prowlarr`, type Prowlarr, URL `http://prowlarr.media.svc.cluster.local:9696`, Prowlarr API key (Prowlarr **Settings → General**), *Allow private addresses* on, sync new indexers on. It syncs all 13 Prowlarr indexers. **Disabled for book requests** (2026-12-07): YTS, Bangumi Moe, SubsPlease and Shana Project (movie and anime sites; YTS returned the *Harry Potter* film, which outscored the audiobooks). Sonarr and Radarr still use them in Prowlarr |
+| Automation | Auto-grab on, **minimum release score 50** (BookOrbit's lowest; was 80), 3 attempts, import check on (threshold 70). Audiobook torrent and NZB names seldom say the format or the author, so real audiobooks score about 45–60: at 80 none was grabbed. A wrong grab that the import check catches stops at *needs review* |
 | Download client `SABnzbd` | Priority 1, URL `http://sabnzbd.media.svc.cluster.local:8080`, password = SABnzbd API key (SABnzbd **Config → General**), path mapping `/data/usenet` → `/usenet`, hardlinks off, remove completed downloads on |
 | Download client `qBittorrent` | Priority 2, URL `http://qbittorrent.media.svc.cluster.local:8080`, no username or password (qBittorrent accepts the pod network without a login), path mapping `/data/torrents` → `/torrents`, hardlinks off, remove completed downloads off (BookOrbit does not allow it for torrents) |
 | Categories (both clients) | e-book `books`, audiobook `audiobooks`, comic archive `comics`. SABnzbd has a category with the same name and folder for each. qBittorrent makes a category the first time it is used |
@@ -307,7 +308,7 @@ request for each book in the `Books` library that has an e-book file but
 no audio. Each request is aimed at that book (`targetBookId`), so the
 audio is added to the same book and read, listen and read-along share
 one position. BookOrbit searches Prowlarr (Usenet and torrent), grabs
-the best release that scores 80 or more, downloads it to the NAS and
+the best release that scores 50 or more, downloads it to the NAS and
 imports it. *Books: audiobook chapters* (below) then checks the
 chapters.
 
@@ -336,9 +337,9 @@ hand (for example *The Fighter by Craig Davidson (5-Jan-2012) Paperback*
 this: it kept the junk titles (the providers return them) and matched
 *Zodiac Academy 6* and *9* to the Spanish edition of book 1.
 
-**No match.** When no release scores 80 or more, BookOrbit puts the
+**No match.** When no release scores 50 or more, BookOrbit puts the
 request back to *approved* with the reason (for example *No release
-scored 80 or better*) and asks an admin to pick a release by hand
+scored 50 or better*) and asks an admin to pick a release by hand
 (**Requests**, filter *Audiobook*). The workflow keeps the request as it
 is, does not count it as active, does not file that book again, and
 moves on to the next book.

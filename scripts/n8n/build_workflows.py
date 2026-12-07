@@ -1593,7 +1593,7 @@ FIND_AUDIOBOOKS_JS = r"""
 // For each book in BookOrbit's "Books" library that has an e-book but no
 // audio, files a BookOrbit audiobook request aimed at that book
 // (targetBookId). BookOrbit searches Prowlarr (Usenet and torrent), grabs
-// the best release (score 80 or more), downloads it to the NAS and adds
+// the best release (score 50 or more), downloads it to the NAS and adds
 // the audio to the same book, so read, listen and read-along share one
 // position. "Books: audiobook chapters" then checks the chapters.
 // Order: popular books first, by Goodreads rating count (TIERS), newest
