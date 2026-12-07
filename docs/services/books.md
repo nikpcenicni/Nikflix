@@ -42,8 +42,30 @@ flowchart LR
   (`docs/STORAGE.md`). The legacy app used the same writable NFS library
   without problems. If imports start to fail with NFS errors (for
   example `ESTALE`, error -116), look at the NAS export first.
-- **App data:** `/data` (covers, thumbnails) on a 5 Gi `local-path`
-  volume. PostgreSQL has its own 5 Gi volume.
+- **App data:** `/data` (covers, thumbnails, caches, plugins) on a
+  5 Gi `local-path` volume. PostgreSQL has its own 5 Gi volume.
+- **Downloads and imports are on the NAS, never on a node.** Each
+  folder under `/data` that holds downloaded or imported files is a NAS
+  folder, `media/bookdrop/bookorbit/<name>`, mounted over its place in
+  the local volume (since 2026-12-07):
+
+  | Path in the pod | Used for |
+  |---|---|
+  | `/data/book-dock` | Book Dock |
+  | `/data/request-downloads` | direct downloads (Anna's Archive, LibGen, Gutenberg, LibriVox) |
+  | `/data/client-downloads` | download-client staging |
+  | `/data/request-uploads` | files uploaded to fulfil a request |
+  | `/data/upload-sessions` | uploads in progress |
+  | `/data/tmp` | release extraction (zip, rar) during import |
+
+  BookOrbit has no setting for these paths (only the dock has one,
+  `BOOK_DOCK_PATH`), so they are mounts. Upstream prefers local disk for
+  them; we use NFS on purpose. The subfolders must exist on the NAS
+  before the pod starts: kubelet cannot make them (root squash).
+  `/tmp` is still the node's disk, for short-lived files only (reader
+  and Kobo conversions, browser uploads while they arrive).
+  `media/bookdrop` itself also holds four EPUBs and covers from the
+  legacy app's Book Dock. BookOrbit does not read them.
 - **Secrets:** `argocd/dev/manifests/secrets/bookorbit.yaml`. It holds
   the database password, the JWT secret, the setup token, the keys that
   encrypt credentials in BookOrbit's database, and the OAuth2 client.
@@ -87,8 +109,8 @@ was copied into the cluster:
   (`hashed_user_id`), so they keep their accounts. `admin` has no OIDC
   link.
 - **Not copied:** the Book Dock folder (`/mnt/media/bookdrop` on the
-  legacy VM). In the cluster, the Book Dock is `/data/book-dock` on the
-  app data volume.
+  legacy VM). In the cluster, the Book Dock is `/data/book-dock`, the
+  NAS folder `media/bookdrop/bookorbit/book-dock`.
 
 The legacy container is stopped (restart policy `no`), not deleted. Its
 volumes `bookorbit-data` and `bookorbit-postgres-data` stay on the VM as
@@ -198,9 +220,10 @@ Users request books in BookOrbit. BookOrbit searches its sources
 (**Settings → Requests**), downloads the file itself (no download
 client), and imports it:
 
-1. The file downloads to `/data/request-downloads/<key>/`.
-2. BookOrbit links it into the Book Dock (`/data/book-dock`). Both are
-   on the same volume, so the link is a hardlink.
+1. The file downloads to `/data/request-downloads/<key>/` (on the NAS).
+2. BookOrbit copies it into the Book Dock (`/data/book-dock`, also on
+   the NAS). They are separate mounts, so it copies and does not make a
+   hardlink.
 3. Book Dock auto-finalize (threshold 75, library `books`, folder
    `/books`) copies it into the NAS library.
 

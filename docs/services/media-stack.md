@@ -57,6 +57,7 @@ container mounts the exports it needs under `/data`:
 ├── media/      /export/media    /data/media      library
 │   ├── tv/  movies/  anime/  movies-anime/
 │   ├── music/  books/  bookdrop/  youtube/
+│   │   (bookdrop/bookorbit/: Books download and import staging)
 │   └── comics/  manga/   (Books libraries; audiobooks are in books/)
 ├── torrents/   /export/torrents /data/torrents   qBittorrent
 │   ├── tv/  movies/             (category folders)
