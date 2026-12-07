@@ -56,9 +56,11 @@ container mounts the exports it needs under `/data`:
 /srv/mergerfs/Pool/Data          (container path)
 ├── media/      /export/media    /data/media      library
 │   ├── tv/  movies/  anime/  movies-anime/
-│   └── music/  books/  bookdrop/  youtube/
+│   ├── music/  books/  bookdrop/  youtube/
+│   └── audiobooks/  comics/  manga/   (Books libraries)
 ├── torrents/   /export/torrents /data/torrents   qBittorrent
 │   ├── tv/  movies/             (category folders)
+│   ├── books/  audiobooks/  comics/   (Books requests)
 │   └── incomplete/
 └── usenet/     /export/usenet   /data/usenet     SABnzbd
     ├── incomplete/
@@ -102,7 +104,7 @@ used now. The legacy download clients on `192.168.50.120` are turned off
 |---|---|
 | `usenet/completed/` | Output of the legacy SABnzbd (this stack uses `complete/`) |
 | `usenet/dev/` | Legacy test folder |
-| `torrents/completed/`, `torrents/watch/`, `torrents/books/`, `torrents/music/` | Empty legacy folders |
+| `torrents/completed/`, `torrents/watch/`, `torrents/music/` | Empty legacy folders |
 | `torrents/incomplete/` contents from before 2026-12-05 | Legacy downloads that did not complete |
 | Files in `torrents/tv/` and `torrents/movies/` that are not in qBittorrent | Legacy downloads; no torrent uses them |
 
@@ -121,6 +123,7 @@ downloads:
 | `movies` | Radarr | `/data/torrents/movies` | `complete/movies` |
 | `tv-anime` | Sonarr (anime) | `/data/torrents/tv` | `complete/tv` |
 | `movies-anime` | Radarr (anime) | `/data/torrents/movies` | `complete/movies` |
+| `books`, `audiobooks`, `comics` | Books (BookOrbit) requests | `/data/torrents/<category>` | not used |
 
 The anime categories save into the same folders as the main ones, so the
 folder tree stays the same.
@@ -881,6 +884,10 @@ in this order:
 2. **Prowlarr:** add each Sonarr and Radarr as an application.
    - Sonarr (anime): sync category 5070.
    - Radarr (anime): sync categories 2000 and 5070.
+   - Books (BookOrbit) is not a Prowlarr application: BookOrbit reads
+     the indexers from Prowlarr itself. Put the new Prowlarr API key in
+     BookOrbit (**Settings → Requests**, see
+     [Books: Torrents](books.md#torrents-prowlarr-and-qbittorrent)).
 3. **Profilarr:** connect all four Sonarr and Radarr instances (URLs
    `http://<app>:<port>`), select the quality profiles (see
    [Audio: where the formats live](#audio-where-the-formats-live)), naming and

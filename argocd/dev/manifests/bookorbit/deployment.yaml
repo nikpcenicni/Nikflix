@@ -14,6 +14,20 @@
 # inotify, which does not see files that other hosts put on the NAS, so
 # the library also has a scheduled scan.
 #
+# More libraries, each its own NAS folder under media/, mounted READ-WRITE
+# the same way (file writes and renames off, scheduled scan):
+#   /audiobooks  media/audiobooks  library "Audiobooks" (Folder as Book)
+#   /comics      media/comics      library "Comics" (Series folders)
+#   /manga       media/manga       library "Manga" (Series folders)
+# The libraries themselves are rows in BookOrbit's database, made in its
+# UI - see docs/services/books.md.
+#
+# Torrents: book requests can also go through Prowlarr and qBittorrent (in
+# the media namespace). qBittorrent saves to /data/torrents/<category> on
+# the NAS torrents share. BookOrbit reads the finished download from the
+# same share, mounted READ-ONLY at /torrents (download-client path mapping
+# /data/torrents -> /torrents), and copies it into the Book Dock.
+#
 # Runs as the NAS media account (UID 1004, GID 100), like the media stack.
 # The image's entrypoint drops from root with su-exec only when it starts
 # as root; started as a non-root user it checks that /data is writable,
@@ -71,9 +85,13 @@ spec:
             # refuses an issuer on a private address unless this is on.
             - name: OIDC_ALLOW_LOCAL_ISSUERS
               value: "true"
-            # The library folder picker starts at /books.
+            # BookOrbit refuses library folders and files outside this
+            # root. The libraries are separate mounts (/books, /audiobooks,
+            # /comics, /manga), so the root is the container's /. Moving
+            # them all under one folder would change the paths that
+            # BookOrbit stored for every existing book.
             - name: LIBRARY_BROWSE_ROOT
-              value: /books
+              value: /
             - name: POSTGRES_HOST
               value: bookorbit-postgres
             - name: POSTGRES_PORT
@@ -108,6 +126,15 @@ spec:
               mountPath: /data
             - name: books
               mountPath: /books
+            - name: audiobooks
+              mountPath: /audiobooks
+            - name: comics
+              mountPath: /comics
+            - name: manga
+              mountPath: /manga
+            - name: torrents
+              mountPath: /torrents
+              readOnly: true
             - name: tmp
               mountPath: /tmp
           # The first start runs every database migration.
@@ -147,5 +174,25 @@ spec:
           nfs:
             server: 192.168.50.105
             path: /export/media/books
+        - name: audiobooks
+          nfs:
+            server: 192.168.50.105
+            path: /export/media/audiobooks
+        - name: comics
+          nfs:
+            server: 192.168.50.105
+            path: /export/media/comics
+        - name: manga
+          nfs:
+            server: 192.168.50.105
+            path: /export/media/manga
+        # qBittorrent's downloads (see the header). Read-only: BookOrbit
+        # only copies from here; qBittorrent removes the torrent and its
+        # files after the import.
+        - name: torrents
+          nfs:
+            server: 192.168.50.105
+            path: /export/torrents
+            readOnly: true
         - name: tmp
           emptyDir: {}

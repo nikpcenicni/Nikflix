@@ -210,6 +210,36 @@ spec:
         - port: 8080
           protocol: TCP
 ---
+# Books (BookOrbit, bookorbit namespace) book requests: it searches
+# through Prowlarr and sends torrents to qBittorrent. qBittorrent accepts
+# the pod network without a login (AuthSubnetWhitelist 10.244.0.0/16).
+# The other side is allow-bookorbit-media-egress in bookorbit.yaml.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-bookorbit-requests
+  namespace: media
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [prowlarr, qbittorrent]
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: bookorbit
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: bookorbit
+      ports:
+        - port: 9696
+          protocol: TCP
+        - port: 8080
+          protocol: TCP
+---
 # Jellyfin Live TV on the Mac mini reads Dispatcharr's tuner and guide
 # through the `tuner` LoadBalancer Service (192.168.10.241:9191,
 # externalTrafficPolicy Local, so the source IP is the Mac mini's).
