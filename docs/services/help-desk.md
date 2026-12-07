@@ -86,13 +86,13 @@ The knowledge base holds every guide for users. Rules:
 | Getting started | Changing or resetting your password | Change, forgotten password, when an admin must help |
 | Getting started | Getting notifications on your phone | Gotify set-up page, Gotify and iGotify apps, test |
 | Watching with Jellyfin | Watching on Nikflix (Jellyfin) | Web and apps, old address, audio, subtitles, anime |
+| Watching with Jellyfin | Requesting a show or movie | Seerr, approval, language rules, problems with a title |
 | Watching with Jellyfin | Recommended Jellyfin apps | Apps for each device |
 | Watching with Jellyfin | Your watch stats and Rewind | `rewind.nikflix.ca`, sign-in, sharing |
 | Reading books | Reading books and listening to audiobooks | Books (`books.nikflix.ca`): sign-in, moved accounts from the old address, BookOrbit app, Kobo, KOReader, OPDS, Send to Kindle, missing books; links to the two articles below |
 | Reading books | Requesting a book | *Requests* in Books (every account), what each status means, failed or wrong book |
 | Reading books | Recommended e-reader set-up: KOReader with ZenOS, ZenPM and BookOrbit | Install KOReader (Kobo: see the next article), ZenOS, ZenPM; the *Books* download and home folder; the KOReader login in Books; the BookOrbit plugin from ZenPM (or the preconfigured USB download) |
 | Reading books | Setting up a Kobo for KOReader (KoboPatch Web UI) | `kp.nicoverbruggen.be` for software 4.x, the beta `kp-dev.nicoverbruggen.be` for software 6 (5.x not supported), every option (NickelModManager on for software 6) and its setting (KOReader on, Sideload Mode only without a Kobo account), new Kobo, moving from an old Kobo (copy *Books* and KOReader statistics, not `.kobo`), folder layout, the Bluetooth/NickelMenu problem |
-| Requesting shows and movies | Requesting a show or movie | Seerr, approval, language rules, problems with a title |
 | Getting help | Getting help: opening a ticket | *What do you need?*, check the status page first, what to include, no sign-in |
 | Getting help | Is Nikflix down? Checking the status page | `status.nikflix.ca`: what green and red mean, when to open a ticket |
 | Getting help | Account requests: app access, sign-in help and changes | The *Access to an app*, *Sign-in help* and *Change or close an account* requests |
@@ -107,8 +107,9 @@ The table above is in the order that users see.
 
 - **Categories:** the knowledge base home (`/help`) shows the *pinned*
   categories in *pinned order*: 1 Getting started, 2 Watching with
-  Jellyfin, 3 Requesting shows and movies, 4 Reading books, 5 Getting
-  help. A category that is not pinned is not on the home page. *All
+  Jellyfin, 3 Reading books, 4 Getting help. (The category *Requesting
+  shows and movies* was merged into *Watching with Jellyfin* on
+  2026-12-07, and deleted.) A category that is not pinned is not on the home page. *All
   categories* (`/help/categories`) is always in alphabetical order.
   *General* is not pinned.
 - **Articles:** in a category, the article with the highest *weight*
