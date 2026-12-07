@@ -148,6 +148,9 @@ configMaps:
           Travel:
             style: row
             columns: 3
+          Games:
+            style: row
+            columns: 3
           Account and help:
             style: row
             columns: 4
@@ -175,6 +178,11 @@ configMaps:
                 icon: mdi-map-marker-path
                 href: https://adventure.nikflix.ca
                 description: Log your trips and plan new ones
+        - Games:
+            - Switch shop:
+                icon: mdi-nintendo-switch
+                href: https://shop.nikflix.ca
+                description: Switch games for CyberFoil (own shop account)
         - Account and help:
             - Nikflix account:
                 icon: authentik.png

@@ -4,7 +4,7 @@
 <code>shop.nikflix.ca</code> for Tinfoil and CyberFoil, where its data is
 on the NAS, and the data that came from the legacy app. For admins.</p>
 
-Users' guide (Help Desk knowledge base, signed-in users only): *Installing Switch games from the shop with CyberFoil* (category *Games*).
+Users' guide (Help Desk knowledge base, signed-in users only): *Installing Switch games from the shop with CyberFoil* (category *Games*). The dashboard (`dash.nikflix.ca`) has a Switch shop tile in the group *Games*.
 
 ## Architecture
 
