@@ -95,8 +95,8 @@ qBittorrent queue (**Options → BitTorrent → Torrent Queueing**; in its
 
 | Setting | Value |
 |---|---|
-| Maximum active downloads | 8 (was 3) |
-| Maximum active torrents | 12 (was 5) |
+| Maximum active downloads | 25 (was 3) |
+| Maximum active torrents | 30 (was 5) |
 | Do not count slow torrents in these limits | On: a torrent under 2 KiB/s for 60 seconds gives its slot to the next one in the queue |
 
 With 3 slots and slow torrents counted, one stalled torrent held a slot
