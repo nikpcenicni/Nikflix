@@ -87,7 +87,7 @@ spec:
             capabilities:
               drop: ["ALL"]
         - name: settings
-          image: docker.io/library/postgres:17.7-alpine
+          image: docker.io/library/postgres:17.12-alpine
           command:
             - /bin/sh
             - -c
