@@ -59,10 +59,13 @@ policyReportsCleanup:
     tag: '1.35.9'
 
 # The CRDs of the CEL policy types (policies.kyverno.io, from the
-# kyverno-api sub-chart) render with `labels: {}` by default. ArgoCD then
-# applies them without its tracking label and shows them OutOfSync forever.
-# Any real label fixes it.
+# kyverno-api sub-chart) render with `labels: {}` and `annotations: {}` by
+# default. With server-side apply, ArgoCD then applies them without its
+# tracking annotation (argocd.argoproj.io/tracking-id) and shows them
+# OutOfSync forever. Any real annotation fixes it.
 kyverno-api:
   labels:
     app.kubernetes.io/part-of: kyverno
     app.kubernetes.io/component: crds
+  annotations:
+    nikflix.dev/source: kyverno-chart
