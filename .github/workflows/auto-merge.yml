@@ -43,6 +43,7 @@ jobs:
       PR: ${{ github.event.pull_request.number }}
       REPO: ${{ github.repository }}
       SHA: ${{ github.event.pull_request.head.sha }}
+      BRANCH: ${{ github.event.pull_request.head.ref }}
       # Checks that run on every PR. Keep in sync with the ruleset on main.
       REQUIRED: TruffleHog secrets scan|Trivy manifest misconfiguration scan
     steps:
@@ -73,6 +74,11 @@ jobs:
 
       - name: Squash and merge
         run: gh pr merge "$PR" --squash --match-head-commit "$SHA" --repo "$REPO"
+
+      # The repository's "delete head branch" setting does not act on merges
+      # made with GITHUB_TOKEN, so delete the PR branch here.
+      - name: Delete the PR branch
+        run: gh api -X DELETE "repos/$REPO/git/refs/heads/$BRANCH" || echo "Branch already gone."
 
       - name: Publish docs site if the PR touched it
         # Keep this path list in sync with the push paths in pages.yml.
