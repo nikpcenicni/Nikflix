@@ -6,8 +6,10 @@ namespace: helpdesk
 resources:
   - cronjob.yaml
   - n8n-access.yaml
+# Not named like the CronJob: kustomize would rewrite the CronJob name in
+# n8n-access.yaml's resourceNames to this ConfigMap's hashed name.
 configMapGenerator:
-  - name: helpdesk-directory-sync
+  - name: helpdesk-directory-sync-scripts
     files:
       - sync.py
       - n8n_link.py
