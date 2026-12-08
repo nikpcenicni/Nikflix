@@ -3,5 +3,40 @@
   "extends": [
     "config:recommended",
     "helpers:pinGitHubActionDigests"
+  ],
+  "dependencyDashboard": true,
+  "prHourlyLimit": 2,
+  "prConcurrentLimit": 5,
+  "ignorePaths": [
+    "argocd/*/manifests/argocd/install.yaml"
+  ],
+  "argocd": {
+    "managerFilePatterns": [
+      "/^argocd/[^/]+/apps/.+\\.ya?ml$/"
+    ]
+  },
+  "helm-values": {
+    "managerFilePatterns": [
+      "/^argocd/[^/]+/values/.+\\.ya?ml$/"
+    ]
+  },
+  "kubernetes": {
+    "managerFilePatterns": [
+      "/^argocd/[^/]+/manifests/.+\\.ya?ml$/"
+    ]
+  },
+  "packageRules": [
+    {
+      "description": "Major updates wait for approval on the Dependency Dashboard issue: the auto-merge workflow merges every PR whose checks pass, and the checks do not test the cluster.",
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Platform charts (CNI, ingress, admission, SSO, registry, GitOps) also wait for approval on minor updates.",
+      "matchManagers": ["argocd"],
+      "matchDepNames": ["cilium", "traefik", "kyverno", "authentik", "harbor", "metallb", "cert-manager", "kube-prometheus-stack", "sops-secrets-operator"],
+      "matchUpdateTypes": ["minor"],
+      "dependencyDashboardApproval": true
+    }
   ]
 }
