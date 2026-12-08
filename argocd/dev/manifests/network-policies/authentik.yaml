@@ -1,8 +1,10 @@
 # authentik namespace - identity provider (server, worker, postgresql, redis).
 # All OIDC token exchanges from other apps go through Traefik first
-# (auth.lab.pcenicni.dev → MetalLB VIP → traefik → authentik), so the only
-# ingress source is the traefik namespace. The forward-auth outpost is also
-# deployed in this namespace (authentik-outpost.yaml).
+# (auth.lab.pcenicni.dev → MetalLB VIP → traefik → authentik), so the main
+# ingress source is the traefik namespace. Exception: n8n calls the API
+# direct on port 9000 (allow-n8n-ingress, below), so emailed links use
+# auth.nikflix.ca. The forward-auth outpost is also deployed in this
+# namespace (authentik-outpost.yaml).
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
