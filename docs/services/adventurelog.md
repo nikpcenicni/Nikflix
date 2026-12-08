@@ -74,10 +74,21 @@ The authentik side is the **AdventureLog** application (slug
 `https://adventure.nikflix.ca/accounts/oidc/authentik/login/callback/`
 (strict). No policy binding: every Nikflix user may sign in.
 
-Password login is off for every account, so `/admin` also needs an
-account that signs in through authentik and has `is_superuser`. To
-change the Social application or a user without the admin page, use
-the Django shell in the pod:
+### Admins
+
+AdventureLog admins (`is_superuser` and `is_staff`, so `/admin` works)
+are the members of the authentik group **AdventureLog Admins** (in the
+blueprint; `akadmin` is the member). AdventureLog cannot read groups
+itself, so the CronJob `adventurelog-admin-sync`
+(`argocd/dev/manifests/adventurelog/admin-sync.yaml`) sets the two flags
+every 10 minutes from the `groups` claim that AdventureLog saves at each
+sign-in. A change in the group takes effect after the user's next
+sign-in, plus up to 10 minutes. Accounts that have not signed in since
+the move have no `groups` claim yet; the job leaves them as they are.
+
+Password login is off for every account. To change the Social
+application or a user without the admin page, use the Django shell in
+the pod:
 
 ```sh
 kubectl -n adventurelog exec -it deploy/adventurelog -- sh -c \
@@ -108,17 +119,14 @@ legacy app was the split frontend/backend setup on `192.168.50.140`
   to the cluster authentik with the subject it sends them
   (`hashed_user_id`), so they keep their accounts. Each one matched a
   cluster authentik user by email (five) or username (one).
-- **Accounts with no link:** four accounts had no OIDC link on the
-  legacy app. None of them owns any locations or collections. They
-  cannot sign in now, because password login is off:
-    - `admin` (id 1): the first superuser, from the install.
-    - `AkAdmin` (id 2): the legacy authentik admin account.
-    - `ivpgnvrntx` and `qmmvhvmvjj` (ids 9, 10): spam sign-ups from
-      2026-05-05, made while legacy registration was open (random names,
-      a throwaway email domain). Delete them.
-- **No admin that can sign in:** no account with an OIDC link has
-  `is_superuser`. To use `/admin`, set `is_superuser` and `is_staff` on
-  your own account in the Django shell.
+- **Accounts with no link (deleted):** four accounts had no OIDC link,
+  none of which owned any content: `admin` (the first superuser),
+  `AkAdmin` (the legacy authentik admin), and two spam sign-ups from
+  2026-05-05 (`ivpgnvrntx`, `qmmvhvmvjj`), made while legacy
+  registration was open. They are deleted. 7 users remain, all linked
+  to authentik (checked 2026-12-08).
+- **Admin:** `akadmin` (the same person as the legacy `AkAdmin`), admin
+  through the group in [Admins](#admins).
 - **Changed from the legacy app:** registration was open
   (`DISABLE_REGISTRATION=False`) on the legacy app. It is closed now.
 
