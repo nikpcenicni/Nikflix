@@ -1,5 +1,56 @@
 # metallb - values for the metallb Helm chart. See ../apps/metallb.yaml.
-# No overrides - the by-hand `helm install` used chart defaults (`helm get
+# Only memory requests and limits are set (below). Before that, no
+# overrides - the by-hand `helm install` used chart defaults (`helm get
 # values metallb -n metallb-system` returns null). Kept as an explicit,
 # empty values file to match this repo's convention of every Helm-chart
 # Application having a values file.
+
+# Memory requests and limits for the require-resource-limits Kyverno policy.
+# Sized from the 7-day peak working set (2026-12-07): request about the
+# peak, limit about twice it.
+# Peaks: controller 129Mi, speaker 75Mi, frr-k8s controller 56Mi (the
+# status cleaner uses the same setting, 27Mi), frr 43Mi, reloader 7Mi,
+# frr-metrics 29Mi, frr-status 29Mi.
+controller:
+  resources:
+    requests:
+      memory: 144Mi
+    limits:
+      memory: 320Mi
+speaker:
+  resources:
+    requests:
+      memory: 96Mi
+    limits:
+      memory: 256Mi
+frr-k8s:
+  frrk8s:
+    resources:
+      requests:
+        memory: 64Mi
+      limits:
+        memory: 192Mi
+    frr:
+      resources:
+        requests:
+          memory: 64Mi
+        limits:
+          memory: 192Mi
+    reloader:
+      resources:
+        requests:
+          memory: 16Mi
+        limits:
+          memory: 64Mi
+    frrMetrics:
+      resources:
+        requests:
+          memory: 32Mi
+        limits:
+          memory: 96Mi
+    frrStatus:
+      resources:
+        requests:
+          memory: 32Mi
+        limits:
+          memory: 96Mi

@@ -70,3 +70,14 @@ monitoring:
 
 test:
   enabled: false
+
+# Memory requests and limits for the require-resource-limits Kyverno policy.
+# Sized from the 7-day peak working set (2026-12-07): request about the
+# peak, limit about twice it.
+# The rules sidecar (loki-sc-rules) peaked at 89Mi.
+sidecar:
+  resources:
+    requests:
+      memory: 96Mi
+    limits:
+      memory: 256Mi

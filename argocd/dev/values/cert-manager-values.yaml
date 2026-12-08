@@ -4,3 +4,25 @@
 # cert-manager`.
 crds:
   enabled: true
+
+# Memory requests and limits for the require-resource-limits Kyverno policy.
+# Sized from the 7-day peak working set (2026-12-07): request about the
+# peak, limit about twice it.
+# Peaks: controller 94Mi, cainjector 80Mi, webhook 59Mi.
+resources:
+  requests:
+    memory: 112Mi
+  limits:
+    memory: 256Mi
+cainjector:
+  resources:
+    requests:
+      memory: 96Mi
+    limits:
+      memory: 192Mi
+webhook:
+  resources:
+    requests:
+      memory: 64Mi
+    limits:
+      memory: 128Mi

@@ -71,3 +71,15 @@ controller:
   tolerations:
     - key: node-role.kubernetes.io/control-plane
       effect: NoSchedule
+
+# Memory limit for the require-resource-limits Kyverno policy. The
+# config-reloader sidecar peaked at 36Mi (7 days to 2026-12-07); the
+# request is the chart default.
+configReloader:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 50Mi
+    limits:
+      memory: 128Mi
+

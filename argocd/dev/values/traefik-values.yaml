@@ -44,3 +44,14 @@ ports:
       default: true
     exposedPort: 22
     protocol: TCP
+
+# Memory requests and limits for the require-resource-limits Kyverno policy.
+# Sized from the 7-day peak working set (2026-12-07): request about the
+# peak, limit about twice it.
+# Peak 285Mi. Every ingress request goes through Traefik, so the limit
+# has more room than twice the peak.
+resources:
+  requests:
+    memory: 320Mi
+  limits:
+    memory: 768Mi

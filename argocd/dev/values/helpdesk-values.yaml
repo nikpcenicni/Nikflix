@@ -125,10 +125,22 @@ mariadb-sts:
     limits:
       memory: 1Gi
 
+# Memory limits for the require-resource-limits Kyverno policy. Peaks
+# (7 days to 2026-12-07): cache 12Mi, queue 9Mi.
 valkey-cache:
   enabled: true
+  resources:
+    requests:
+      memory: 32Mi
+    limits:
+      memory: 128Mi
 valkey-queue:
   enabled: true
+  resources:
+    requests:
+      memory: 32Mi
+    limits:
+      memory: 128Mi
 
 # Frappe's shared "sites" directory. The chart expects ReadWriteMany; this
 # cluster only has local-path (node-local, ReadWriteOnce). That still works
