@@ -8,7 +8,7 @@
 |---|---|---|
 | Proxmox security updates | Automatic, daily | `unattended-upgrades` (installed by Ansible) |
 | Proxmox full upgrade | Monthly | [Patch Proxmox](#patch-proxmox) |
-| Charts, images, Terraform providers, Actions | As PRs arrive | Renovate opens a PR. The auto-merge workflow merges it at once, without waiting for CI |
+| Charts, images, Terraform providers, Actions | As PRs arrive | Renovate opens a PR. The auto-merge workflow merges it after its checks pass |
 | Talos and Kubernetes | Each Talos minor release | [Upgrade Talos](../tutorials/upgrade-talos.md) |
 | Check ArgoCD and certificates | Weekly | [Quick health check](index.md#quick-health-check) |
 | App data backup to the NAS | Weekly | Each app's own backup/export |
@@ -29,15 +29,36 @@ the cluster runs on the other two nodes for a short time.
 ## Renovate and auto-merge
 
 - Renovate opens a PR for each update (`renovate.json`).
-- `.github/workflows/auto-merge.yml` squash-merges every PR as soon as
-  the workflow runs.
+- `.github/workflows/auto-merge.yml` waits until every other check on
+  the PR's last commit is complete, then squash-merges that commit. If a
+  check fails, the PR stays open. Drafts and PRs from forks are not
+  merged.
 - ArgoCD then syncs the change.
 
-!!! warning "Auto-merge does not wait for checks"
-    The merge job does not depend on the security scan or docs build. A
-    bad chart bump reaches the cluster within minutes. If an app breaks
-    after a Renovate merge, revert the commit on `main`. ArgoCD rolls
-    back on its own.
+The checks are the TruffleHog and Trivy scans (on every PR) and the docs
+build (only when docs-site paths change). They do not test the cluster:
+a bad chart bump can still pass them. If an app breaks after a Renovate
+merge, revert the commit on `main`. ArgoCD rolls back on its own.
+
+!!! note "A check failed"
+    Push a fix to the PR branch: the auto-merge job starts again. Or
+    re-run the failed check, then re-run the **Auto-merge** workflow on
+    the PR.
+
+### Branch rules
+
+The ruleset **Protect main** applies to `main`:
+
+| Rule | Effect |
+|---|---|
+| Pull request required | No direct pushes. Every change goes through a PR. No approval needed |
+| Required checks | `TruffleHog secrets scan` and `Trivy manifest misconfiguration scan` must pass. Keep this list and `REQUIRED` in `auto-merge.yml` the same |
+| Squash only, linear history | One commit on `main` per PR |
+| No force push, no deletion | `main` history cannot be rewritten |
+| Bypass | Repository admins, through a PR only (merge with failing checks in an emergency). Not for direct pushes |
+
+The repository also allows only squash merges and deletes the PR branch
+after the merge. Change the ruleset in **Settings > Rules > Rulesets**.
 
 !!! note "Docs deploys after auto-merge"
     Merges done by the workflow's `GITHUB_TOKEN` do not trigger other

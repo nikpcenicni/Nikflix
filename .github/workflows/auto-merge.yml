@@ -1,5 +1,18 @@
 name: Auto-merge
 
+# Squash-merges a PR after every other check on its head commit has passed.
+#
+# The ruleset on main (see docs/operations/maintenance.md, "Branch rules")
+# also requires the two security scan checks, so GitHub refuses the merge
+# even if this workflow is wrong. This job additionally waits for checks
+# that are not required because they do not run on every PR (the docs
+# build only runs when docs paths change).
+#
+# A new push to the PR cancels the waiting job and starts a new one, and
+# the merge names the exact commit that was checked (--match-head-commit).
+# If a check fails, fix it and push, or re-run the failed check and then
+# this workflow.
+
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -7,26 +20,65 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  checks: read
   # Needed to dispatch pages.yml: a merge made with GITHUB_TOKEN does not
   # fire the push event that would normally deploy the docs site.
   actions: write
 
+concurrency:
+  group: auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   merge:
+    name: Auto-merge
+    # Never for drafts, and never for PRs from forks.
+    if: >-
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       PR: ${{ github.event.pull_request.number }}
       REPO: ${{ github.repository }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+      # Checks that run on every PR. Keep in sync with the ruleset on main.
+      REQUIRED: TruffleHog secrets scan|Trivy manifest misconfiguration scan
     steps:
+      - name: Wait for the other checks
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 120); do
+            runs=$(gh api "repos/$REPO/commits/$SHA/check-runs?per_page=100" \
+              --jq '[.check_runs[] | select(.name != "Auto-merge") | {name, status, conclusion}]')
+            missing=$(jq -r --arg req "$REQUIRED" \
+              '[.[].name] as $have | [$req | split("|")[] | select(. as $n | $have | index($n) | not)] | join(", ")' <<<"$runs")
+            pending=$(jq '[.[] | select(.status != "completed")] | length' <<<"$runs")
+            if [ -z "$missing" ] && [ "$pending" -eq 0 ]; then
+              failed=$(jq -r '[.[] | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral") | "\(.name) (\(.conclusion))"] | join(", ")' <<<"$runs")
+              if [ -n "$failed" ]; then
+                echo "::error::Checks did not pass: $failed"
+                exit 1
+              fi
+              echo "All checks passed:"
+              jq -r '.[] | "  \(.name)"' <<<"$runs"
+              exit 0
+            fi
+            echo "Waiting (pending: $pending${missing:+, not started: $missing})"
+            sleep 20
+          done
+          echo "::error::Timed out waiting for checks"
+          exit 1
+
       - name: Squash and merge
-        run: gh pr merge "$PR" --squash --repo "$REPO"
+        run: gh pr merge "$PR" --squash --match-head-commit "$SHA" --repo "$REPO"
 
       - name: Publish docs site if the PR touched it
         # Keep this path list in sync with the push paths in pages.yml.
         run: |
           if gh pr diff "$PR" --repo "$REPO" --name-only \
-            | grep -qE '^(docs/|mkdocs\.yml$|scripts/gen_stack\.py$|argocd/|ansible/inventory/|development/|\.github/workflows/pages\.yml$)'; then
+            | grep -qE '^(docs/|mkdocs\.yml$|scripts/gen_stack\.py$|scripts/mkdocs_hooks\.py$|argocd/|ansible/inventory/|development/|\.github/workflows/pages\.yml$)'; then
             gh workflow run pages.yml --repo "$REPO" --ref main
             echo "Dispatched pages.yml on main."
           else
