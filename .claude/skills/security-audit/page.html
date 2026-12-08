@@ -1,0 +1,200 @@
+<title>Nikflix security audit</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=Public+Sans:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* LAYOUT: an audit ledger. Verdict and severity strip on top, "fix first" next, then the filterable
+   register of findings with a severity stripe on each row, then coverage (what was and was not checked). */
+:root{
+  --bg:#eef2f1; --card:#fbfcfc; --ink:#14201e; --soft:#56635f; --rule:#d3dbd8; --accent:#1f6f66;
+  --crit:#a3122a; --high:#c8471a; --med:#b98200; --low:#4d6f86; --info:#8a9693;
+  --display:"Archivo",system-ui,sans-serif; --body:"Public Sans",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1716; --card:#16201f; --ink:#e6eeec; --soft:#9aa8a4; --rule:#2a3836; --accent:#5cc2b5;
+  --crit:#ff5d73; --high:#ff8a4c; --med:#e6b43c; --low:#86aac2; --info:#7d8a87; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1716; --card:#16201f; --ink:#e6eeec; --soft:#9aa8a4; --rule:#2a3836; --accent:#5cc2b5;
+  --crit:#ff5d73; --high:#ff8a4c; --med:#e6b43c; --low:#86aac2; --info:#7d8a87; color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 var(--body);margin:0;overflow-x:clip}
+.band{padding-block:clamp(20px,4vw,44px);padding-left:max(16px,5vw,env(safe-area-inset-left,0px));padding-right:max(16px,5vw,env(safe-area-inset-right,0px))}
+.wrap{max-width:1120px;margin:0 auto;display:grid;gap:18px}
+h1,h2{font-family:var(--display);font-weight:800;letter-spacing:-.015em;text-wrap:balance;margin:0}
+h1{font-size:clamp(28px,4.6vw,44px);line-height:1.05}
+h2{font-size:clamp(20px,2.6vw,26px)}
+.eyebrow{font:600 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.lede{color:var(--soft);max-width:70ch;margin:0}
+.headline{font-size:clamp(17px,2vw,20px);max-width:68ch;margin:0}
+code,.mono{font-family:var(--mono);font-size:.88em}
+code{background:color-mix(in srgb,var(--rule) 55%,transparent);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+.tally{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.5em,1fr));gap:10px}
+.tally div{border-top:4px solid var(--c);padding-top:8px}
+.tally b{display:block;font:800 clamp(26px,3.6vw,34px)/1.1 var(--display);font-variant-numeric:tabular-nums}
+.tally span{color:var(--soft);font-size:14px}
+.strip{display:flex;height:14px;border-radius:3px;overflow:hidden;gap:2px;background:var(--rule)}
+.strip i{display:block;background:var(--c)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--soft);font-size:14px}
+.top{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.top li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:baseline;background:var(--card);border:1px solid var(--rule);border-left:5px solid var(--c);border-radius:4px;padding:10px 14px}
+.top li small{grid-column:2;color:var(--soft)}
+.tools{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:12px;border-bottom:1px solid var(--rule);display:grid;gap:10px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:600 13px/1 var(--body);border:1px solid var(--rule);background:var(--card);color:var(--ink);border-radius:999px;padding:9px 12px;min-height:38px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip i{width:9px;height:9px;border-radius:50%;background:var(--c,var(--soft))}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+input[type=search]{font:inherit;padding:9px 12px;border:1px solid var(--rule);border-radius:6px;background:var(--card);color:var(--ink);min-height:42px;width:100%}
+.count{color:var(--soft);font-size:14px;align-self:center}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.f{background:var(--card);border:1px solid var(--rule);border-left:5px solid var(--c);border-radius:4px}
+.f summary{list-style:none;cursor:pointer;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}
+.f summary::-webkit-details-marker{display:none}
+.f .t{font-weight:600}
+.f .r{grid-column:1/-1;font-family:var(--mono);font-size:13px;color:var(--soft);overflow-wrap:anywhere}
+.sev{font:600 11px/1 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--c);white-space:nowrap;align-self:start;padding-top:4px}
+.tag{font:600 11px/1 var(--mono);text-transform:uppercase;letter-spacing:.05em;padding:3px 6px;border-radius:3px;border:1px solid currentColor;margin-left:8px;vertical-align:2px}
+.tag.new{color:var(--accent)}
+.tag.acc{color:var(--soft)}
+.body{padding:0 14px 14px;display:grid;gap:8px;font-size:15px}
+.body p{margin:0;white-space:pre-line;max-width:80ch}
+.body .k{font:600 12px/1 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--soft);display:block;margin-bottom:3px}
+.foot{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;color:var(--soft);font-size:13px}
+.copy{font:600 12px var(--mono);border:1px solid var(--rule);background:transparent;color:var(--ink);border-radius:4px;padding:6px 9px;cursor:pointer}
+.more{font:inherit;width:100%;min-height:44px;border:1px solid var(--rule);background:var(--card);color:var(--ink);border-radius:6px;cursor:pointer}
+.scroll{overflow-x:auto;border:1px solid var(--rule);border-radius:4px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font:600 12px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--soft)}
+td ul{margin:0;padding-left:18px;color:var(--soft)}
+.ok{color:var(--accent);font-weight:600}.no{color:var(--high);font-weight:600}
+.empty{color:var(--soft);padding:16px 0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px}
+.plain{margin:0;padding-left:18px;display:grid;gap:4px;font-size:15px}
+@media (prefers-reduced-motion:no-preference){.f summary:hover{background:color-mix(in srgb,var(--rule) 30%,transparent)}}
+</style>
+
+<section class="band"><div class="wrap">
+  <span class="eyebrow" id="when">Security audit</span>
+  <h1>Nikflix security audit</h1>
+  <p class="headline" id="headline">Loading the audit results…</p>
+  <div class="tally" id="tally"></div>
+  <div class="strip" id="strip" role="img" aria-label="Open findings by severity"></div>
+  <div class="meta" id="meta"></div>
+</div></section>
+
+<section class="band" id="topband" style="padding-top:0" hidden><div class="wrap">
+  <h2>Fix first</h2>
+  <ol class="top" id="top"></ol>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Findings</h2>
+  <div class="tools">
+    <div class="chips" id="sevchips"></div>
+    <div class="chips" id="areachips"></div>
+    <div class="row"><input type="search" id="q" placeholder="Search title, resource, check or id" aria-label="Search findings"><span class="count" id="count"></span></div>
+  </div>
+  <ul class="list" id="list"></ul>
+  <button class="more" id="more" hidden>Show more</button>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>What was checked</h2>
+  <div class="scroll"><table><thead><tr><th>Phase</th><th>Ran</th><th>Findings</th><th>Notes</th></tr></thead><tbody id="cov"></tbody></table></div>
+  <div class="cols">
+    <div><h2 style="font-size:18px;margin-bottom:8px">Fixed since last audit</h2><ul class="plain" id="resolved"></ul></div>
+    <div><h2 style="font-size:18px;margin-bottom:8px">Inventory</h2><ul class="plain" id="inv"></ul></div>
+  </div>
+  <p class="lede" style="font-size:14px">Read-only audit. Secret values are never collected; findings name only the file, key or variable. To accept a risk, give Claude the finding id and the reason; accepted findings stay listed but leave the counts.</p>
+</div></section>
+
+<script>
+const SEV=["critical","high","medium","low","info"];
+const SEVC={critical:"var(--crit)",high:"var(--high)",medium:"var(--med)",low:"var(--low)",info:"var(--info)"};
+const AREA={repo:"Repository",ci:"CI",cluster:"Cluster",exposure:"Exposure",hosts:"Hosts",identity:"Identity"};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const md=s=>esc(s).replace(/`([^`]+)`/g,"<code>$1</code>");
+let F=[],S={},state={sev:new Set(["critical","high","medium"]),area:null,q:"",showAcc:false,newOnly:false,limit:60};
+try{const saved=JSON.parse(localStorage.getItem("audit-filter")||"null");if(saved){state.sev=new Set(saved.sev);state.area=saved.area}}catch(e){}
+function save(){try{localStorage.setItem("audit-filter",JSON.stringify({sev:[...state.sev],area:state.area}))}catch(e){}}
+
+function header(){
+  const c=S.counts||{},total=SEV.reduce((a,s)=>a+(c[s]||0),0);
+  const d=S.generated?new Date(S.generated):null;
+  $("when").textContent="Security audit · "+(d?d.toLocaleDateString(undefined,{year:"numeric",month:"long",day:"numeric"}):"");
+  $("headline").innerHTML=S.headline?md(S.headline):`${total} open findings, ${(c.critical||0)+(c.high||0)} of them critical or high.`;
+  $("tally").innerHTML=SEV.map(s=>`<div style="--c:${SEVC[s]}"><b>${c[s]||0}</b><span>${s[0].toUpperCase()+s.slice(1)}</span></div>`).join("");
+  $("strip").innerHTML=total?SEV.filter(s=>c[s]).map(s=>`<i style="--c:${SEVC[s]};flex:${c[s]}" title="${s}: ${c[s]}"></i>`).join(""):"";
+  const bits=[];
+  if(S.baseline)bits.push(`${S.new||0} new since ${esc(S.baseline.split("_")[0])}`);else bits.push("First audit: no baseline to compare");
+  bits.push(`${(S.resolved||[]).length} fixed`);
+  bits.push(`${S.accepted||0} accepted`);
+  const skipped=(S.coverage||[]).filter(p=>!p.ran).map(p=>p.phase);
+  if(skipped.length)bits.push(`Not run: ${skipped.join(", ")}`);
+  $("meta").innerHTML=bits.map(b=>`<span>${b}</span>`).join("");
+  const top=(S.top||[]).map(id=>F.find(f=>f.id===id)).filter(Boolean);
+  if(top.length){$("topband").hidden=false;$("top").innerHTML=top.map(f=>`<li style="--c:${SEVC[f.severity]}"><span class="sev">${f.severity}</span><span>${md(f.title)}</span><small>${md(f.note||f.fix||"")}</small></li>`).join("")}
+}
+
+function chips(){
+  const act=F.filter(f=>!f.accepted);
+  $("sevchips").innerHTML=SEV.map(s=>`<button class="chip" style="--c:${SEVC[s]}" data-sev="${s}" aria-pressed="${state.sev.has(s)}"><i></i>${s}<span>${act.filter(f=>f.severity===s).length}</span></button>`).join("")
+    +`<button class="chip" data-new="1" aria-pressed="${state.newOnly}">New only</button><button class="chip" data-acc="1" aria-pressed="${state.showAcc}">Accepted <span>${F.length-act.length}</span></button>`;
+  const areas=[...new Set(F.map(f=>f.area))];
+  $("areachips").innerHTML=`<button class="chip" data-area="" aria-pressed="${!state.area}">All areas</button>`+areas.map(a=>`<button class="chip" data-area="${a}" aria-pressed="${state.area===a}">${AREA[a]||a} <span>${act.filter(f=>f.area===a).length}</span></button>`).join("");
+}
+
+function list(){
+  const q=state.q.toLowerCase();
+  const rows=F.filter(f=>(state.showAcc?f.accepted:!f.accepted)&&(state.showAcc||state.sev.has(f.severity))&&(!state.area||f.area===state.area)&&(!state.newOnly||f.new)
+    &&(!q||[f.title,f.resource,f.check,f.id,f.detail].join(" ").toLowerCase().includes(q)));
+  $("count").textContent=`${rows.length} shown`;
+  $("list").innerHTML=rows.length?rows.slice(0,state.limit).map(f=>`<li><details class="f" style="--c:${SEVC[f.severity]}"><summary>
+      <span class="t">${md(f.title)}${f.new?'<span class="tag new">new</span>':""}${f.accepted?'<span class="tag acc">accepted</span>':""}</span><span class="sev">${f.severity}</span>
+      <span class="r">${esc(f.resource)}</span></summary><div class="body">
+      ${f.note?`<p><span class="k">Triage</span>${md(f.note)}</p>`:""}
+      ${f.detail?`<p><span class="k">Detail</span>${md(f.detail)}</p>`:""}
+      ${f.fix?`<p><span class="k">Fix</span>${md(f.fix)}</p>`:""}
+      ${f.accepted?`<p><span class="k">Accepted ${esc(f.accepted.date||"")}</span>${md(f.accepted.reason)}</p>`:""}
+      <div class="foot"><span>${esc(AREA[f.area]||f.area)} · ${esc(f.source)} · <span class="mono">${esc(f.check)}</span></span>
+      ${(f.refs||[]).map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener">reference</a>`).join("")}
+      <button class="copy" data-id="${f.id}">id ${f.id}</button></div></div></details></li>`).join("")
+    :`<li class="empty">No findings match these filters.</li>`;
+  $("more").hidden=rows.length<=state.limit;
+}
+
+function coverage(){
+  $("cov").innerHTML=(S.coverage||[]).map(p=>`<tr><td class="mono">${esc(p.phase)}</td><td class="${p.ran?"ok":"no"}">${p.ran?"Yes":"No"}</td><td>${p.findings}</td><td>${(p.notes||[]).length?`<ul>${p.notes.map(n=>`<li>${md(n)}</li>`).join("")}</ul>`:"–"}</td></tr>`).join("");
+  const r=S.resolved||[];
+  $("resolved").innerHTML=r.length?r.slice(0,40).map(x=>`<li>${md(x.title)} <span class="mono" style="color:var(--soft)">${esc(x.resource)}</span></li>`).join(""):`<li style="list-style:none;margin-left:-18px;color:var(--soft)">${S.baseline?"Nothing fixed since the last audit.":"Shown from the second audit on."}</li>`;
+  const inv=S.inventory||{},cl=inv.cluster||{},ex=inv.exposure||{},items=[];
+  if(cl.server_version)items.push(`Kubernetes ${esc(cl.server_version)}, ${(cl.nodes||[]).length} nodes, ${cl.workloads||0} workloads`);
+  if(ex.hosts){const pub=ex.hosts.filter(h=>h.public).length;items.push(`${ex.hosts.length} ingress hosts, ${pub} in public DNS`)}
+  if(ex.wan_open_tcp)items.push(`Open TCP ports on the WAN address: ${ex.wan_open_tcp.join(", ")||"none"}`);
+  if(cl.images)items.push(`${cl.images.length} container images running`);
+  if(inv.hosts)Object.entries(inv.hosts).forEach(([k,v])=>{if(v&&v.os)items.push(`${esc(k)}: ${esc(v.os.join(" · "))}`)});
+  $("inv").innerHTML=items.map(i=>`<li>${i}</li>`).join("");
+}
+
+function render(){chips();list()}
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.sev){const s=b.dataset.sev;state.sev.has(s)?state.sev.delete(s):state.sev.add(s);state.showAcc=false}
+  else if(b.dataset.area!==undefined)state.area=b.dataset.area||null;
+  else if(b.dataset.new)state.newOnly=!state.newOnly;
+  else if(b.dataset.acc)state.showAcc=!state.showAcc;
+  else if(b.id==="more"){state.limit+=60;return list()}
+  else if(b.dataset.id){const t=b.dataset.id;navigator.clipboard?.writeText(t).then(()=>{b.textContent="copied"},()=>{b.textContent=t}).catch(()=>{});return}
+  else return;
+  state.limit=60;save();render();
+});
+$("q").addEventListener("input",e=>{state.q=e.target.value;state.limit=60;list()});
+
+Promise.all([fetch("findings.json").then(r=>r.json()),fetch("summary.json").then(r=>r.json())])
+  .then(([f,s])=>{F=f;S=s;header();render();coverage()})
+  .catch(()=>{$("headline").textContent="The audit data did not load. Publish this page with findings.json and summary.json next to it."});
+</script>
