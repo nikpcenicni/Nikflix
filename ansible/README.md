@@ -29,7 +29,7 @@ Each node has three NICs, each with one native (untagged) VLAN:
 
 | File | Purpose |
 |---|---|
-| `inventory/hosts.yml` | Defines the `noble` group and its three hosts, each host's management IP (`ansible_host`), and the connection settings shared by all three: `ansible_user` (`root`), `ansible_port` (`22`), `ansible_ssh_private_key_file` (`~/.ssh/id_ed25519_proxmox`), and `ansible_python_interpreter`. Also defines the `vps` group (host `status`, the RackNerd VPS, key `~/.ssh/id_ed25519`). Only `status_vps.yml` targets the `vps` group. |
+| `inventory/hosts.yml` | Defines the `noble` group and its three hosts, each host's management IP (`ansible_host`), and the connection settings shared by all three: `ansible_user` (`root`), `ansible_port` (`22`), `ansible_ssh_private_key_file` (`~/.ssh/id_ed25519_proxmox`), and `ansible_python_interpreter`. Also defines the `vps` group (host `status`, the RackNerd VPS, key `~/.ssh/id_ed25519`). Only `status_vps.yml` and `harden_vps.yml` target the `vps` group. |
 | `inventory/group_vars/all.yml` | Default variables for every role: `common` (packages, repository management, reboot behavior), `hardening` (SSH, sysctl, fail2ban, auditd settings), `network` (corosync and storage VLAN IDs and prefixes, and an example of `pve_nic_mac_overrides`), and `cluster` (`pve_cluster_name` and link settings). |
 | `inventory/host_vars/<host>.yml` | Per-node values: `pve_corosync_ip` and `pve_storage_ip` for every host, and `pve_nic_mac_overrides`, which pins `nic2` to the MAC of the USB adapter (see [Roles](#roles)). |
 
@@ -50,6 +50,7 @@ directly. They do not use privilege escalation.
 | `cluster.yml` | `cluster` | Sets up SSH trust between all three nodes, then forms or joins the `noble` PVE cluster, one node at a time. | Run after `network.yml`. The corosync network must already be live and reachable. |
 | `uncluster.yml` | `cluster` | Dissolves the `noble` cluster and returns every node to a standalone install. This playbook does not change local VM and container configuration. | Run only when you must remove cluster membership. Requires `-e uncluster_confirm=true`. |
 | `status_vps.yml` | none (inline tasks) | Copies `vps/status/` to `/opt/status` on the VPS, writes `.env` from `gatus.sops.env` (decrypted on your computer with `sops`), and runs `docker compose up -d`. | After a change in `vps/status/`. Needs `sops` and your age key (`SOPS_AGE_KEY_FILE`). Targets the `vps` group only. |
+| `harden_vps.yml` | `hardening` | Authorises the SSH keys in `group_vars/vps.yml`, installs all updates, turns on unattended security upgrades, applies the `hardening` role (SSH key-only, sysctl, `fail2ban`, `auditd`), and turns on `ufw` (inbound 22, 80, 443 only). With `-e vps_reboot=true`, reboots if an update needs it. | After a new VPS is set up, and to patch it. Key login must work first: it turns off SSH passwords. Targets the `vps` group only. |
 | `bootstrap.yml` | `ssh_bootstrap.yml`, `common`, `hardening`, `network`, `cluster` (chained with `import_playbook`) | Runs `ssh_bootstrap.yml`, `update.yml`, `harden.yml`, `network.yml`, and `cluster.yml` in order. | Run for the full setup of a brand-new node, from first SSH access through cluster membership. |
 
 NOTE: `bootstrap.yml` tags each stage with its playbook name
@@ -127,6 +128,13 @@ and storage IP addresses live in `inventory/host_vars/`.
 cd ansible
 SOPS_AGE_KEY_FILE=$HOME/.config/sops/age/keys.txt \
   ansible-playbook playbooks/status_vps.yml
+```
+
+`playbooks/harden_vps.yml` hardens and patches the same host (SSH
+key-only, firewall, automatic security updates):
+
+```sh
+ansible-playbook playbooks/harden_vps.yml -e vps_reboot=true
 ```
 
 See [Status page](../docs/services/status.md) for the checks and how to

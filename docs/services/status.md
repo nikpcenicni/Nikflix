@@ -109,6 +109,22 @@ and run the playbook. To make a new Gotify token, create the application
 `argocd/dev/manifests/secrets/gotify.yaml`) and put its token in
 `gatus.sops.env` (`sops vps/status/gatus.sops.env`).
 
+Then harden it: `ansible-playbook playbooks/harden_vps.yml -e vps_reboot=true`.
+
+## Access and hardening
+
+| Item | Value |
+|---|---|
+| SSH | `root`, keys only. Passwords are off |
+| Keys | The admin Mac's `~/.ssh/id_ed25519` (Ansible), and `nikflix-vps-1` to `nikflix-vps-3`. Their public keys are in `ansible/inventory/group_vars/vps.yml`; the user keeps the private keys |
+| Firewall | `ufw`: inbound 22/tcp, 80/tcp, 443/tcp and 443/udp only. Docker-published ports bypass `ufw`, so keep Caddy's ports and the allow list the same |
+| Updates | Unattended security upgrades. `harden_vps.yml` installs all pending updates |
+| Other | `fail2ban` (sshd), `auditd`, sysctl hardening: the `hardening` role used on the Proxmox nodes |
+
+To add a key, add its public key to `vps_authorized_keys` and run
+`harden_vps.yml`. To remove one, delete it from the list **and** from
+`/root/.ssh/authorized_keys` on the VPS.
+
 ## DNS
 
 `status.nikflix.ca`: Cloudflare `A` record to `104.129.28.176`, **DNS

@@ -1,0 +1,111 @@
+---
+# Harden the status VPS (Debian 12, on the internet). Keys and firewall ports
+# are in ../inventory/group_vars/vps.yml.
+#
+#   cd ansible
+#   ansible-playbook playbooks/harden_vps.yml                    # no reboot
+#   ansible-playbook playbooks/harden_vps.yml -e vps_reboot=true # reboot if updates need it
+#
+# What it does, in order:
+#   1. Authorises the keys in vps_authorized_keys for root (before SSH changes,
+#      so key login works when passwords are turned off).
+#   2. Installs all pending updates (Docker packages included: the status
+#      containers restart for a few seconds) and turns on unattended security
+#      upgrades.
+#   3. The hardening role: SSH key-only (root prohibit-password, no
+#      passwords, no X11), sysctl hardening, fail2ban for sshd, auditd.
+#   4. ufw: deny inbound except vps_firewall_allow. Docker-published ports
+#      bypass ufw (Docker writes its own rules), so the allow list must still
+#      match what Caddy publishes.
+#   5. With -e vps_reboot=true, reboots if an update needs it (status page
+#      down for about a minute).
+- name: Harden the status VPS
+  hosts: vps
+  vars:
+    vps_reboot: false
+  pre_tasks:
+    - name: Authorised SSH keys for root
+      ansible.posix.authorized_key:
+        user: root
+        key: "{{ item }}"
+        state: present
+      loop: "{{ vps_authorized_keys }}"
+      loop_control:
+        label: "{{ item.split(' ')[-1] }}"
+
+    - name: Install pending updates
+      ansible.builtin.apt:
+        update_cache: true
+        upgrade: dist
+        autoremove: true
+
+    - name: Firewall, automatic updates and the fail2ban journal backend
+      ansible.builtin.apt:
+        name:
+          - ufw
+          - unattended-upgrades
+          - apt-listchanges
+          - python3-systemd
+        state: present
+
+    - name: Turn on unattended security upgrades
+      ansible.builtin.copy:
+        dest: /etc/apt/apt.conf.d/20auto-upgrades
+        content: |
+          // Managed by Ansible (harden_vps.yml)
+          APT::Periodic::Update-Package-Lists "1";
+          APT::Periodic::Unattended-Upgrade "1";
+          APT::Periodic::AutocleanInterval "7";
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: unattended-upgrades is running
+      ansible.builtin.service:
+        name: unattended-upgrades
+        state: started
+        enabled: true
+      ignore_errors: "{{ ansible_check_mode }}"  # not installed yet in a --check run
+
+  roles:
+    - hardening
+
+  post_tasks:
+    - name: Firewall allows the published ports
+      community.general.ufw:
+        rule: allow
+        port: "{{ item.port }}"
+        proto: "{{ item.proto }}"
+        comment: "{{ item.comment }}"
+      loop: "{{ vps_firewall_allow }}"
+      loop_control:
+        label: "{{ item.port }}/{{ item.proto }}"
+
+    - name: Firewall denies other inbound traffic and is on
+      community.general.ufw:
+        state: enabled
+        default: deny
+        direction: incoming
+
+    # Debian's kernel packages do not always create /var/run/reboot-required,
+    # so also compare the running kernel with the newest installed one.
+    - name: Reboot needed?
+      ansible.builtin.shell: |
+        set -o pipefail
+        newest=$(ls /boot/vmlinuz-* | sed 's|/boot/vmlinuz-||' | sort -V | tail -1)
+        if [ -f /var/run/reboot-required ] || [ "$newest" != "$(uname -r)" ]; then echo yes; else echo no; fi
+      args:
+        executable: /bin/bash
+      changed_when: false
+      check_mode: false
+      register: vps_reboot_required
+
+    - name: Reboot to load the updated kernel and libraries
+      ansible.builtin.reboot:
+        reboot_timeout: 600
+      when: vps_reboot | bool and vps_reboot_required.stdout == "yes"
+
+    - name: Reboot still pending
+      ansible.builtin.debug:
+        msg: "Updates need a reboot. Run again with -e vps_reboot=true."
+      when: vps_reboot_required.stdout == "yes" and not (vps_reboot | bool)
