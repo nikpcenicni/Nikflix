@@ -22,7 +22,7 @@ controllers:
         image:
           repository: ghcr.io/raunot/rewindarr
           # The legacy copy's exact image (by digest).
-          tag: latest@sha256:d61b7391faed85e64d530c17a4dd553a1b28b014a5d0007b7bdb0fd2194a9da2
+          tag: latest@sha256:03f0ed87af90c3375d791f255fbb212d27a718761292aa8f8c1742a972689d61
         env:
           TZ: "Canada/Eastern"
           PUID: "1000"
