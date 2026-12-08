@@ -22,7 +22,8 @@ controllers:
       main:
         image:
           repository: seerr/seerr
-          tag: latest
+          # Pinned so Renovate can propose updates (was `latest`, same image).
+          tag: v3.5.2
         env:
           # Node sizes its heap from the container limit (about half of it):
           # with 512Mi, Seerr ran out of heap at about 250 MB and was
