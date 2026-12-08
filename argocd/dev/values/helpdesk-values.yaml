@@ -105,7 +105,7 @@ mariadb-sts:
   # MariaDB >= 11.4 enables TLS automatically.
   image:
     repository: mariadb
-    tag: "11.8.5"
+    tag: "11.8.10"
   rootPassword: ""
   # Same server options as frappe_docker. 11.8 turns snapshot isolation
   # on by default, which Frappe does not support.
