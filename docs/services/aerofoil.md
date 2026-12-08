@@ -64,14 +64,17 @@ flowchart LR
 | Env | `AEROFOIL_OIDC_ENABLED`, `_ISSUER` (`https://auth.nikflix.ca/application/o/aerofoil/`), `_REDIRECT_URI`, `_SCOPES`, `_DISPLAY_NAME` (button *Sign in with Nikflix*) in the Deployment. Fields set by env are read-only in the web UI |
 | Group mapping | The `oidc` block of `/app/config/settings.yaml` (it has no env vars): **Lab Admins** = admin, **Switch Shop Users** = shop, only users in one of them may sign in (`require_group`), accounts are made at the first sign-in (`auto_provision`). Change it in *Settings › Authentication*. Mapping runs at each sign-in |
 | Matching | By authentik's issuer and subject (the hashed user id), never by user name or email. An SSO user whose user name is taken gets a numbered name (for example `Zoe2`) |
-| Local passwords | Still on (`allow_local_login`): the recovery admin `admin`, `n8n-automation`, and shop clients. Local sign-in is at `/login?local=1` if the form is hidden |
+| Local passwords | **Off** (2026-12-08). The sign-in page shows only *Sign in with Nikflix* (`allow_local_login: false`); admins can still sign in with a password at `/login?local=1` (the recovery admin `admin`, and `n8n-automation`, which signs in this way). Shop clients must use app passwords: account passwords are refused (`disable_local_basic_auth: true`). Aerofoil has no setting that turns off local sign-in for admins too |
 | Network | The pod reaches `auth.nikflix.ca` through Nginx Proxy Manager (CoreDNS sends the name to `192.168.60.20`; egress rule in `network-policies/aerofoil.yaml`) |
 
 Accounts on 2026-12-08:
 
 - `admin` (local, the recovery admin; password in Aerofoil only) and
   `n8n-automation` (local, service account). Keep at least one local
-  admin: a local admin is the way in when authentik is down.
+  admin: a local admin is the way in when authentik is down. The Switch
+  that used `admin`'s account password in CyberFoil now needs the app
+  password `admin-switch-…` (label *Switch*, shop only, made
+  2026-12-08).
 - `akadmin`, `Zoe` and `gsdavidp`: **SSO-only**. They were linked to
   their authentik accounts when SSO was turned on (so they kept their
   shop accounts), then switched to SSO-only: their old passwords were
