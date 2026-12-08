@@ -67,10 +67,24 @@ flowchart LR
 | Local passwords | Still on (`allow_local_login`): the recovery admin `admin`, `n8n-automation`, and shop clients. Local sign-in is at `/login?local=1` if the form is hidden |
 | Network | The pod reaches `auth.nikflix.ca` through Nginx Proxy Manager (CoreDNS sends the name to `192.168.60.20`; egress rule in `network-policies/aerofoil.yaml`) |
 
-Accounts on 2026-12-08: `admin` (local, recovery; password in Aerofoil
-only), `akadmin`, `Zoe` and `gsdavidp` (linked to their authentik
-accounts when SSO was turned on, so they keep their shop accounts), and
-`n8n-automation` (local, service account).
+Accounts on 2026-12-08:
+
+- `admin` (local, the recovery admin; password in Aerofoil only) and
+  `n8n-automation` (local, service account). Keep at least one local
+  admin: a local admin is the way in when authentik is down.
+- `akadmin`, `Zoe` and `gsdavidp`: **SSO-only**. They were linked to
+  their authentik accounts when SSO was turned on (so they kept their
+  shop accounts), then switched to SSO-only: their old passwords were
+  replaced with random ones and no longer work, on the web or in shop
+  clients. No Switch had ever used them (Aerofoil's access history had
+  no CyberFoil or Tinfoil sign-ins for them). A Switch needs an app
+  password from *Profile*. Copies of the database from before each step
+  are on the config volume: `aerofoil.db.before-oidc-link` and
+  `aerofoil.db.before-sso-only`.
+
+Old account passwords cannot become app passwords: Aerofoil keeps only
+scrypt hashes of account passwords and SHA-256 hashes of app passwords,
+and an app password's user name is never an account's user name.
 
 Removing someone from **Switch Shop Users** stops their web sign-in, but
 their **app passwords keep working** until they expire or are revoked.
