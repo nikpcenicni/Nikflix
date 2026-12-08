@@ -474,11 +474,26 @@ def check_cluster(out, args):
                           "Namespace has no NetworkPolicy",
                           "Any pod in the cluster can connect to every pod here" + (" (check the cluster-wide Cilium policies: " + ", ".join(inv["clusterwide_network_policies"]) + ")" if inv["clusterwide_network_policies"] else "") + ".",
                           "Add a default-deny ingress policy plus allow rules (argocd/dev/manifests/network-policies/)."))
-    no_psa = [n["metadata"]["name"] for n in (nss or {}).get("items", [])
-              if n["metadata"]["name"] in pod_ns and "pod-security.kubernetes.io/enforce" not in (n["metadata"].get("labels") or {})]
+    labels = {n["metadata"]["name"]: (n["metadata"].get("labels") or {}).get("pod-security.kubernetes.io/enforce")
+              for n in (nss or {}).get("items", []) if n["metadata"]["name"] in pod_ns}
+    no_psa = sorted(n for n, lvl in labels.items() if not lvl and n != "kube-system")
+    # The API server can enforce a default level on unlabelled namespaces (Talos
+    # enforces "baseline" by default). Ask it: a server-side dry run of a
+    # privileged pod in an unlabelled namespace. Nothing is created.
+    default_level = None
     if no_psa:
+        probe = json.dumps({"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "audit-psa-probe", "namespace": no_psa[0]},
+                            "spec": {"containers": [{"name": "p", "image": "registry.k8s.io/pause:3.10", "securityContext": {"privileged": True}}]}})
+        rc, o, e = run(["kubectl", "--kubeconfig", str(kc), "--request-timeout=30s", "create", "--dry-run=server", "-o", "name", "-f", "-"],
+                       timeout=60, input=probe)
+        m = re.search(r'violates PodSecurity "(\w+):', e)
+        default_level = m.group(1) if m else None
+    inv["pod_security_default"] = default_level or "none"
+    inv["pod_security_privileged_namespaces"] = sorted(n for n, lvl in labels.items() if lvl == "privileged")
+    if no_psa and default_level not in ("baseline", "restricted"):
         fs.append(finding("k8s.no-psa", "low", "cluster", f"{len(no_psa)} namespaces", "No Pod Security Admission enforce label",
-                          "Namespaces: " + ", ".join(sorted(no_psa)), "Label app namespaces with enforce=baseline (or restricted) as a second layer to Kyverno."))
+                          "Namespaces: " + ", ".join(no_psa) + ". The API server enforces no default level either.",
+                          "Label app namespaces with enforce=baseline (or restricted) as a second layer to Kyverno."))
 
     # --- RBAC
     crbs, _ = kubectl_json(["get", "clusterrolebindings"], kc)
@@ -561,6 +576,12 @@ def check_cluster(out, args):
             fs.append(finding("kyverno.audit", "low", "cluster", p["metadata"]["name"], "Kyverno policy only audits",
                               "Violations are reported but not blocked.", "Move it to Enforce after the existing violations are fixed or excepted."))
     polr, _ = kubectl_json(["get", "policyreport", "-A"], kc)
+    # Kyverno keeps old results for namespaces a policy has since excluded,
+    # so drop failures in namespaces the policy excludes now.
+    excluded = {p["metadata"]["name"]: {ns for r in (p.get("spec") or {}).get("rules") or []
+                                        for blk in ((r.get("exclude") or {}).get("any") or [])
+                                        for ns in ((blk.get("resources") or {}).get("namespaces") or [])}
+                for p in (cpol or {}).get("items", [])}
     fails = {}
     for r in (polr or {}).get("items", []):
         # Kyverno 1.10+ writes one report per resource and names it in `scope`;
@@ -571,6 +592,8 @@ def check_cluster(out, args):
                 for o in res.get("resources") or [scope]:
                     if o.get("kind") in ("Pod", "ReplicaSet", "Job"):
                         continue  # report the controller, not each pod
+                    if o.get("namespace", r["metadata"]["namespace"]) in excluded.get(res.get("policy"), set()):
+                        continue
                     fails.setdefault(res.get("policy", "?"), set()).add(f"{o.get('namespace', r['metadata']['namespace'])}/{o.get('kind', '')}/{o.get('name', '')}")
     for pol, rs in fails.items():
         fs.append(finding("kyverno.fail", "medium", "cluster", pol, f"{len(rs)} resources fail Kyverno policy {pol}",
