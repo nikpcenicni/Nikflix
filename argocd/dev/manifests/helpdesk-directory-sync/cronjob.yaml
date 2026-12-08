@@ -92,7 +92,7 @@ spec:
           volumes:
             - name: script
               configMap:
-                name: helpdesk-directory-sync
+                name: helpdesk-directory-sync-scripts
             - name: sites
               persistentVolumeClaim:
                 claimName: helpdesk
