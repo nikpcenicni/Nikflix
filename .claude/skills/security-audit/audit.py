@@ -112,6 +112,8 @@ MUST_IGNORE = ["development/talos/kubeconfig", "development/talos/talosconfig", 
                "development/talos/worker.yaml", "development/terraform/terraform.tfstate",
                "development/terraform/terraform.tfvars", "terraform/terraform.tfstate", "terraform/terraform.tfvars",
                "age-key.txt", ".env"]
+# Built from parts so this file does not match its own check.
+AGE_KEY_MARKER = "AGE-SECRET-" + "KEY-1"
 PRIVATE_KEY = re.compile(r"-----BEGIN (RSA |EC |OPENSSH |DSA |ENCRYPTED |)PRIVATE KEY-----")
 PLAIN_CRED = re.compile(r"^\s*-?\s*[\"']?([A-Za-z0-9_.-]*(?:password|passwd|secret|token|apikey|api_key|apiKey)[A-Za-z0-9_.-]*)[\"']?\s*[:=]\s*[\"']?([^\s\"'#]{8,})", re.I)
 CRED_REF = re.compile(r"(^\$|\$\{|\{\{|secretKeyRef|existingSecret|valueFrom|ENC\[|/|^<|^(var|local|data)\.|^true$|^false$|^null$|^[A-Z_]+$|^minutes=|^\d+$)")
@@ -153,7 +155,7 @@ def check_repo(out, args):
         if text is None:
             continue
         sops_file = "sops:" in text and ("ENC[" in text or "mac:" in text) or "sops_version" in text
-        if "AGE-SECRET-KEY-1" in text:
+        if AGE_KEY_MARKER in text:
             fs.append(finding("repo.age-key", "critical", "repo", f, "age private key in a tracked file",
                               "The SOPS age key decrypts every secret in this repository.",
                               "Rotate the age key, re-encrypt all SopsSecrets, purge it from history."))
