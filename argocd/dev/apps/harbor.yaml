@@ -20,7 +20,7 @@ spec:
   sources:
     - repoURL: https://helm.goharbor.io
       chart: harbor
-      targetRevision: 1.16.0
+      targetRevision: 1.19.5
       helm:
         valueFiles:
           - $values/argocd/dev/values/harbor-values.yaml
