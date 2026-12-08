@@ -5,8 +5,9 @@ ingressClass:
   enabled: true
   isDefaultClass: true
 service:
-  type: LoadBalancer
   spec:
+    # Chart 42 reads the type here (service.type was removed).
+    type: LoadBalancer
     # Keep the client's source IP (no SNAT to a node IP), so the
     # forwardedHeaders trust below sees Nginx Proxy Manager's real address.
     externalTrafficPolicy: Local

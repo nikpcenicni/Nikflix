@@ -13,7 +13,7 @@ spec:
   sources:
     - repoURL: https://traefik.github.io/charts
       chart: traefik
-      targetRevision: 41.0.2
+      targetRevision: 42.4.3
       helm:
         valueFiles:
           - $values/argocd/dev/values/traefik-values.yaml
