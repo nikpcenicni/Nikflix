@@ -510,6 +510,29 @@ To fix one book by hand: open the book's chapter editor and use
 *Revert to the files*. Saving the list in the editor also works, but then
 the source is *manual*, and the workflow no longer looks after that book.
 
+**A single-file MP3 has no chapters to read.** MP3 releases of one long
+file seldom carry chapter marks (ID3 `CHAP` frames), so BookOrbit shows no
+chapters and the workflow has nothing to restore. `.m4b` files carry their
+chapters. Take the timings from Audible instead, for the same edition only:
+
+1. Find the edition whose length matches the file: Audible's runtime
+   within a minute of the file's length (*Chapters* tab, or `ffprobe`).
+   A different recording (abridged, dramatized, another language) does
+   not fit.
+2. In the chapter editor, *Find on Audible*, enter its ASIN, and apply
+   with the stretch the review offers: an MP3 re-encode is a few seconds
+   longer or shorter than Audible's runtime, so BookOrbit does not apply
+   it without review (its limit is 2 seconds).
+3. Lock the list.
+
+On 2026-12-08 this gave *A Court of Thorns and Roses* (`B00WRHY15Y`, 48
+chapters), *A Court of Mist and Fury* (`B01DYO4QRQ`, 75) and *Remarkably
+Bright Creatures* (`B09DTFJ94X`, 68) their chapters, checked against the
+pauses in the audio. *A Court of Wings and Ruin*, *A Court of Frost and
+Starlight* and *A Court of Silver Flames* are tagged *svensk utgåva*
+(Swedish edition) and match no English edition's length: they have no
+chapters until they are replaced with English releases.
+
 ### Comics and manga sorting
 
 The n8n workflow **Books: sort comics and manga**
