@@ -117,6 +117,16 @@ endpoints:
       - "[STATUS] == 200"
       - "[BODY].status == true"
       - "[CERTIFICATE_EXPIRATION] > 168h"
+  - name: Gym
+    group: Home
+    url: https://gym.nikflix.ca/api/health
+    interval: 60s
+    alerts:
+      - type: gotify
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY].ok == true"
+      - "[CERTIFICATE_EXPIRATION] > 168h"
   - name: Nikflix account (sign-in)
     group: Account and help
     url: https://auth.nikflix.ca/-/health/live/

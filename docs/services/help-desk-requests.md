@@ -13,7 +13,7 @@ the fields for that request.
 | What do you need? | Use it to | n8n does, after approval |
 |---|---|---|
 | **A question or a problem** | Everything else | Nothing: an agent answers |
-| **Access to an app** | Use an app, for example Jellyfin or the Switch shop | Adds the account to the app's group (for the Switch shop, also creates the shop account) |
+| **Access to an app** | Use an app, for example Jellyfin, AI chat, Gym or the Switch shop | Adds the account to the app's group |
 | **Sign-in help** | Send an invitation email again, or remove two-factor sign-in (lost phone or key) | Sends the set-password email, or deletes the two-factor devices |
 | **Change or close an account** | A new name or email address, or close an account | Changes the user, or makes it inactive |
 | **Invite a new user** | Ask for an account for someone new, and if wanted a new family group with them as its contact | Creates the account (and the family group) |
@@ -266,7 +266,7 @@ sequenceDiagram
 |---|---|---|
 | Invite a new user | Creates the account (type *Internal*), adds it to **Jellyfin Users** and to the family group. With *Start a new family group for them*, it creates `Family - <name>` with the new account as its only member and family contact. Then it emails a set-password link (valid 7 days), writes the username on the ticket, replies, sets the ticket to *Resolved* | Replies "not approved" with your message, sets the ticket to *Closed* |
 | Family group change | Creates the group if it does not exist yet (except to remove people), adds or removes the picked people, sets the family contact, replies, sets *Resolved* | Same as above |
-| Access to an app | Adds the account to the app's group. For the **Switch shop** it also creates the Aerofoil account (see [Switch shop accounts](#switch-shop-accounts)) | Same as above |
+| Access to an app | Adds the account to the app's group. For the **Switch shop** the reply also explains sign-in and app passwords (see [Switch shop accounts](#switch-shop-accounts)) | Same as above |
 | Sign-in help: invitation | Emails a set-password link (valid 7 days). The push shows ⚠ if the account signed in before | Same as above |
 | Sign-in help: two-factor | Deletes every two-factor device of the account (TOTP apps, passkeys and security keys, recovery codes, email, SMS, Duo). The push lists them. The MFA stage skips users with no device, so the user then signs in with the password only, until they set up two-factor again | Same as above |
 | Change or close an account | Changes the name or the email, or makes the account inactive (nothing is deleted) | Same as above |

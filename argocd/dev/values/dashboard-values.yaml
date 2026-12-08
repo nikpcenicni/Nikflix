@@ -202,7 +202,7 @@ configMaps:
             - Gym:
                 icon: mdi-dumbbell
                 href: https://gym.nikflix.ca
-                description: Workouts and progress (OpenGym)
+                description: Workouts and progress (ask for access in Help Desk)
         - Account and help:
             - Nikflix account:
                 icon: authentik.png

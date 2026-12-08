@@ -111,7 +111,7 @@ The knowledge base holds every guide for users. Rules:
 
 | Category | Article | Covers |
 |---|---|---|
-| Getting started | Welcome: what you can use | The dashboard (`dash.nikflix.ca`), each service and its address (AdventureLog, the Switch shop, Recipes, Budget and AI chat included; the shop has its own account), the status page |
+| Getting started | Welcome: what you can use | The dashboard (`dash.nikflix.ca`), each service and its address, with a link to its article (AdventureLog, the Switch shop, Recipes, Budget, AI chat and Gym included), the status page |
 | Getting started | Signing in to your account | One account; Help Desk, Jellyfin, Seerr, Books, AdventureLog and dashboard sign-in; MFA and passkeys |
 | Getting started | Changing or resetting your password | Change, forgotten password, when an admin must help |
 | Getting started | Getting notifications on your phone | Gotify set-up page, Gotify and iGotify apps, test |
@@ -125,7 +125,10 @@ The knowledge base holds every guide for users. Rules:
 | Reading books | Setting up a Kobo for KOReader (KoboPatch Web UI) | `kp.nicoverbruggen.be` for software 4.x, the beta `kp-dev.nicoverbruggen.be` for software 6 (5.x not supported), every option (NickelModManager on for software 6) and its setting (KOReader on, Sideload Mode only without a Kobo account), new Kobo, moving from an old Kobo (copy *Books* and KOReader statistics, not `.kobo`), folder layout, the Bluetooth/NickelMenu problem |
 | Travel | Logging your trips with AdventureLog | AdventureLog (`adventure.nikflix.ca`): sign-in with the Nikflix account only, accounts moved from the old address, what you can do, home-screen app, problems. Category id `travel`, article id `adventurelog` |
 | Games | Installing Switch games from the shop with CyberFoil | Switch shop (`shop.nikflix.ca`): *Sign in with Nikflix* after the *Access to an app* request (app *Switch shop*), an app password from *Profile* for CyberFoil, a Switch that already runs homebrew (no help with that), browsing and *Requests* on the web, installing CyberFoil, *Settings › Remote* (WAN only, `shop.nikflix.ca`), installing games, updates and DLC, problems (old address, lockout after 5 wrong passwords). Category id `games`, article id `switchshop` |
-| Home | Recipes, budgets and AI chat | Mealie (`recipes.nikflix.ca`), Actual (`budget.nikflix.ca`), Open WebUI (`ai.nikflix.ca`): Nikflix account sign-in, data moved from the old apps, asking for AI chat (*Access to an app*, *AI chat*), problems. Category id `home`, article id `household` |
+| Home | Planning meals and saving recipes | Recipes (Mealie, `recipes.nikflix.ca`): Nikflix account sign-in, data moved from the old app, problems. Category id `home`, article id `recipes` |
+| Home | Keeping a budget | Budget (Actual, `budget.nikflix.ca`): *Sign in with OpenID*, data moved from the old app, problems. Article id `budget` |
+| Home | Chatting with AI | AI chat (Open WebUI, `ai.nikflix.ca`): asking for access (*Access to an app*, *AI chat*), *Continue with Nikflix*, data moved, problems. Article id `aichat` |
+| Home | Tracking your workouts | Gym (OpenGym, `gym.nikflix.ca`): asking for access (*Access to an app*, *Gym*), *Sign in with Nikflix* on the web and in the openGym phone app (*Connect to my server*), home-screen icon, problems. Article id `gym`. Until 2026-12-08 Recipes, Budget and AI chat shared one article (`household`, archived) |
 | Getting help | Getting help: opening a ticket | *What do you need?*, check the status page first, what to include, no sign-in |
 | Getting help | Is Nikflix down? Checking the status page | `status.nikflix.ca`: what green and red mean, when to open a ticket |
 | Getting help | Account requests: app access, sign-in help and changes | The *Access to an app*, *Sign-in help* and *Change or close an account* requests |

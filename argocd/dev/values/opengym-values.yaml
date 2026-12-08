@@ -18,9 +18,11 @@
 # Sign-in is authentik only (OIDC_ONLY, application "Gym" in
 # authentik-values.yaml): no passkey or password sign-ups; passkey and
 # password sign-ins only for OpenGym admins, as a way in when authentik is
-# down. Lab Admins are admins (OIDC_ROLE_MAP). Every Nikflix user may sign
-# in; the first sign-in makes their profile. Client id and secret come from
-# the opengym-oidc Secret (../manifests/secrets/opengym-oidc.yaml).
+# down. Only "Gym Users" and Lab Admins may sign in (authentik bindings, and
+# OIDC_ALLOWED_GROUPS here); users ask for access in Help Desk ("Access to
+# an app", "Gym"). Lab Admins are admins (OIDC_ROLE_MAP). The first sign-in
+# makes the profile. Client id and secret come from the opengym-oidc Secret
+# (../manifests/secrets/opengym-oidc.yaml).
 #
 # RP_ID and ORIGIN must match the public hostname exactly: WebAuthn
 # validates that the origin the browser reports matches RP_ID, and it
@@ -53,6 +55,9 @@ controllers:
           OIDC_ONLY: "1"
           OIDC_SCOPES: "openid profile email"
           OIDC_GROUPS_CLAIM: "groups"
+          # Who may have a profile (one group is enough). Someone taken out of
+          # the group is refused at their next sign-in and signed out.
+          OIDC_ALLOWED_GROUPS: "Gym Users,Lab Admins"
           OIDC_ROLE_MAP: "admin=Lab Admins"
           # No "Continue without account" on the public site.
           ALLOW_GUEST: "0"
