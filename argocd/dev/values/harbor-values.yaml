@@ -123,12 +123,22 @@ registry:
   existingSecret: harbor-internal
   credentials:
     existingSecret: harbor-internal
-  resources:
-    requests:
-      cpu: 100m
-      memory: 128Mi
-    limits:
-      memory: 256Mi
+  # The chart reads resources per container (registry.registry and
+  # registry.controller), not registry.resources. Peaks: registry 21Mi,
+  # registryctl 30Mi (7 days to 2026-12-07).
+  registry:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+  controller:
+    resources:
+      requests:
+        memory: 48Mi
+      limits:
+        memory: 128Mi
 
 portal:
   resources:

@@ -1,0 +1,144 @@
+# Renders install.yaml (the vendored upstream ArgoCD manifest, kept
+# unedited - see its header) plus memory requests and limits for each
+# ArgoCD container. The limits satisfy the require-resource-limits Kyverno
+# policy (../kyverno-policies/). Sized from each container's 7-day peak
+# working set (2026-12-07): request about the peak, limit about twice it.
+# These patches survive an ArgoCD upgrade: replace install.yaml only.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - install.yaml
+patches:
+  # peak 964Mi
+  - target:
+      kind: StatefulSet
+      name: argocd-application-controller
+    patch: |-
+      apiVersion: apps/v1
+      kind: StatefulSet
+      metadata:
+        name: argocd-application-controller
+      spec:
+        template:
+          spec:
+            containers:
+              - name: argocd-application-controller
+                resources:
+                  requests:
+                    memory: 1Gi
+                  limits:
+                    memory: 2Gi
+  # peak 256Mi; renders Helm charts in bursts
+  - target:
+      kind: Deployment
+      name: argocd-repo-server
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: argocd-repo-server
+      spec:
+        template:
+          spec:
+            containers:
+              - name: argocd-repo-server
+                resources:
+                  requests:
+                    memory: 256Mi
+                  limits:
+                    memory: 1Gi
+  # peak 142Mi
+  - target:
+      kind: Deployment
+      name: argocd-server
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: argocd-server
+      spec:
+        template:
+          spec:
+            containers:
+              - name: argocd-server
+                resources:
+                  requests:
+                    memory: 160Mi
+                  limits:
+                    memory: 512Mi
+  # peak 102Mi
+  - target:
+      kind: Deployment
+      name: argocd-redis
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: argocd-redis
+      spec:
+        template:
+          spec:
+            containers:
+              - name: redis
+                resources:
+                  requests:
+                    memory: 112Mi
+                  limits:
+                    memory: 256Mi
+  # peak 34Mi
+  - target:
+      kind: Deployment
+      name: argocd-applicationset-controller
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: argocd-applicationset-controller
+      spec:
+        template:
+          spec:
+            containers:
+              - name: argocd-applicationset-controller
+                resources:
+                  requests:
+                    memory: 48Mi
+                  limits:
+                    memory: 128Mi
+  # peak 45Mi
+  - target:
+      kind: Deployment
+      name: argocd-notifications-controller
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: argocd-notifications-controller
+      spec:
+        template:
+          spec:
+            containers:
+              - name: argocd-notifications-controller
+                resources:
+                  requests:
+                    memory: 48Mi
+                  limits:
+                    memory: 128Mi
+  # peak 33Mi
+  - target:
+      kind: Deployment
+      name: argocd-dex-server
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: argocd-dex-server
+      spec:
+        template:
+          spec:
+            containers:
+              - name: dex
+                resources:
+                  requests:
+                    memory: 48Mi
+                  limits:
+                    memory: 128Mi

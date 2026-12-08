@@ -30,6 +30,10 @@ spec:
               namespaces:
                 - kube-system
                 - kube-public
+                # local-path-provisioner was installed by hand with Helm and
+                # is not an ArgoCD Application, so there is no values file to
+                # set its limit in. Remove this line when it is onboarded.
+                - local-path-storage
       validate:
         message: "Every container needs a memory limit. Add resources.limits.memory."
         foreach:

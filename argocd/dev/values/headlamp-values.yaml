@@ -43,3 +43,13 @@ config:
       hasScopes: true
     callbackURL: "https://headlamp.lab.pcenicni.dev/oidc-callback"
     useCookie: true
+
+# Memory requests and limits for the require-resource-limits Kyverno policy.
+# Sized from the 7-day peak working set (2026-12-07): request about the
+# peak, limit about twice it.
+# Peak 54Mi.
+resources:
+  requests:
+    memory: 64Mi
+  limits:
+    memory: 192Mi

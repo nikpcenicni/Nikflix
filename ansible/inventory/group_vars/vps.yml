@@ -1,0 +1,28 @@
+---
+# Hosts outside the home network (the status VPS). Read by
+# playbooks/harden_vps.yml and playbooks/status_vps.yml.
+
+# Public keys allowed to log in as root. The private keys are not in this
+# repository: the user keeps them (generated 2026-12-07, one zip with three
+# key pairs). The admin Mac's ~/.ssh/id_ed25519 (Ansible's key for this
+# group, see hosts.yml) stays authorised too and is not listed here.
+# Adding a key here and running harden_vps.yml authorises it; removing a key
+# here does NOT remove it from the VPS (edit /root/.ssh/authorized_keys).
+vps_authorized_keys:
+  - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINfRPxjKNlGWVlxmjUMIuMj8ldylA0uGr55Zs0EFTYIs nikflix-vps-1
+  - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGOUyug7VJ8UzeQTIPSM12CwZSdBTOP1j7L5GzMzoymn nikflix-vps-2
+  - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOxUHt2/EploYOqU/INsjIKZVtLVBG8MvH1d2/yhYg+v nikflix-vps-3
+
+# Inbound ports the host firewall (ufw) allows. Everything else is dropped.
+# Caddy publishes 80 and 443 (443/udp is HTTP/3).
+vps_firewall_allow:
+  - {port: "22", proto: tcp, comment: ssh}
+  - {port: "80", proto: tcp, comment: caddy http}
+  - {port: "443", proto: tcp, comment: caddy https}
+  - {port: "443", proto: udp, comment: caddy http3}
+
+# hardening role overrides. The VPS is on the internet: no LAN range to
+# exempt from fail2ban.
+fail2ban_ignoreip:
+  - 127.0.0.1/8
+  - ::1

@@ -2,6 +2,14 @@
 # Mode: Audit - generates PolicyReport entries but does not block
 # deployments. Switch validationFailureAction to Enforce once cluster
 # images have been migrated to Harbor (registry.lab.pcenicni.dev).
+#
+# Each image is normalised first (image_normalize): a Docker Hub image
+# written without a registry, like `mariadb:11.8.5` or `goharbor/harbor-core`,
+# becomes `docker.io/library/mariadb:11.8.5` / `docker.io/goharbor/...`
+# and matches docker.io. Without this, every short Docker Hub name failed.
+# lscr.io is LinuxServer's registry (only its linuxserver/ images), and
+# public.ecr.aws/docker/library/ is AWS's mirror of the Docker official
+# images (not the rest of public.ecr.aws, where anyone can publish).
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
 metadata:
@@ -13,7 +21,8 @@ metadata:
     policies.kyverno.io/description: >-
       Images must originate from an approved registry. Current allowlist:
       registry.lab.pcenicni.dev (Harbor), ghcr.io, quay.io,
-      registry.k8s.io, docker.io, code.forgejo.org (Forgejo's own registry). Switch to Enforce after all workloads
+      registry.k8s.io, docker.io, code.forgejo.org (Forgejo's own registry),
+      lscr.io/linuxserver, public.ecr.aws/docker/library. Switch to Enforce after all workloads
       are pulling from Harbor.
 spec:
   validationFailureAction: Audit
@@ -31,27 +40,33 @@ spec:
                 - kube-system
                 - kube-public
       validate:
-        message: "Every image must come from an approved registry (registry.lab.pcenicni.dev, ghcr.io, quay.io, registry.k8s.io, docker.io, code.forgejo.org)."
+        message: "Every image must come from an approved registry (registry.lab.pcenicni.dev, ghcr.io, quay.io, registry.k8s.io, docker.io, code.forgejo.org, lscr.io/linuxserver, public.ecr.aws/docker/library)."
         foreach:
           - list: "request.object.spec.[ephemeralContainers, initContainers, containers][]"
             deny:
               conditions:
                 all:
-                  - key: "{{ element.image }}"
+                  - key: "{{ image_normalize(element.image) }}"
                     operator: NotEquals
                     value: "registry.lab.pcenicni.dev*"
-                  - key: "{{ element.image }}"
+                  - key: "{{ image_normalize(element.image) }}"
                     operator: NotEquals
                     value: "ghcr.io*"
-                  - key: "{{ element.image }}"
+                  - key: "{{ image_normalize(element.image) }}"
                     operator: NotEquals
                     value: "quay.io*"
-                  - key: "{{ element.image }}"
+                  - key: "{{ image_normalize(element.image) }}"
                     operator: NotEquals
                     value: "registry.k8s.io*"
-                  - key: "{{ element.image }}"
+                  - key: "{{ image_normalize(element.image) }}"
                     operator: NotEquals
                     value: "docker.io*"
-                  - key: "{{ element.image }}"
+                  - key: "{{ image_normalize(element.image) }}"
                     operator: NotEquals
                     value: "code.forgejo.org*"
+                  - key: "{{ image_normalize(element.image) }}"
+                    operator: NotEquals
+                    value: "lscr.io/linuxserver/*"
+                  - key: "{{ image_normalize(element.image) }}"
+                    operator: NotEquals
+                    value: "public.ecr.aws/docker/library/*"

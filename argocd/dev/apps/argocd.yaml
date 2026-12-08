@@ -7,6 +7,8 @@
 # root-app-dev.yaml) creates this Application the same as any other, and
 # from then on this Application's own future changes reconcile from git
 # too, same as everything else in dev/apps/.
+# ../manifests/argocd/kustomization.yaml renders install.yaml unchanged plus
+# memory requests and limits for each ArgoCD container.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
