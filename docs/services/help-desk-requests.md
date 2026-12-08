@@ -402,6 +402,20 @@ Use this when n8n left part of a request open, or when n8n is down. Do
 the steps in authentik (`auth.lab.pcenicni.dev`, *Directory*), then write
 the username in **authentik username** and close the ticket.
 
+!!! warning "Do not send set-password emails from the authentik admin"
+    authentik puts the address of the page you work on into the links of
+    its emails. The admin is on `auth.lab.pcenicni.dev`, so **Send
+    recovery link**, **Create recovery link** and invitations made there
+    link to that internal address, which does not open outside the home
+    network. Send these emails one of these ways:
+
+    - **n8n is up:** open a Sign-in help ticket, *Send my invitation
+      email again*, for the user and approve it. n8n asks authentik as
+      `auth.nikflix.ca`, so the link is `https://auth.nikflix.ca/...`.
+    - **n8n is down:** tell the user to open `https://auth.nikflix.ca`,
+      click *Forgot username or password?* and type their email address.
+      The reset starts on the public address, so its link does too.
+
 ### Invite a new user
 
 1. Check the request: does the requester know the person, and is the
@@ -411,11 +425,12 @@ the username in **authentik username** and close the ticket.
 3. Add the user to **Jellyfin Users**, so they can watch. Requests and
    Help Desk are open to every user.
 4. If the ticket names a family group, add the user to that group too.
-5. On the user's page, click **Send recovery link**. The user gets an
-   email from the recovery flow and sets their own password. Do not
-   send a password through the ticket.
+5. Get the set-password email to the user as the warning above says. Do
+   not use **Send recovery link** on the user's page: its link goes to
+   the internal address. Do not send a password through the ticket.
 6. Reply on the ticket: the account exists, and they should look for the
-   email.
+   email (or, if n8n is down, use *Forgot username or password?* on
+   `https://auth.nikflix.ca`).
 
 ### Family group change
 
@@ -434,7 +449,7 @@ Somebody under *Anyone else* who has no account yet needs an
 | Request | Do this in authentik |
 |---|---|
 | Access to an app | Open the app's group (*NF App* in Helpdesk shows which) > *Users* > *Add existing user*. |
-| Send the invitation again | Open the user > **Send recovery link**. |
+| Send the invitation again | Not from the authentik admin (internal link). Open a Sign-in help ticket for them, or tell them to use *Forgot username or password?* on `https://auth.nikflix.ca` (see the warning above). |
 | Remove two-factor | Open the user > *MFA authenticators*, delete each device. |
 | Change the name or email | Open the user > *Edit*. |
 | Close the account | Open the user > *Deactivate*. To open it again: *Activate*. |
