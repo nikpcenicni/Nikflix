@@ -185,7 +185,7 @@ configMaps:
             - Switch shop:
                 icon: mdi-nintendo-switch
                 href: https://shop.nikflix.ca
-                description: Switch games for CyberFoil (own shop account)
+                description: Switch games for CyberFoil (app password on the Switch)
         - Home:
             - Recipes:
                 icon: mdi-chef-hat
@@ -199,6 +199,10 @@ configMaps:
                 icon: mdi-robot-outline
                 href: https://ai.nikflix.ca
                 description: Chat with AI models (ask for access in Help Desk)
+            - Gym:
+                icon: mdi-dumbbell
+                href: https://gym.nikflix.ca
+                description: Workouts and progress (OpenGym)
         - Account and help:
             - Nikflix account:
                 icon: authentik.png

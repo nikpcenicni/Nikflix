@@ -11,11 +11,16 @@
 # The API stores its SQLite database under /data - a local-path PVC holds
 # this so it survives pod restarts. The web container is stateless.
 #
-# No forward-auth middleware: openGym uses WebAuthn passkeys for auth.
-# Passkeys are bound to the origin (gym.lab.pcenicni.dev), so each user
-# registers a credential directly with openGym - no SSO layer needed or
-# appropriate (same reasoning as vikunja/seerr: users interact with the
-# login flow directly).
+# Public at gym.nikflix.ca (through Nginx Proxy Manager, like the other
+# nikflix.ca apps); gym.lab.pcenicni.dev redirects there
+# (../manifests/ingress-apps/legacy-redirects.yaml).
+#
+# Sign-in is authentik only (OIDC_ONLY, application "Gym" in
+# authentik-values.yaml): no passkey or password sign-ups; passkey and
+# password sign-ins only for OpenGym admins, as a way in when authentik is
+# down. Lab Admins are admins (OIDC_ROLE_MAP). Every Nikflix user may sign
+# in; the first sign-in makes their profile. Client id and secret come from
+# the opengym-oidc Secret (../manifests/secrets/opengym-oidc.yaml).
 #
 # RP_ID and ORIGIN must match the public hostname exactly: WebAuthn
 # validates that the origin the browser reports matches RP_ID, and it
@@ -39,9 +44,24 @@ controllers:
           # ORIGIN is the full URL the browser shows. A mismatch between
           # either of these and the actual hostname causes passkey
           # registration and assertion to fail with an origin mismatch error.
-          RP_ID: "gym.lab.pcenicni.dev"
-          ORIGIN: "https://gym.lab.pcenicni.dev"
+          RP_ID: "gym.nikflix.ca"
+          ORIGIN: "https://gym.nikflix.ca"
           RP_NAME: "openGym"
+          # OIDC (authentik). The callback is <ORIGIN>/api/oidc/callback.
+          OIDC_ISSUER: "https://auth.nikflix.ca/application/o/opengym/"
+          OIDC_LABEL: "Nikflix"
+          OIDC_ONLY: "1"
+          OIDC_SCOPES: "openid profile email"
+          OIDC_GROUPS_CLAIM: "groups"
+          OIDC_ROLE_MAP: "admin=Lab Admins"
+          # No "Continue without account" on the public site.
+          ALLOW_GUEST: "0"
+          # Client address from X-Forwarded-For (Nginx Proxy Manager, then
+          # Traefik) for the sign-in throttle.
+          TRUST_PROXY: "1"
+        envFrom:
+          - secretRef:
+              name: opengym-oidc
         probes:
           liveness:
             enabled: true
@@ -118,25 +138,20 @@ service:
 
 ingress:
   main:
+    # gym.nikflix.ca: Nginx Proxy Manager ends TLS and sends plain HTTP to
+    # Traefik's `web` entrypoint (same as recipes.nikflix.ca). No
+    # forward-auth: OpenGym signs people in with authentik itself (OIDC).
     className: traefik
     annotations:
-      cert-manager.io/cluster-issuer: letsencrypt-prod
-      traefik.ingress.kubernetes.io/router.entrypoints: websecure
-      # No forward-auth middleware: openGym handles authentication itself
-      # via WebAuthn passkeys. Adding forward-auth here would break passkey
-      # registration and login, since the passkey origin assertion would
-      # have to pass through the authentik proxy layer first.
+      traefik.ingress.kubernetes.io/router.entrypoints: web
     hosts:
-      - host: gym.lab.pcenicni.dev
+      - host: gym.nikflix.ca
         paths:
           - path: /
             pathType: Prefix
             service:
               identifier: main
               port: http
-    tls:
-      - hosts: ["gym.lab.pcenicni.dev"]
-        secretName: opengym-tls
 
 persistence:
   data:

@@ -320,7 +320,7 @@ configMaps:
                 siteMonitor: http://helpdesk.helpdesk.svc.cluster.local:8080/api/method/ping
             - openGym:
                 icon: mdi-dumbbell
-                href: https://gym.lab.pcenicni.dev
+                href: https://gym.nikflix.ca
                 description: Gym & bodyweight workout tracker
                 siteMonitor: http://opengym.opengym.svc.cluster.local:80
         - Monitoring:

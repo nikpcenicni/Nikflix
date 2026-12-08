@@ -307,6 +307,19 @@ global:
           name: authentik-aerofoil
           key: AEROFOIL_OAUTH_CLIENT_SECRET
           optional: true
+    # OpenGym (application "Gym", slug opengym) - ../manifests/secrets/opengym-oidc.yaml
+    - name: OPENGYM_OAUTH_CLIENT_ID
+      valueFrom:
+        secretKeyRef:
+          name: authentik-opengym
+          key: OPENGYM_OAUTH_CLIENT_ID
+          optional: true
+    - name: OPENGYM_OAUTH_CLIENT_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: authentik-opengym
+          key: OPENGYM_OAUTH_CLIENT_SECRET
+          optional: true
     # Harbor - add HARBOR_OAUTH_CLIENT_ID and HARBOR_OAUTH_CLIENT_SECRET to
     # authentik-oauth-clients.yaml via `sops` before deploying harbor.yaml.
     - name: HARBOR_OAUTH_CLIENT_ID
@@ -1316,6 +1329,48 @@ additionalObjects:
               policy_engine_mode: any
               meta_launch_url: "https://budget.nikflix.ca"
               meta_description: "Budgets (Actual)"
+              open_in_new_tab: false
+          # --- Gym (OpenGym) -----------------------------------------------
+          # OpenGym (gym.nikflix.ca, ../values/opengym-values.yaml) signs in
+          # only with authentik (OIDC_ONLY): passkey and password sign-ins are
+          # for its admins, as a way in when authentik is down. No policy
+          # binding, like Books: every Nikflix user may sign in. OpenGym makes
+          # Lab Admins its admins (OIDC_ROLE_MAP, from the groups claim).
+          - model: authentik_providers_oauth2.oauth2provider
+            id: provider-opengym
+            identifiers:
+              name: "Gym"
+            attrs:
+              name: "Gym"
+              authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+              invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+              client_type: confidential
+              grant_types:
+                - authorization_code
+                - refresh_token
+              client_id: !Env OPENGYM_OAUTH_CLIENT_ID
+              client_secret: !Env OPENGYM_OAUTH_CLIENT_SECRET
+              include_claims_in_id_token: true
+              redirect_uris:
+                - url: "https://gym.nikflix.ca/api/oidc/callback"
+                  matching_mode: strict
+              signing_key: !Find [authentik_crypto.certificatekeypair, [name, "authentik Self-signed Certificate"]]
+              property_mappings:
+                - !Find [authentik_providers_oauth2.scopemapping, [scope_name, openid]]
+                - !Find [authentik_providers_oauth2.scopemapping, [scope_name, email]]
+                - !Find [authentik_providers_oauth2.scopemapping, [scope_name, profile]]
+          - model: authentik_core.application
+            id: application-opengym
+            identifiers:
+              slug: opengym
+            attrs:
+              name: Gym
+              slug: opengym
+              group: Apps
+              provider: !KeyOf provider-opengym
+              policy_engine_mode: any
+              meta_launch_url: "https://gym.nikflix.ca"
+              meta_description: "Workout tracker (OpenGym)"
               open_in_new_tab: false
           # --- Open WebUI --------------------------------------------------
           # Open WebUI (ai.nikflix.ca, ../manifests/open-webui/). The API keys

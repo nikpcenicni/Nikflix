@@ -202,3 +202,42 @@ spec:
                 name: aerofoil
                 port:
                   number: 8465
+---
+# gym.lab.pcenicni.dev -> gym.nikflix.ca (OpenGym moved to the public name
+# on 2026-12-08; its passkeys and OIDC callback are bound to that name).
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: lab-gym-redirect
+  namespace: opengym
+spec:
+  redirectRegex:
+    regex: ^https?://[^/]+(/.*)?$
+    replacement: https://gym.nikflix.ca${1}
+    permanent: false
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: gym-lab-redirect
+  namespace: opengym
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: opengym-lab-gym-redirect@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: ["gym.lab.pcenicni.dev"]
+      secretName: opengym-tls
+  rules:
+    - host: gym.lab.pcenicni.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: opengym
+                port:
+                  number: 80
