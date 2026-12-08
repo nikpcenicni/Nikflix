@@ -50,13 +50,13 @@ webhooksCleanup:
   image:
     registry: docker.io
     repository: alpine/k8s
-    tag: '1.35.9'
+    tag: '1.37.3'
 
 policyReportsCleanup:
   image:
     registry: docker.io
     repository: alpine/k8s
-    tag: '1.35.9'
+    tag: '1.37.3'
 
 # The CRDs of the CEL policy types (policies.kyverno.io, from the
 # kyverno-api sub-chart) render with `labels: {}` and `annotations: {}` by
