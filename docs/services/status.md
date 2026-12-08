@@ -48,6 +48,7 @@ body, or a certificate that expires in less than 7 days.
 | Home | Recipes | `https://recipes.nikflix.ca/api/app/about` (`production` = `true`) |
 | Home | Budget | `https://budget.nikflix.ca/health` (`status` = `UP`) |
 | Home | AI chat | `https://ai.nikflix.ca/health` (`status` = `true`) |
+| Home | Gym | `https://gym.nikflix.ca/api/health` (`ok` = `true`) |
 | Account and help | Nikflix account (sign-in) | `https://auth.nikflix.ca/-/health/live/` |
 | Account and help | Help Desk | `https://help.nikflix.ca/api/method/ping` |
 | Account and help | Notifications | `https://notify.nikflix.ca/health` (`health` = `green`) |

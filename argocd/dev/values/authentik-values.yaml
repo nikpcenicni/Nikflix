@@ -1333,9 +1333,11 @@ additionalObjects:
           # --- Gym (OpenGym) -----------------------------------------------
           # OpenGym (gym.nikflix.ca, ../values/opengym-values.yaml) signs in
           # only with authentik (OIDC_ONLY): passkey and password sign-ins are
-          # for its admins, as a way in when authentik is down. No policy
-          # binding, like Books: every Nikflix user may sign in. OpenGym makes
-          # Lab Admins its admins (OIDC_ROLE_MAP, from the groups claim).
+          # for its admins, as a way in when authentik is down. Only "Gym
+          # Users" and Lab Admins may sign in (policy bindings below, and
+          # OIDC_ALLOWED_GROUPS in OpenGym). Users ask in Help Desk ("Access to
+          # an app", "Gym"); n8n adds them to "Gym Users". OpenGym makes Lab
+          # Admins its admins (OIDC_ROLE_MAP, from the groups claim).
           - model: authentik_providers_oauth2.oauth2provider
             id: provider-opengym
             identifiers:
@@ -1372,6 +1374,36 @@ additionalObjects:
               meta_launch_url: "https://gym.nikflix.ca"
               meta_description: "Workout tracker (OpenGym)"
               open_in_new_tab: false
+          - model: authentik_core.group
+            id: group-gym-users
+            identifiers:
+              name: Gym Users
+            attrs:
+              name: Gym Users
+              attributes:
+                self_service_app: Gym
+                self_service_description: Track your workouts and progress (OpenGym)
+            permissions:
+              - permission: authentik_core.add_user_to_group
+                role: !Find [authentik_rbac.role, [name, n8n automation]]
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !KeyOf application-opengym
+              group: !KeyOf group-gym-users
+            attrs:
+              order: 0
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !KeyOf application-opengym
+              group: !KeyOf group-lab-admins
+            attrs:
+              order: 1
+              enabled: true
+              negate: false
+              timeout: 30
           # --- Open WebUI --------------------------------------------------
           # Open WebUI (ai.nikflix.ca, ../manifests/open-webui/). The API keys
           # cost money, so only "Open WebUI Users" and "Open WebUI Admins" may
