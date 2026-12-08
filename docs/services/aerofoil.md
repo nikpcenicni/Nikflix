@@ -21,31 +21,30 @@ flowchart LR
 ```
 
 - **Aerofoil** runs in the `aerofoil` namespace
-  (`argocd/dev/manifests/aerofoil/`). The image is pinned
-  (`docker.io/luketanti/aerofoil:2.6.2` with its digest). Aerofoil is a
-  fork of Ownfoil.
-- **The image starts as root.** `run.sh` makes the `PUID`/`PGID` user,
-  changes the owner of `/app`, then runs the app as that user. `PUID` and
-  `PGID` are `1004`, the NAS's `media` user and group, as in the media
-  stack. The container keeps only the capabilities for that.
-- **At start, `chown` prints "Operation not permitted"** for the NFS
-  folders. The NAS squashes root, so root cannot change their owner. This
-  is not a problem: the folders already belong to `1004`.
+  (`argocd/dev/manifests/aerofoil/`). The image is our fork,
+  [nikpcenicni/AeroFoil](https://github.com/nikpcenicni/AeroFoil)
+  (`ghcr.io/nikpcenicni/aerofoil`, pinned to a `sha-` tag with its
+  digest). The fork adds authentik sign-in (OIDC), app passwords and
+  security fixes to luketanti/aerofoil, itself a fork of Ownfoil. Until
+  2026-12-08 the image was `docker.io/luketanti/aerofoil:2.6.2`.
+- **It runs as `1004:1004`**, the NAS's `media` user and group, as in
+  the media stack, with no capabilities. The Deployment starts
+  `python /app/app.py` directly, not the image's `run.sh`: `run.sh` (as
+  root) changes the owner of `/app/data` and stops at the first error,
+  and the NAS squashes root, so it fails on the NFS folders. All files on
+  the volumes already belong to `1004`.
 - **Settings are in `/app/config/settings.yaml`**, not in env vars.
   Change them in the web UI (*Settings*), as an admin.
-- **Accounts are Aerofoil's own** (admins `admin` and `akadmin`, users
-  `Zoe` and `gsdavidp`, and the service account `n8n-automation`).
-  `akadmin` (made 2026-12-07) has its password in the macOS keychain of
-  the admin workstation (service `shop.nikflix.ca`). Tinfoil and
-  CyberFoil send them as HTTP basic auth, so there is no authentik in
-  front. **New accounts are self-service:** users ask in Help Desk
-  (*Access to an app*, *Switch shop*); after an admin approves, n8n
-  creates the account and sends the password in the ticket reply (see
+- **Sign-in is authentik (OIDC)** on the web: see
+  [Sign-in](#sign-in). Tinfoil and CyberFoil cannot use SSO; they send
+  an **app password** (made on the web, *Profile*) as HTTP basic auth.
+- **New accounts are self-service:** users ask in Help Desk (*Access to
+  an app*, *Switch shop*); after an admin approves, n8n adds them to the
+  authentik group **Switch Shop Users**, and their first sign-in creates
+  the shop account (see
   [Switch shop accounts](help-desk-requests.md#switch-shop-accounts)).
-  The authentik group **Switch Shop Users** records who asked and got
-  access; Aerofoil does not read it.
-- **`n8n-automation`** is an Aerofoil admin (it must be, to create
-  users). Its password is in the SopsSecret `n8n-aerofoil` (n8n
+- **`n8n-automation`** is an Aerofoil admin (it must be, to approve
+  title requests). Its password is in the SopsSecret `n8n-aerofoil` (n8n
   namespace). n8n reaches Aerofoil on port 8465 (NetworkPolicies
   `allow-n8n-ingress` in `aerofoil.yaml`, `allow-egress` in `n8n.yaml`). The shop is private
   (`shop.public: false`): every request needs an account.
@@ -55,6 +54,27 @@ flowchart LR
   (`argocd/dev/manifests/network-policies/aerofoil.yaml`; the other side
   is `allow-aerofoil-requests` in `media.yaml`). See
   [Requests and downloads](#requests-and-downloads).
+
+## Sign-in
+
+| Item | Value |
+|---|---|
+| authentik | Application **Switch shop** (slug `aerofoil`), provider **Switch shop**, in the blueprint in `argocd/dev/values/authentik-values.yaml`. Redirect URI `https://shop.nikflix.ca/login/oidc/callback` (strict). Only **Switch Shop Users** and **Lab Admins** may sign in (policy bindings) |
+| Client | `AEROFOIL_OIDC_CLIENT_ID`/`_SECRET` in the Secret `aerofoil-oidc`, the same values as `authentik-aerofoil` (both in `argocd/dev/manifests/secrets/aerofoil-oidc.yaml`). `AEROFOIL_SECRET_KEY` there keeps sessions across restarts |
+| Env | `AEROFOIL_OIDC_ENABLED`, `_ISSUER` (`https://auth.nikflix.ca/application/o/aerofoil/`), `_REDIRECT_URI`, `_SCOPES`, `_DISPLAY_NAME` (button *Sign in with Nikflix*) in the Deployment. Fields set by env are read-only in the web UI |
+| Group mapping | The `oidc` block of `/app/config/settings.yaml` (it has no env vars): **Lab Admins** = admin, **Switch Shop Users** = shop, only users in one of them may sign in (`require_group`), accounts are made at the first sign-in (`auto_provision`). Change it in *Settings › Authentication*. Mapping runs at each sign-in |
+| Matching | By authentik's issuer and subject (the hashed user id), never by user name or email. An SSO user whose user name is taken gets a numbered name (for example `Zoe2`) |
+| Local passwords | Still on (`allow_local_login`): the recovery admin `admin`, `n8n-automation`, and shop clients. Local sign-in is at `/login?local=1` if the form is hidden |
+| Network | The pod reaches `auth.nikflix.ca` through Nginx Proxy Manager (CoreDNS sends the name to `192.168.60.20`; egress rule in `network-policies/aerofoil.yaml`) |
+
+Accounts on 2026-12-08: `admin` (local, recovery; password in Aerofoil
+only), `akadmin`, `Zoe` and `gsdavidp` (linked to their authentik
+accounts when SSO was turned on, so they keep their shop accounts), and
+`n8n-automation` (local, service account).
+
+Removing someone from **Switch Shop Users** stops their web sign-in, but
+their **app passwords keep working** until they expire or are revoked.
+Revoke them, or freeze the account, in Aerofoil (*Users*).
 
 ## Storage
 

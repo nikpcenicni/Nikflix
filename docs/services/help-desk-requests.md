@@ -165,35 +165,21 @@ the person by hand. Do not mark a group that gives admin rights.
 
 ### Switch shop accounts
 
-The Switch shop (Aerofoil, [Aerofoil](aerofoil.md)) does not use
-authentik sign-in: Tinfoil and CyberFoil send a user name and a password
-of the shop's own. Its group **Switch Shop Users** has a third
-attribute, `self_service_provision: aerofoil`. For such a group,
-*Helpdesk: Access to an app* also:
+The Switch shop (Aerofoil, [Aerofoil](aerofoil.md)) signs people in with
+authentik (OIDC) and creates the shop account at the first sign-in. Its
+group **Switch Shop Users** has a third attribute,
+`self_service_provision: aerofoil`. For such a group, *Helpdesk: Access
+to an app* does what it does for any app (adds the account to the group)
+and only changes **the reply to the requester**: sign in at
+`shop.nikflix.ca` with *Sign in with Nikflix*, then make an **app
+password** on *Profile* for CyberFoil (the Switch cannot use SSO), and
+the CyberFoil article.
 
-- **When it checks the request:** signs in to Aerofoil and looks for a
-  shop account with the same user name as the authentik account (not
-  case-sensitive). If there is one, the push says so with ⚠.
-- **After approval:** creates the shop account: the authentik user name,
-  a random password of 16 letters and digits (no look-alikes), shop and
-  cheats access, no save backups, not admin. An existing account is not
-  changed.
-- **The reply to the requester** has the user name, the password, the
-  steps to change it (*Profile* on `shop.nikflix.ca`), and the CyberFoil
-  article. The password is **only** in that reply (and its email): not
-  in the internal comment, the admin push, or n8n's ticket fields.
-- **If it fails** (Aerofoil down, login refused), the ticket stays
-  *Open* with ⚠: make the account by hand in Aerofoil (*Users*).
+n8n does not create shop accounts any more (until 2026-12-08 it made a
+local account with a random password and sent it in the reply).
 
-n8n signs in to Aerofoil as the Aerofoil admin account `n8n-automation`
-(Aerofoil has no API keys; n8n posts to `/login` and uses the session
-cookie). Its password is in the SopsSecret `n8n-aerofoil`
-(`argocd/dev/manifests/secrets/n8n-aerofoil.yaml`). Code nodes may
-`require('crypto')` (`NODE_FUNCTION_ALLOW_BUILTIN=crypto` in the n8n
-Deployment) for the password.
-
-Closing an authentik account or removing someone from **Switch Shop
-Users** does not change the shop account. Freeze or delete it by hand in
+Removing someone from **Switch Shop Users** stops their web sign-in, but
+not their app passwords: revoke those, or freeze the account, by hand in
 Aerofoil (*Users*).
 
 ## Fields

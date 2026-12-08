@@ -658,11 +658,13 @@ REQUEST_DESCRIPTION = (
     " $json.description ? `Note: ${$json.description}` : '', '', $json.effect].join('\\n') }}"
 )
 
-# Switch shop (Aerofoil) accounts, for app groups with the attribute
-# self_service_provision: aerofoil (authentik group "Switch Shop Users").
-# Aerofoil has no API keys: sign in at /login as n8n-automation
-# (../secrets/n8n-aerofoil.yaml) and use the session cookie. A random
-# password goes only into the reply to the requester.
+# Aerofoil (Switch shop) helpers. Aerofoil has no API keys: sign in at
+# /login as n8n-automation (../secrets/n8n-aerofoil.yaml) and use the
+# session cookie. Used by "Games: approve shop requests". The app-access
+# workflow no longer creates shop accounts: Aerofoil signs people in with
+# authentik and creates the account at the first sign-in (group "Switch
+# Shop Users", attribute self_service_provision: aerofoil, changes only the
+# reply).
 AEROFOIL_JS = r"""
 const AF = $env.AEROFOIL_URL;
 const afLogin = async () => {
@@ -842,13 +844,7 @@ const group = app ? await akGroup(app.group_name) : null;
 if (app && !group) problems.push(`Group not found in authentik: ${app.group_name}`);
 const provision = group ? ((group.attributes || {}).self_service_provision || null) : null;
 const already = !!(target && group && (target.groups_obj || []).some((g) => g.pk === group.pk));
-let shopUser = null;
-if (provision === 'aerofoil' && target) {
-  try { shopUser = afFind(await afUsers(await afLogin()), target.username); }
-  catch (e) { problems.push(`Could not check the Switch shop: ${e.message}`); }
-  if (shopUser) problems.push(`${target.username} already has a Switch shop account (${shopUser.user}${shopUser.frozen ? ', frozen' : ''}): n8n will not change it.`);
-}
-if (already && !(provision === 'aerofoil' && !shopUser)) problems.push(`${target.username} can already use ${t.nf_app}.`);
+if (already) problems.push(`${target.username} can already use ${t.nf_app}.`);
 if (target && !target.is_active) problems.push(`${target.username} is closed (inactive).`);
 const rel = await relation(by, target);
 const refused = await refuseUnlessAllowed(t, by, target, rel, 'app access');
@@ -856,7 +852,7 @@ if (refused) return refused;
 if (rel.warn) problems.push(rel.text);
 const who = target ? `${target.name} (${target.username})` : t.nf_account || '?';
 const effect = provision === 'aerofoil'
-  ? `Approve adds the account to the authentik group ${group.name} and creates the Switch shop account ${target ? target.username : '?'} with a random password, which goes in the reply to the requester.`
+  ? `Approve adds the account to the authentik group ${group.name}. The person signs in to the Switch shop with their Nikflix account; the first sign-in creates the shop account.`
   : `Approve adds the account to the authentik group ${app ? app.group_name : '?'}.`;
 return [{ json: {
   ticket: t.name, subject: t.subject, requester: t.raised_by, description: ticketNote(t.description),
@@ -884,32 +880,17 @@ else {
   } catch (e) { issues.push(akError(e)); }
 }
 if (r.provision === 'aerofoil' && r.target) {
+  // Aerofoil signs in with authentik (OIDC): the first sign-in creates the
+  // shop account. Tinfoil and CyberFoil cannot use SSO, so each person makes
+  // an app password on the Profile page.
   const guide = `${$env.HELPDESK_PUBLIC_URL}/help/articles/switchshop`;
   const shop = $env.AEROFOIL_PUBLIC_URL;
-  try {
-    const cookie = await afLogin();
-    const existing = afFind(await afUsers(cookie), r.target.username);
-    if (existing) {
-      done.push(`${r.target.username} already had the Switch shop account ${existing.user} (not changed)`);
-      replyHtml = `<p>${esc(r.target.name)} already has a Switch shop account. The user name is <b>${esc(existing.user)}</b>. `
-        + `If you do not know the password, reply to this ticket and we will set a new one.</p>`
-        + `<p>To set up your Switch, see <a href="${guide}">Installing Switch games from the shop with CyberFoil</a>.</p>`;
-    } else {
-      const password = newPassword();
-      const res = await af(cookie, 'POST', '/api/user/signup', {
-        user: r.target.username, password, admin_access: false, shop_access: true, backup_access: false, cheat_access: true,
-      });
-      const made = afFind(await afUsers(cookie), r.target.username);
-      if (!res || res.success !== true || !made) throw new Error(`Aerofoil did not create ${r.target.username}`);
-      done.push(`Created the Switch shop account ${made.user} (password in the reply to the requester)`);
-      replyHtml = `<p>${esc(r.target.name)} can now use the Switch shop at <a href="${shop}">${esc(shop.replace(/^https?:\/\//, ''))}</a>. `
-        + 'The shop has its own account, not your Nikflix account:</p>'
-        + `<ul><li>User name: <b>${esc(made.user)}</b></li><li>Password: <b>${esc(password)}</b></li></ul>`
-        + `<p>Sign in at <a href="${shop}">${esc(shop.replace(/^https?:\/\//, ''))}</a>, open <b>Profile</b>, and change the password. `
-        + 'Then delete this email.</p>'
-        + `<p>To set up your Switch, see <a href="${guide}">Installing Switch games from the shop with CyberFoil</a>.</p>`;
-    }
-  } catch (e) { issues.push(`Switch shop account not made: ${e.message}. Make it by hand in Aerofoil (Users).`); }
+  const host = esc(shop.replace(/^https?:\/\//, ''));
+  replyHtml = `<p>${esc(r.target.name)} can now use the Switch shop at <a href="${shop}">${host}</a>. `
+    + 'Click <b>Sign in with Nikflix</b> and use your usual Nikflix account. Your first sign-in creates your shop account.</p>'
+    + '<p>The Switch cannot use that sign-in. On the shop website, open <b>Profile</b> and create an <b>app password</b> for your Switch, '
+    + 'then enter its user name and password in CyberFoil.</p>'
+    + `<p>To set up your Switch, see <a href="${guide}">Installing Switch games from the shop with CyberFoil</a>.</p>`;
 }
 return await finish(r, done, issues, replyHtml);
 """
