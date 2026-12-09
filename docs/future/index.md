@@ -16,7 +16,7 @@ The full production design is in
 | Backups | App exports by hand | Longhorn snapshots to S3 (Garage or SeaweedFS) on the NAS |
 | NAS | Interim OMV on VLAN 50 | Target NAS (MS-03, Rack 2) on VLAN 10 (NFS for Talos, SMB for the Mac Mini) |
 | DNS automation | Pi-hole wildcard by hand | external-dns, scoped to externally exposed apps |
-| External access | Jellyfin at `nikflix.ca`; `auth`, `help`, `request`, `rewind`, `books`, `dash`, `news`, `notify` and `inotify.nikflix.ca` through Nginx Proxy Manager in the DMZ, set by hand; `status.nikflix.ca` on a VPS; WireGuard for the lab | The reverse proxy on the k3s DMZ cluster, with external-dns for the public names only |
+| External access | Jellyfin at `nikflix.ca`; `auth`, `help`, `request`, `rewind`, `books`, `dash`, `news`, `notify` and `inotify.nikflix.ca` through Nginx Proxy Manager in the DMZ, set by hand; `status.nikflix.ca` on a VPS; WireGuard for the lab | Traefik on three Raspberry Pi edge proxies with one virtual IP (keepalived), with external-dns for the public names only |
 | Kyverno | 1 policy enforced, 2 audit | All policies enforced |
 
 ## Roadmap
@@ -90,7 +90,7 @@ Done 2026-12-05: Jellyfin at `nikflix.ca`, and `auth`, `help`, `request`,
 `rewind`, `books`, `dash`, `news`, `notify` and `inotify.nikflix.ca`,
 through Nginx Proxy Manager in the DMZ, and the status page on a VPS.
 Next: move
-the reverse proxy to a planned k3s cluster of three Raspberry Pis in Rack 1
+the reverse proxy to three planned Raspberry Pi edge proxies in Rack 1
 (see [Inbound from the internet](../reference/networking.md#inbound-from-the-internet)),
 and bring back external-dns scoped to the public apps only.
 </div>

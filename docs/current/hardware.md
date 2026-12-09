@@ -59,7 +59,7 @@ Talos VMs' NFS traffic to the NAS uses VLAN 10. See the
 | Legacy authentik (`auth1`, VM on `mercury`) | `192.168.50.190` | Legacy SSO for the legacy apps (Komodo). Jellyfin uses the cluster authentik since 2026-12-05 |
 | Nginx Proxy Manager (VM on `mercury`, DMZ) | `192.168.60.20` | Public reverse proxy (WAN 80/443) |
 | Mac mini (Jellyfin) | `192.168.50.155` | Media server |
-| Pi-hole (Raspberry Pi 5, 4 GB, PoE) | `192.168.1.127` | LAN DNS, with the `*.lab.pcenicni.dev` wildcard. Two Raspberry Pi 5 (2 GB) secondaries and a three-Pi k3s DMZ cluster and a Bambuddy Pi are planned. See [Raspberry Pi hosts](../hardware/rack-1-compute.md#raspberry-pi-hosts) |
+| Pi-hole (Raspberry Pi 5, 4 GB, PoE) | `192.168.1.127` | LAN DNS, with the `*.lab.pcenicni.dev` wildcard. Two Raspberry Pi 5 (2 GB) secondaries and three Raspberry Pi edge proxies and a Bambuddy Pi are planned. See [Raspberry Pi hosts](../hardware/rack-1-compute.md#raspberry-pi-hosts) |
 
 ## VM sizing per node
 

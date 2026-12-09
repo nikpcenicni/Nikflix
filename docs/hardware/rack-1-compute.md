@@ -132,9 +132,9 @@ the board in slot N to `r1-services` port N.
 | 2 | Pi-hole (primary) | Raspberry Pi 5 | 4 GB | `192.168.1.127` | 2 | In place |
 | 3 | Pi-hole (secondary) | Raspberry Pi 5 | 2 GB | TBD (VLAN 1) | 3 | Planned |
 | 4 | Pi-hole (secondary) | Raspberry Pi 5 | 2 GB | TBD (VLAN 1) | 4 | Planned |
-| 5 | k3s server: DMZ services, reverse proxy | Raspberry Pi 5 | 4 GB | TBD (VLAN 60) | 5 | Planned |
-| 6 | k3s server: DMZ services, reverse proxy | Raspberry Pi 5 | 4 GB | TBD (VLAN 60) | 6 | Planned |
-| 7 | k3s server: DMZ services, reverse proxy | Raspberry Pi 5 | 4 GB | TBD (VLAN 60) | 7 | Planned |
+| 5 | Edge proxy (Traefik, keepalived) | Raspberry Pi 5 | 4 GB | TBD (VLAN 60) | 5 | Planned |
+| 6 | Edge proxy (Traefik, keepalived) | Raspberry Pi 5 | 4 GB | TBD (VLAN 60) | 6 | Planned |
+| 7 | Edge proxy (Traefik, keepalived) | Raspberry Pi 5 | 4 GB | TBD (VLAN 60) | 7 | Planned |
 | 8 | Bambuddy (3D printer) | Raspberry Pi 5 | 4 GB | TBD | 8 | Planned |
 
 **Pi-hole secondaries (slots 3–4).** These are backups for LAN DNS. Use
@@ -143,38 +143,35 @@ setup, and the mount are the same for all three. Use Nebula Sync to copy
 the primary's settings (including the `*.lab.pcenicni.dev` wildcard) to
 the secondaries. Give all three addresses to clients as DNS servers.
 
-**k3s nodes (slots 5–7).** These three boards make a k3s cluster. It
-runs the public reverse proxy and the other DMZ services. It replaces
-Nginx Proxy Manager on `mercury`. See
-[Reverse proxy](../reference/networking.md#reverse-proxy).
+**Edge proxies (slots 5–7).** These three boards are the public entry
+point: every service published to the internet goes through them, and
+they run nothing else. They replace Nginx Proxy Manager on `mercury`.
+See [Reverse proxy](../reference/networking.md#reverse-proxy).
 
 - **Board:** Raspberry Pi 5, 4 GB, with the same PoE HAT as the Pi-hole
   hosts.
 - **Storage:** a high-endurance microSD card in each board. No NVMe.
-- **Roles:** three k3s servers with embedded etcd. etcd needs an odd
-  number of voting members, and three servers continue to operate if one
-  fails. Each server runs the reverse proxy and the DMZ services. There
-  is no separate edge node (decided 2026-12-09: the fourth board became
-  the Bambuddy Pi). See
+- **Software:** Traefik and keepalived on the OS, no Kubernetes
+  (decided 2026-12-09). The boards share one virtual IP. Ansible sets
+  them up from this repository. See
   [Reverse proxy](../reference/networking.md#reverse-proxy) for the
-  proxy layout.
+  layout.
 
 **Bambuddy (slot 8).** The fourth Raspberry Pi 5 (4 GB), first planned as
-the k3s edge node, runs Bambuddy (the 3D printer manager). Bambuddy
+an edge node, runs Bambuddy (the 3D printer manager). Bambuddy
 moves here from `192.168.50.130`, with its sign-in through the cluster
 authentik (application *Bambuddy*). See
 [Legacy stack migration](../operations/legacy-migration.md#what-still-runs-on-the-legacy-stack).
 
-!!! note "etcd on SD cards"
-    etcd writes to disk all the time. On SD cards, writes are slow and
-    the cards wear out. To decrease the risk:
+!!! note "SD cards on the edge proxies"
+    The proxies write little: logs and certificates. To make the cards
+    last:
 
     - Use high-endurance cards only.
-    - Send the k3s etcd snapshots off the cluster (for example, to the
-      NAS or to S3).
-    - Keep one spare card with the OS image ready.
-    - If etcd shows slow disk warnings or frequent leader elections,
-      move the servers to NVMe.
+    - Keep the journal in memory (`Storage=volatile`) and send the
+      Traefik access logs off the board (to Loki), not to the card.
+    - Keep one spare card with the OS image ready. A board is
+      replaceable: Ansible rebuilds it from the repository.
 
 !!! warning "Two ports are in use before their boards arrive"
     - **Port 4** is set to VLAN 50 (Internal). Set it to VLAN 1 before
