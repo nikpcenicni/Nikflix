@@ -54,7 +54,8 @@ the build.
 
 <div class="step" markdown>
 ### Phase 1 - Longhorn on today's nodes <span class="pill plan">Planned</span> { data-toc-label="Phase 1 - Longhorn on today's nodes" }
-Fix the SSDs on neon and argon. Run
+Put a new, trusted SATA SSD in helium, neon and argon (the generic drives
+in helium and argon are untrusted). Run
 Longhorn on the three control-plane VMs to prove the storage path.
 </div>
 
