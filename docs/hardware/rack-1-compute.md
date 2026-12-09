@@ -2,7 +2,7 @@
 
 Rack 1 is the compute rack. It holds the core switch, two patch panels,
 three access switches, eight Raspberry Pi boards, and seven HP EliteDesk
-mini PCs. This document records the rack as it is now. Rack 1 is one of
+mini PCs (three in place, four planned and not bought yet). This document records the rack as it is now. Rack 1 is one of
 three physical racks. See [README.md](README.md) for the other racks and
 for the links between racks.
 
@@ -22,10 +22,10 @@ items.
 | ---- | ----- |
 | Frame | KWS Rack v.2, 15U, 10-inch, 3D-printed |
 | Filament | Polymaker Fiberon PETG-rCF08 (PETG-CF), black, HDT 69 °C |
-| Compute nodes | 7 × HP EliteDesk 800 Mini (U9–U15) |
+| Compute nodes | 7 × HP EliteDesk 800 Mini (U9–U15): 3 in place (U9–U11), 4 planned and not bought yet (U12–U15) |
 | Other hosts | 8 × Raspberry Pi (U4–U5): 2 in place, 6 planned |
-| Total node RAM | 176 GB |
-| Raw storage | 7.8 TB before RAID: 1.8 TB NVMe (7 × 256 GB) + 6 TB SATA SSD (6 × 1 TB: U9, U11, U12–U15) |
+| Total node RAM | 48 GB today (3 × 16 GB); 176 GB with the planned nodes |
+| Raw storage | Today 2.75 TB before RAID: 0.75 TB NVMe (3 × 256 GB) + 2 TB SATA SSD (generic 1 TB in helium and argon; argon's has write errors). With the planned nodes and SSDs: 7.8 TB |
 | Maximum power | 995.5 W |
 | Cables | 54 (51 × Cat6, 1 × SFP+ DAC, 1 × LC-LC fiber, 1 × external fiber trunk) |
 
@@ -190,7 +190,8 @@ authentik (application *Bambuddy*). See
 All nodes are HP EliteDesk 800 Mini. The plan does not give the
 generation (G2 to G6). U9 to U11 are the Proxmox nodes helium, neon, and
 argon. U12 to U15 are the planned nodes krypton, xenon, radon, and
-oganesson. helium, neon, and argon have three NICs connected. The
+oganesson. They are not bought yet: their rows below are the planned
+build. helium, neon, and argon have three NICs connected. The
 [port map](../reference/port-map.md#proxmox-node-nics) gives the VLAN and
 the IP address of each NIC.
 
@@ -208,10 +209,10 @@ the IP address of each NIC.
   Flex IO cover is removed and a 3D-printed adapter plate holds the
   port.
 
-Each node has one M.2 NVMe drive. U12 to U15 also have one 2.5-inch SATA
-SSD in the drive bay: a 1 TB TEAMGROUP T-Force Vulcan Z, model
+Each node has one M.2 NVMe drive. The planned U12 to U15 get one
+2.5-inch SATA SSD in the drive bay: a 1 TB TEAMGROUP T-Force Vulcan Z, model
 T253TZ001T0C101 ([product page](https://www.amazon.ca/dp/B09WMP5B5N)).
-helium and argon have a 1 TB SATA SSD too (it reports the model
+helium and argon have a generic 1 TB SATA SSD (it reports the model
 `SSD1TB`). The SSD in argon has write errors. neon has no SATA SSD that
 the node detects. See [Hardware: Disks](../current/hardware.md#disks).
 
@@ -223,10 +224,10 @@ The RAM and drives of helium, neon and argon come from `dmidecode` and
 | U9 | helium | 16 GB (1 × 16 GB Samsung DDR4-2666 SO-DIMM) | 256 GB Patriot P320 NVMe + 1 TB SATA SSD | Gateway, port 1 | `r1-mgmt`, port 1 |
 | U10 | neon | 16 GB (1 × 16 GB Samsung DDR4-2666 SO-DIMM) | 256 GB Patriot P320 NVMe | Gateway, port 2 | `r1-mgmt`, port 2 |
 | U11 | argon | 16 GB (1 × 16 GB Micron DDR4-2666 SO-DIMM) | 256 GB Patriot P320 NVMe + 1 TB SATA SSD | Gateway, port 3 | `r1-mgmt`, port 3 |
-| U12 | krypton (planned) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Not connected | Not connected |
-| U13 | xenon (planned) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Not connected | Not connected |
-| U14 | radon (planned) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Not connected | Not connected |
-| U15 | oganesson (planned) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Not connected | Not connected |
+| U12 | krypton (planned, not bought) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Not connected | Not connected |
+| U13 | xenon (planned, not bought) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Not connected | Not connected |
+| U14 | radon (planned, not bought) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Not connected | Not connected |
+| U15 | oganesson (planned, not bought) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Not connected | Not connected |
 
 ## Switch port maps
 
