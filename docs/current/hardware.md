@@ -23,12 +23,15 @@ node 2, and argon node 3 (checked 2026-12-06).
 
 | Node | Boot / `local-lvm` | Extra SSD for Longhorn |
 |---|---|---|
-| helium | OK | Works |
-| neon | OK | Not detected |
-| argon | OK | Write errors (`Program_Fail_Cnt_Total` high) |
+| helium | OK | Generic 1 TB (`SSD1TB`), **untrusted**: do not use |
+| neon | OK | None |
+| argon | OK | Generic 1 TB (`SSD1TB`), **untrusted**, with write errors (`Program_Fail_Cnt_Total` high): do not use |
 
-Because of these disks, every VM disk lives on `local-lvm`. Longhorn waits
-until all nodes have healthy SSDs. See [Future stack](../future/index.md).
+The generic SSDs in helium and argon are untrusted (unknown maker) and hold
+no data (checked 2026-12-09: an empty `longhorn` volume group on each, no VM
+disks). Every VM disk lives on `local-lvm`. Longhorn waits until all three
+nodes have a new, trusted SSD (the TEAMGROUP model planned for the new
+nodes, see [Rack 1](../hardware/rack-1-compute.md#compute-nodes)). See [Future stack](../future/index.md).
 
 ## Network equipment
 

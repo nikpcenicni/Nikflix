@@ -25,7 +25,7 @@ items.
 | Compute nodes | 7 × HP EliteDesk 800 Mini (U9–U15): 3 in place (U9–U11), 4 planned and not bought yet (U12–U15) |
 | Other hosts | 8 × Raspberry Pi (U4–U5): 2 in place, 6 planned |
 | Total node RAM | 48 GB today (3 × 16 GB); 176 GB with the planned nodes |
-| Raw storage | Today 2.75 TB before RAID: 0.75 TB NVMe (3 × 256 GB) + 2 TB SATA SSD (generic 1 TB in helium and argon; argon's has write errors). With the planned nodes and SSDs: 7.8 TB |
+| Raw storage | Today 2.75 TB before RAID: 0.75 TB NVMe (3 × 256 GB) + 2 TB SATA SSD (generic 1 TB in helium and argon: untrusted, not used; argon's has write errors). With the planned nodes and SSDs: 7.8 TB |
 | Maximum power | 995.5 W |
 | Cables | 54 (51 × Cat6, 1 × SFP+ DAC, 1 × LC-LC fiber, 1 × external fiber trunk) |
 
@@ -213,8 +213,8 @@ Each node has one M.2 NVMe drive. The planned U12 to U15 get one
 2.5-inch SATA SSD in the drive bay: a 1 TB TEAMGROUP T-Force Vulcan Z, model
 T253TZ001T0C101 ([product page](https://www.amazon.ca/dp/B09WMP5B5N)).
 helium and argon have a generic 1 TB SATA SSD (it reports the model
-`SSD1TB`). The SSD in argon has write errors. neon has no SATA SSD that
-the node detects. See [Hardware: Disks](../current/hardware.md#disks).
+`SSD1TB`). Both are untrusted and not used, and the one in argon has
+write errors: replace them. neon has no SATA SSD. See [Hardware: Disks](../current/hardware.md#disks).
 
 The RAM and drives of helium, neon and argon come from `dmidecode` and
 `lsblk` on each node (2026-12-06).

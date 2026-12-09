@@ -229,7 +229,7 @@ kept, anonymized. Go-live: end of Q1 2027.
 |---|---|---|
 | **Prometheus data is not on its PVCs.** Both Prometheus instances (`kube-prometheus-stack` and the 400-day SLA one) mount their PVC with `subPath: prometheus-db`, which does not work with `local-path` on Talos: the data is in the kubelet's filesystem and is lost when the kubelet restarts (for example a Talos upgrade). Set `storageSpec.disableMountSubPath: true` for both. The history that exists now is lost once, either way | <span class="pill plan">Planned</span> | [Add an app](tutorials/add-an-app.md#2-write-the-values) |
 | Enforce the two Kyverno audit policies, then make the Trivy CI scan fail the build | <span class="pill wip">In progress</span> | [Security](current/security.md#kyverno-policies) |
-| Phase 1: Longhorn on today's nodes (fix the SSDs on neon and argon first) | <span class="pill plan">Planned</span> | [Future stack](future/index.md#roadmap) |
+| Phase 1: Longhorn on today's nodes (first a new, trusted SATA SSD in helium, neon and argon) | <span class="pill plan">Planned</span> | [Future stack](future/index.md#roadmap) |
 | Phase 2: add krypton, xenon, radon and oganesson | <span class="pill plan">Planned</span> | [Add a Proxmox node](tutorials/add-a-node.md) |
 | Phase 3: worker VMs and Longhorn on all seven SSDs | <span class="pill plan">Planned</span> | [Future stack](future/index.md#roadmap) |
 | After Phase 3: BookOrbit read-aloud worker (builds read-along EPUBs from a book's EPUB and audiobook). CPU-heavy, so it waits for the dedicated worker nodes | <span class="pill plan">Planned</span> | [Books: Read-aloud worker](services/books.md#read-aloud-worker-planned) |
