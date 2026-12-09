@@ -53,25 +53,27 @@ the build.
 </div>
 
 <div class="step" markdown>
-### Phase 1 - Longhorn on today's nodes <span class="pill plan">Planned</span> { data-toc-label="Phase 1 - Longhorn on today's nodes" }
-Put a new, trusted SATA SSD in helium, neon and argon (the generic drives
-in helium and argon are untrusted). Run
-Longhorn on the three control-plane VMs to prove the storage path.
+### Phase 1 - Two worker nodes, Longhorn and the RAM shuffle <span class="pill plan">Planned</span> { data-toc-label="Phase 1 - Two worker nodes" }
+Buy two HP EliteDesk 800 G5 Minis (krypton and xenon). Move the workers
+to them (one worker VM on each), with Longhorn on a virtual disk on each
+worker. Then move the RAM between the nodes so that each worker node has
+32 GB, and helium, neon and argon run only the control-plane VMs. The
+generic SSDs in helium and argon are untrusted and are not used. See
+[Worker nodes and RAM shuffle](worker-nodes.md).
 </div>
 
 <div class="step" markdown>
-### Phase 2 - Add krypton, xenon, radon, oganesson <span class="pill plan">Planned</span> { data-toc-label="Phase 2 - Add krypton, xenon, radon, oganesson" }
-Not bought yet. Buy four HP EliteDesk 800 Minis with the planned build in
-[Rack 1](../hardware/rack-1-compute.md#compute-nodes) (U12 to U15), rack
-and cable them, then join them with
-the [add-a-node tutorial](../tutorials/add-a-node.md). At 7 nodes the
-vote count is odd, so the cluster needs no QDevice.
+### Phase 2 - Add radon and oganesson (optional) <span class="pill plan">Planned</span> { data-toc-label="Phase 2 - Add radon and oganesson" }
+Only if two workers are not enough. Join them with the
+[add-a-node tutorial](../tutorials/add-a-node.md). At 7 nodes the vote
+count is odd, so the cluster needs no QDevice.
 </div>
 
 <div class="step" markdown>
-### Phase 3 - Worker VMs and full Longhorn <span class="pill plan">Planned</span> { data-toc-label="Phase 3 - Worker VMs and full Longhorn" }
-Install the Longhorn SSDs first. Join four worker VMs, taint the control
-plane, and spread Longhorn across all seven SSDs.
+### Phase 3 - Longhorn on its own drives <span class="pill plan">Planned</span> { data-toc-label="Phase 3 - Longhorn on its own drives" }
+When a Longhorn virtual disk is more than 60% full, put an NVMe drive in
+the second M.2 slot of each worker node. Add it to Longhorn and move the
+replicas to it while the apps run.
 </div>
 
 <div class="step" markdown>

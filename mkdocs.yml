@@ -177,4 +177,5 @@ nav:
       - Roadmap: roadmap.md
       - Future stack: future/index.md
       - Production cluster: future/production.md
+      - Worker nodes and RAM shuffle: future/worker-nodes.md
       - Questions: faq.md
