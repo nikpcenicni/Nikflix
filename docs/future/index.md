@@ -60,7 +60,9 @@ Longhorn on the three control-plane VMs to prove the storage path.
 
 <div class="step" markdown>
 ### Phase 2 - Add krypton, xenon, radon, oganesson <span class="pill plan">Planned</span> { data-toc-label="Phase 2 - Add krypton, xenon, radon, oganesson" }
-They are already racked and cabled in Rack 1 (U12 to U15). Join them with
+Not bought yet. Buy four HP EliteDesk 800 Minis with the planned build in
+[Rack 1](../hardware/rack-1-compute.md#compute-nodes) (U12 to U15), rack
+and cable them, then join them with
 the [add-a-node tutorial](../tutorials/add-a-node.md). At 7 nodes the
 vote count is odd, so the cluster needs no QDevice.
 </div>

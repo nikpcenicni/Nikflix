@@ -13,7 +13,7 @@ elevation, switch port maps, patch panels, and cable schedule: see
 | helium | Proxmox node 1 (cluster founder) | [Rack 1, U9](../hardware/rack-1-compute.md) | 6 cores / 16 GB (15.5 GiB usable) | 1GbE onboard (corosync), 2.5GbE M.2 (management), USB 2.5GbE (storage) | <span class="pill ok">Running</span> |
 | neon | Proxmox node 2 | [Rack 1, U10](../hardware/rack-1-compute.md) | 6 cores / 16 GB (15.5 GiB usable) | same | <span class="pill ok">Running</span> |
 | argon | Proxmox node 3 | [Rack 1, U11](../hardware/rack-1-compute.md) | 6 cores / 16 GB (15.5 GiB usable) | same | <span class="pill ok">Running</span> |
-| krypton, xenon, radon, oganesson | Future worker nodes | [Rack 1, U12–U15](../hardware/rack-1-compute.md) | - | same layout | <span class="pill plan">Planned</span> |
+| krypton, xenon, radon, oganesson | Future worker nodes (not bought yet) | [Rack 1, U12–U15](../hardware/rack-1-compute.md) | - | same layout | <span class="pill plan">Planned</span> |
 | Mac Mini | Jellyfin media server (hardware transcoding) | [Rack 2, U1–U2](../hardware/rack-2-nas.md) | - | 1 | <span class="pill ok">Running</span> |
 
 Node IDs come from corosync (`pvecm nodes`): helium is node 1, neon
