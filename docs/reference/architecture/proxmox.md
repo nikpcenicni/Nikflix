@@ -21,7 +21,8 @@ addresses yet. Before you provision a new node, reserve its two IP
 addresses in UniFi (see
 [Notable design decisions](#notable-design-decisions--lessons-learned)).
 Then add matching entries to `inventory/hosts.yml` and
-`inventory/host_vars/`. All nodes are HP EliteDesk 800 Mini PCs in
+`inventory/host_vars/`. helium, neon and argon are HP ProDesk 400 G5
+Desktop Mini PCs, and the planned nodes are HP EliteDesk 800 Mini PCs, in
 [Rack 1](../../hardware/rack-1-compute.md).
 
 ## Cluster membership

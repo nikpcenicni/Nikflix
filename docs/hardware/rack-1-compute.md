@@ -1,8 +1,9 @@
 # Rack 1: Compute
 
 Rack 1 is the compute rack. It holds the core switch, two patch panels,
-three access switches, eight Raspberry Pi boards, and seven HP EliteDesk
-mini PCs (three in place, four planned and not bought yet). This document records the rack as it is now. Rack 1 is one of
+three access switches, eight Raspberry Pi boards, and seven HP mini PCs
+(three ProDesk 400 G5 in place, four EliteDesk planned and not bought
+yet). This document records the rack as it is now. Rack 1 is one of
 three physical racks. See [README.md](README.md) for the other racks and
 for the links between racks.
 
@@ -22,7 +23,7 @@ items.
 | ---- | ----- |
 | Frame | KWS Rack v.2, 15U, 10-inch, 3D-printed |
 | Filament | Polymaker Fiberon PETG-rCF08 (PETG-CF), black, HDT 69 °C |
-| Compute nodes | 7 × HP EliteDesk 800 Mini (U9–U15): 3 in place (U9–U11), 4 planned and not bought yet (U12–U15) |
+| Compute nodes | 3 × HP ProDesk 400 G5 Desktop Mini in place (U9–U11). 4 planned and not bought yet (U12–U15): HP EliteDesk 800 G5 Mini for krypton and xenon, see [Worker nodes and RAM shuffle](../future/worker-nodes.md) |
 | Other hosts | 8 × Raspberry Pi (U4–U5): 2 in place, 6 planned |
 | Total node RAM | 48 GB today (3 × 16 GB); 176 GB with the planned nodes |
 | Raw storage | Today 2.75 TB before RAID: 0.75 TB NVMe (3 × 256 GB) + 2 TB SATA SSD (generic 1 TB in helium and argon: untrusted, not used; argon's has write errors). With the planned nodes and SSDs: 7.8 TB |
@@ -43,9 +44,9 @@ Front view. U1 is at the top.
  U6   | UniFi USW-Flex-2.5G-8 (r1-mgmt)     -> nic1, VLAN 10 |
  U7   | Patch panel B, 16 keystones (switch | node side)     |
  U8   | UniFi USW-Flex-2.5G-8 (r1-storage)  -> nic2, VLAN 110|
- U9   | HP EliteDesk 800 Mini  16 GB    256 GB + 1 TB SATA   |
- U10  | HP EliteDesk 800 Mini  16 GB    256 GB               |
- U11  | HP EliteDesk 800 Mini  16 GB    256 GB + 1 TB SATA   |
+ U9   | HP ProDesk 400 G5 Mini 16 GB    256 GB + 1 TB SATA   |
+ U10  | HP ProDesk 400 G5 Mini 16 GB    256 GB               |
+ U11  | HP ProDesk 400 G5 Mini 16 GB    256 GB + 1 TB SATA   |
  U12  | HP EliteDesk 800 Mini  32 GB    256 GB + 1 TB SATA   |
  U13  | HP EliteDesk 800 Mini  32 GB    256 GB + 1 TB SATA   |
  U14  | HP EliteDesk 800 Mini  32 GB    256 GB + 1 TB SATA   |
@@ -117,7 +118,7 @@ U12 to U15 (the planned nodes) have no network connections in UniFi.
 | U6 | UniFi USW-Flex-2.5G-8 (`r1-mgmt`) | 3D-printed mount |
 | U7 | Patch panel B: 16-port panel | Direct 10-inch mount |
 | U8 | UniFi USW-Flex-2.5G-8 (`r1-storage`) | 3D-printed mount |
-| U9–U15 | 7 × HP EliteDesk 800 Mini (G2–G6) | 3D-printed 1U mount each |
+| U9–U15 | 3 × HP ProDesk 400 G5 Desktop Mini, 4 × HP EliteDesk 800 Mini (planned) | 3D-printed 1U mount each |
 
 ### Raspberry Pi hosts
 
@@ -187,8 +188,12 @@ authentik (application *Bambuddy*). See
 
 ### Compute nodes
 
-All nodes are HP EliteDesk 800 Mini. The plan does not give the
-generation (G2 to G6). U9 to U11 are the Proxmox nodes helium, neon, and
+helium, neon and argon are HP ProDesk 400 G5 Desktop Mini, with an
+Intel i5-9500T (6 cores) and two SO-DIMM slots (HP gives 32 GB as the
+maximum). Each has one 16 GB stick and one empty slot (2026-12-09). The
+planned nodes are HP EliteDesk 800 Mini: krypton and xenon are an
+EliteDesk 800 G5 with an i5-9500T. See
+[Worker nodes and RAM shuffle](../future/worker-nodes.md#ram-today). U9 to U11 are the Proxmox nodes helium, neon, and
 argon. U12 to U15 are the planned nodes krypton, xenon, radon, and
 oganesson. They are not bought yet: their rows below are the planned
 build. helium, neon, and argon have three NICs connected. The
@@ -221,11 +226,11 @@ The RAM and drives of helium, neon and argon come from `dmidecode` and
 
 | U | Host name | RAM | Storage | 1GbE NIC port (corosync) | 2.5GbE NIC port (management) |
 | - | --------- | --- | ---- | ---------------- | ------------------ |
-| U9 | helium | 16 GB (1 × 16 GB Samsung DDR4-2666 SO-DIMM) | 256 GB Patriot P320 NVMe + 1 TB SATA SSD | Gateway, port 1 | `r1-mgmt`, port 1 |
-| U10 | neon | 16 GB (1 × 16 GB Samsung DDR4-2666 SO-DIMM) | 256 GB Patriot P320 NVMe | Gateway, port 2 | `r1-mgmt`, port 2 |
-| U11 | argon | 16 GB (1 × 16 GB Micron DDR4-2666 SO-DIMM) | 256 GB Patriot P320 NVMe + 1 TB SATA SSD | Gateway, port 3 | `r1-mgmt`, port 3 |
-| U12 | krypton (planned, not bought) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Not connected | Not connected |
-| U13 | xenon (planned, not bought) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Not connected | Not connected |
+| U9 | helium | 16 GB (1 × 16 GB Samsung DDR4-2666 SO-DIMM in `DIMM1`, `DIMM3` empty) | 256 GB Patriot P320 NVMe + 1 TB SATA SSD | Gateway, port 1 | `r1-mgmt`, port 1 |
+| U10 | neon | 16 GB (1 × 16 GB Samsung DDR4-2666 SO-DIMM in `DIMM1`, `DIMM3` empty) | 256 GB Patriot P320 NVMe | Gateway, port 2 | `r1-mgmt`, port 2 |
+| U11 | argon | 16 GB (1 × 16 GB Micron DDR4-2666 SO-DIMM in `DIMM3`, `DIMM1` empty) | 256 GB Patriot P320 NVMe + 1 TB SATA SSD | Gateway, port 3 | `r1-mgmt`, port 3 |
+| U12 | krypton (planned, not bought) | HP EliteDesk 800 G5 Mini, i5-9500T. 16 GB (2 × 8 GB) as bought; 32 GB (2 × 16 GB) after the [RAM shuffle](../future/worker-nodes.md#4-shuffle-the-ram) | 256 GB NVMe; a second M.2 slot for a later Longhorn drive | Not connected | Not connected |
+| U13 | xenon (planned, not bought) | HP EliteDesk 800 G5 Mini, i5-9500T. 16 GB (2 × 8 GB) as bought; 32 GB (2 × 16 GB) after the [RAM shuffle](../future/worker-nodes.md#4-shuffle-the-ram) | 256 GB NVMe; a second M.2 slot for a later Longhorn drive | Not connected | Not connected |
 | U14 | radon (planned, not bought) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Not connected | Not connected |
 | U15 | oganesson (planned, not bought) | 32 GB (2 × 16 GB TeamGroup Elite DDR4-3200) | 256 GB Patriot P300 NVMe + 1 TB TEAMGROUP T-Force Vulcan Z SATA SSD | Not connected | Not connected |
 
@@ -396,8 +401,9 @@ Close each item, then remove it from this list.
 
 1. **The U7 part is not identified.** See the note in
    [Components](#components).
-2. **The EliteDesk generations are not known.** Record the generation
-   of each node.
+2. **The existing nodes are ProDesk 400 G5, not EliteDesk 800**
+   (`dmidecode`, 2026-12-09). The MiniRackBuilder plan names EliteDesk
+   800 Mini for all seven.
 3. **NAS 1 and NAS 2 are outside Rack 1.** Record their rack. The Mac
    Mini is in [Rack 2](rack-2-nas.md).
 4. **Some devices from the old README port map are not in a rack yet.**

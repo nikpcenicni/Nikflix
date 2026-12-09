@@ -68,8 +68,8 @@ its default name.
 
 | Host | What | Address | Connected to | Rack |
 |---|---|---|---|---|
-| helium, neon, argon | HP EliteDesk 800 Mini, Proxmox nodes | `192.168.10.10`, `.20`, `.30` | See [Proxmox node NICs](#proxmox-node-nics) | Rack 1, U9-U11 |
-| krypton, xenon, radon, oganesson | HP EliteDesk 800 Mini, planned nodes | `192.168.10.40`-`.70` (planned) | Not connected | Rack 1, U12-U15 |
+| helium, neon, argon | HP ProDesk 400 G5 Desktop Mini, Proxmox nodes | `192.168.10.10`, `.20`, `.30` | See [Proxmox node NICs](#proxmox-node-nics) | Rack 1, U9-U11 |
+| krypton, xenon, radon, oganesson | HP EliteDesk 800 Mini (krypton and xenon: 800 G5), planned nodes | `192.168.10.40`-`.70` (planned) | Not connected | Rack 1, U12-U15 |
 | `mercury` | Proxmox host for the servers outside the cluster (10G Silicom NIC) | `192.168.50.100` | Gateway SFP+ 2 | Not in Rack 1 or 2 |
 | Mac mini M4 | Jellyfin | `192.168.50.155` (reserved) | Core port 1 (10G) | Rack 2, U1-U2 |
 | Pi-hole | Raspberry Pi 5 (4 GB, PoE), LAN DNS | `192.168.1.127` (reserved) | Flex 2.5G 8 PoE port 2 | Rack 1, U4–U5, slot 2 |
