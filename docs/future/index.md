@@ -90,7 +90,7 @@ Done 2026-12-05: Jellyfin at `nikflix.ca`, and `auth`, `help`, `request`,
 `rewind`, `books`, `dash`, `news`, `notify` and `inotify.nikflix.ca`,
 through Nginx Proxy Manager in the DMZ, and the status page on a VPS.
 Next: move
-the reverse proxy to a planned k3s cluster of four Raspberry Pis in Rack 1
+the reverse proxy to a planned k3s cluster of three Raspberry Pis in Rack 1
 (see [Inbound from the internet](../reference/networking.md#inbound-from-the-internet)),
 and bring back external-dns scoped to the public apps only.
 </div>
