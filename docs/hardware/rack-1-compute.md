@@ -135,7 +135,7 @@ the board in slot N to `r1-services` port N.
 | 5 | k3s server: DMZ services, reverse proxy | Raspberry Pi 5 | 4 GB | TBD (VLAN 60) | 5 | Planned |
 | 6 | k3s server: DMZ services, reverse proxy | Raspberry Pi 5 | 4 GB | TBD (VLAN 60) | 6 | Planned |
 | 7 | k3s server: DMZ services, reverse proxy | Raspberry Pi 5 | 4 GB | TBD (VLAN 60) | 7 | Planned |
-| 8 | k3s agent, edge node: reverse proxy only | Raspberry Pi 5 | 4 GB | TBD (VLAN 60) | 8 | Planned |
+| 8 | Bambuddy (3D printer) | Raspberry Pi 5 | 4 GB | TBD | 8 | Planned |
 
 **Pi-hole secondaries (slots 3–4).** These are backups for LAN DNS. Use
 the same board and PoE HAT as the primary, so that the OS image, the
@@ -143,24 +143,27 @@ setup, and the mount are the same for all three. Use Nebula Sync to copy
 the primary's settings (including the `*.lab.pcenicni.dev` wildcard) to
 the secondaries. Give all three addresses to clients as DNS servers.
 
-**k3s nodes (slots 5–8).** These four boards make a k3s cluster. It runs
-the public reverse proxy and the other DMZ services. It replaces Nginx
-Proxy Manager on `mercury`. See
+**k3s nodes (slots 5–7).** These three boards make a k3s cluster. It
+runs the public reverse proxy and the other DMZ services. It replaces
+Nginx Proxy Manager on `mercury`. See
 [Reverse proxy](../reference/networking.md#reverse-proxy).
 
 - **Board:** Raspberry Pi 5, 4 GB, with the same PoE HAT as the Pi-hole
   hosts.
 - **Storage:** a high-endurance microSD card in each board. No NVMe.
-- **Roles:** three k3s servers (slots 5–7) with embedded etcd, and one
-  agent (slot 8). etcd needs an odd number of voting members. Three
-  servers continue to operate if one fails. The servers also run the
-  DMZ services.
-- **Edge node (slot 8):** the agent is the edge node. It has the label
-  `node-role.kubernetes.io/edge=true` and the taint
-  `edge=true:NoSchedule`, so that only the reverse proxy runs on it.
-  Internet traffic thus has its own node, apart from the DMZ services.
-  See [Reverse proxy](../reference/networking.md#reverse-proxy) for the
+- **Roles:** three k3s servers with embedded etcd. etcd needs an odd
+  number of voting members, and three servers continue to operate if one
+  fails. Each server runs the reverse proxy and the DMZ services. There
+  is no separate edge node (decided 2026-12-09: the fourth board became
+  the Bambuddy Pi). See
+  [Reverse proxy](../reference/networking.md#reverse-proxy) for the
   proxy layout.
+
+**Bambuddy (slot 8).** The fourth Raspberry Pi 5 (4 GB), first planned as
+the k3s edge node, runs Bambuddy (the 3D printer manager). Bambuddy
+moves here from `192.168.50.130`, with its sign-in through the cluster
+authentik (application *Bambuddy*). See
+[Legacy stack migration](../operations/legacy-migration.md#what-still-runs-on-the-legacy-stack).
 
 !!! note "etcd on SD cards"
     etcd writes to disk all the time. On SD cards, writes are slow and
@@ -177,7 +180,7 @@ Proxy Manager on `mercury`. See
     - **Port 4** is set to VLAN 50 (Internal). Set it to VLAN 1 before
       you connect the slot 4 Pi-hole.
     - **Port 8** connects `office-sw` today. Move `office-sw` to a
-      different port before you connect the slot 8 k3s node.
+      different port before you connect the slot 8 Bambuddy Pi.
 
 > **Note:** The builder plan labels the U7 item only as "16". The cable
 > list shows that each of its ports has a switch side and a node side.
