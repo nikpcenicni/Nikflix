@@ -309,25 +309,6 @@ translation mods), cheats and save data, about 34 GB. Aerofoil leaves
 them where they are. Do not keep empty folders in `roms/switch`:
 maintenance deletes them.
 
-## Planned: OIDC sign-in
-
-Aerofoil has no OIDC: users have a shop account apart from their Nikflix
-account, n8n makes it, and the password goes out in the ticket reply. The
-plan ([Roadmap](../roadmap.md), *Platform*) is a custom build of
-Aerofoil:
-
-- **Web UI:** sign in with authentik (OIDC). Members of **Switch Shop
-  Users** get shop access; an `... Admins` group gets Aerofoil admin.
-- **Tinfoil and CyberFoil:** they can send only a user name and password
-  (HTTP basic auth), so each user still needs a shop password. The user
-  makes it on the web after the OIDC sign-in (an app password), not an
-  admin or n8n.
-- **Then:** the Aerofoil part of *Helpdesk: Access to an app*, the
-  `n8n-automation` account and the SopsSecret `n8n-aerofoil` go away, and
-  removing someone from the group ends their access.
-- **Build:** a fork on Forgejo, the image in Harbor, pinned in
-  `deployment.yaml`. The data volumes stay. Merge each upstream release.
-
 ## Data from the legacy app
 
 On 2026-12-07 the legacy Aerofoil was moved into the cluster. The legacy
@@ -362,10 +343,13 @@ NPM host (17) points at Traefik
 
 ## Open items
 
-- Tell the two users (`Zoe`, `gsdavidp`) to change the shop address in
-  Tinfoil to `https://shop.nikflix.ca`.
+- Tell the two users (`Zoe`, `gsdavidp`) that the shop is now at
+  `https://shop.nikflix.ca`, that they sign in with *Sign in with
+  Nikflix*, and that Tinfoil and CyberFoil need an app password from
+  *Profile* (their old passwords no longer work).
 - Connect once from Tinfoil as `admin`, so Aerofoil saves the new
   `Hauth`.
-- Optional: set `AEROFOIL_SECRET_KEY` (a SopsSecret). Without it,
-  Aerofoil makes a new key at each start, so web UI sessions end when
-  the pod restarts. The legacy app did the same.
+- Upstream releases of luketanti/aerofoil: merge each one into the fork,
+  build, and pin the new digest in `deployment.yaml`. The image's
+  `run.sh` stops on the NAS volumes (see Architecture), so the
+  Deployment starts `python /app/app.py` directly.
