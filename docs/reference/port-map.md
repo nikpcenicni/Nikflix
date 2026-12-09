@@ -75,7 +75,7 @@ its default name.
 | Pi-hole | Raspberry Pi 5 (4 GB, PoE), LAN DNS | `192.168.1.127` (reserved) | Flex 2.5G 8 PoE port 2 | Rack 1, U4–U5, slot 2 |
 | Pi-hole secondary × 2 (planned) | Raspberry Pi 5 (2 GB, PoE), backup LAN DNS | TBD (VLAN 1) | Flex 2.5G 8 PoE ports 3, 4 | Rack 1, U4–U5, slots 3–4 |
 | Edge proxies × 3 (planned) | Raspberry Pi 5 (4 GB, PoE, microSD): Traefik and keepalived, the public reverse proxy only | TBD (VLAN 60) | Flex 2.5G 8 PoE ports 5–7 | Rack 1, U4–U5, slots 5–7 |
-| Bambuddy Pi (planned) | Raspberry Pi 5 (4 GB, PoE), Bambuddy (3D printer manager) | TBD | Flex 2.5G 8 PoE port 8 | Rack 1, U4–U5, slot 8 |
+| Bambuddy Pi (planned) | Raspberry Pi 5 (8 GB, PoE; slicing needs 8 GB), Bambuddy (3D printer manager) | TBD | Flex 2.5G 8 PoE port 8 | Rack 1, U4–U5, slot 8 |
 | Home Assistant | Raspberry Pi 4 (4 GB, PoE), home automation | `192.168.30.228` (DHCP) | Flex 2.5G 8 PoE port 1 | Rack 1, U4–U5, slot 1 |
 | Minisforum MS-03 | Target NAS host | - | Not connected | Rack 2, U3-U4 |
 

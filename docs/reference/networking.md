@@ -410,7 +410,7 @@ UniFi can show `.244` against a Talos worker's MAC address.
 | Home Assistant | `192.168.30.228` (VLAN 30, DHCP; reservation to add) | Flex 2.5G 8 PoE, port 1 | Home automation. Raspberry Pi 4, 4 GB, PoE |
 | Pi-hole (secondary × 2, planned) | TBD (VLAN 1) | Flex 2.5G 8 PoE, ports 3 and 4 | Backup LAN DNS. Raspberry Pi 5, 2 GB, PoE. Settings copied from the primary with Nebula Sync |
 | Edge proxies (3 × Raspberry Pi 5 4 GB, planned) | TBD (VLAN 60), plus one virtual IP | Flex 2.5G 8 PoE, ports 5–7 | Public reverse proxy only (Traefik, keepalived). Replaces Nginx Proxy Manager |
-| Bambuddy Pi (Raspberry Pi 5 4 GB, planned) | TBD | Flex 2.5G 8 PoE, port 8 | Bambuddy (3D printer manager). Replaces `192.168.50.130` |
+| Bambuddy Pi (Raspberry Pi 5 8 GB, planned) | TBD | Flex 2.5G 8 PoE, port 8 | Bambuddy (3D printer manager). Replaces `192.168.50.130` |
 | Minisforum MS-03 ([Rack 2](../hardware/rack-2-nas.md)) | TBD (VLAN 10 planned) | Not connected yet | Target NAS: 24-bay SAS shelves through an LSI 9400-16e HBA |
 
 ### Other DHCP reservations

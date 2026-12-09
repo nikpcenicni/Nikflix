@@ -135,7 +135,7 @@ the board in slot N to `r1-services` port N.
 | 5 | Edge proxy (Traefik, keepalived) | Raspberry Pi 5 | 4 GB | TBD (VLAN 60) | 5 | Planned |
 | 6 | Edge proxy (Traefik, keepalived) | Raspberry Pi 5 | 4 GB | TBD (VLAN 60) | 6 | Planned |
 | 7 | Edge proxy (Traefik, keepalived) | Raspberry Pi 5 | 4 GB | TBD (VLAN 60) | 7 | Planned |
-| 8 | Bambuddy (3D printer) | Raspberry Pi 5 | 4 GB | TBD | 8 | Planned |
+| 8 | Bambuddy (3D printer) | Raspberry Pi 5 | 8 GB | TBD | 8 | Planned |
 
 **Pi-hole secondaries (slots 3–4).** These are backups for LAN DNS. Use
 the same board and PoE HAT as the primary, so that the OS image, the
@@ -157,8 +157,9 @@ See [Reverse proxy](../reference/networking.md#reverse-proxy).
   [Reverse proxy](../reference/networking.md#reverse-proxy) for the
   layout.
 
-**Bambuddy (slot 8).** The fourth Raspberry Pi 5 (4 GB), first planned as
-an edge node, runs Bambuddy (the 3D printer manager). Bambuddy
+**Bambuddy (slot 8).** A Raspberry Pi 5 with 8 GB, in the slot first
+planned for a fourth edge node, runs Bambuddy (the 3D printer manager).
+It needs 8 GB for Bambuddy's slicing feature. Bambuddy
 moves here from `192.168.50.130`, with its sign-in through the cluster
 authentik (application *Bambuddy*). See
 [Legacy stack migration](../operations/legacy-migration.md#what-still-runs-on-the-legacy-stack).
