@@ -8,6 +8,12 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - install.yaml
+# Redis: newest 8.2 patch release. The ArgoCD 3.4 install manifest pins
+# 8.2.3, which has fixable critical CVEs. Remove this when an ArgoCD
+# upgrade ships the same or a newer Redis.
+images:
+  - name: public.ecr.aws/docker/library/redis
+    newTag: 8.2.13-alpine
 patches:
   # peak 964Mi
   - target:
@@ -133,6 +139,10 @@ patches:
       metadata:
         name: argocd-dex-server
       spec:
+        # Dex is not used: argocd-cm signs in with authentik directly
+        # (oidc.config in ../argocd-config/). Zero replicas keeps the
+        # Deployment in the upstream manifest but runs no Dex pod.
+        replicas: 0
         template:
           spec:
             containers:
