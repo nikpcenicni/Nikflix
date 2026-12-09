@@ -34,7 +34,7 @@ spec:
   sources:
     - repoURL: ghcr.io/tight-line/charts
       chart: ballast
-      targetRevision: 0.6.0
+      targetRevision: 0.7.2
       helm:
         valueFiles:
           - $values/argocd/dev/values/ballast-values.yaml
