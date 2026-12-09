@@ -40,7 +40,7 @@ valkey:
   image:
     registry: docker.io
     repository: valkey/valkey
-    tag: "9.2.1"
+    tag: "9.2.2"
   # local-path is this cluster's only/default StorageClass (same as
   # kube-prometheus-stack-values.yaml's storageSpec and
   # checluster.yaml's perUserStrategyPvcConfig) - set explicitly rather than
