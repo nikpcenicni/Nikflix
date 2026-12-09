@@ -200,7 +200,7 @@ What moved, and what still runs on each legacy host, is on
 |---|---|---|
 | Record `mercury` (rack, hardware) and its VMs | Hands on | [Port map: open items](reference/port-map.md#open-items) |
 | Two Pi-hole secondaries (slots 3–4) with Nebula Sync | Hardware, UniFi | [Port map: open items](reference/port-map.md#open-items) |
-| k3s DMZ cluster (3 Pis, slots 5–7), the Bambuddy Pi (slot 8) and the `r1-services` PoE budget check | Hardware, UniFi | [Port map: open items](reference/port-map.md#open-items) |
+| Edge proxies (3 Pis, slots 5–7, Traefik and keepalived), the Bambuddy Pi (slot 8) and the `r1-services` PoE budget check | Hardware, UniFi | [Port map: open items](reference/port-map.md#open-items) |
 
 ### 6. Documentation
 

@@ -409,7 +409,7 @@ UniFi can show `.244` against a Talos worker's MAC address.
 | Mac mini | `192.168.50.155` (reserved, VLAN 50) | Core switch port 1 (10G) | Runs Jellyfin outside the cluster |
 | Home Assistant | `192.168.30.228` (VLAN 30, DHCP; reservation to add) | Flex 2.5G 8 PoE, port 1 | Home automation. Raspberry Pi 4, 4 GB, PoE |
 | Pi-hole (secondary × 2, planned) | TBD (VLAN 1) | Flex 2.5G 8 PoE, ports 3 and 4 | Backup LAN DNS. Raspberry Pi 5, 2 GB, PoE. Settings copied from the primary with Nebula Sync |
-| k3s DMZ cluster (3 × Raspberry Pi 5 4 GB, planned) | TBD (VLAN 60), plus one proxy virtual IP | Flex 2.5G 8 PoE, ports 5–7 | Public reverse proxy and DMZ services. Replaces Nginx Proxy Manager |
+| Edge proxies (3 × Raspberry Pi 5 4 GB, planned) | TBD (VLAN 60), plus one virtual IP | Flex 2.5G 8 PoE, ports 5–7 | Public reverse proxy only (Traefik, keepalived). Replaces Nginx Proxy Manager |
 | Bambuddy Pi (Raspberry Pi 5 4 GB, planned) | TBD | Flex 2.5G 8 PoE, port 8 | Bambuddy (3D printer manager). Replaces `192.168.50.130` |
 | Minisforum MS-03 ([Rack 2](../hardware/rack-2-nas.md)) | TBD (VLAN 10 planned) | Not connected yet | Target NAS: 24-bay SAS shelves through an LSI 9400-16e HBA |
 
@@ -820,30 +820,32 @@ Today the public reverse proxy is **Nginx Proxy Manager** on
 `192.168.60.20`, a VM on `mercury` (VLAN 60 is tagged on `mercury`'s
 link to the gateway).
 
-The plan is to move the proxy off `mercury` to a **k3s cluster on three
-Raspberry Pis** in Rack 1 (slots 5–7, see
+The plan is to move the proxy off `mercury` to **three Raspberry Pi edge
+proxies** in Rack 1 (slots 5–7, see
 [Raspberry Pi hosts](../hardware/rack-1-compute.md#raspberry-pi-hosts)).
-That cluster runs the reverse proxy and the other DMZ services on VLAN 60.
-Nginx Proxy Manager stays until the cluster is ready. Either way, the
+They run only the reverse proxy, on VLAN 60, with no other services and
+no Kubernetes (decided 2026-12-09).
+Nginx Proxy Manager stays until they are ready. Either way, the
 rule is the same: one firewall rule per published service, from the
 proxy's address to that service's address and port, once the DMZ is its
 own zone.
 
-The k3s cluster is one cluster of three nodes. There is no separate
-routing host and no edge node. The planned layout:
+The planned layout:
 
 | Part | Plan |
 |---|---|
-| Nodes | Three servers (slots 5–7). Each runs etcd, the proxy and the DMZ services |
-| Proxy | The ingress controller (for example Traefik, which k3s includes), one replica on each node (a DaemonSet, or three replicas that must be on different nodes) |
-| Proxy address | One virtual IP on VLAN 60 (kube-vip or MetalLB in L2 mode). If a node fails, the address moves to a node that operates |
-| WAN forward | WAN TCP 80 and 443 go to the virtual IP, not to a node address |
+| Nodes | Three Raspberry Pi 5 (slots 5–7). The same setup on each, from one Ansible playbook |
+| Proxy | Traefik on each board, the same configuration on all three (file provider: one file per published service, kept in this repository). TLS for the public names is terminated here |
+| Certificates | Let's Encrypt with the Cloudflare DNS-01 challenge, on each board (a token that can only edit `nikflix.ca` DNS records) |
+| Virtual IP | keepalived (VRRP) holds one address on VLAN 60. If the board that holds it fails, another board takes it in a few seconds |
+| WAN forward | WAN TCP 80 and 443 go to the virtual IP, not to a board's address |
 | LAN DNS | The Pi-hole local records for public names (for example `nikflix.ca`) point at the virtual IP |
+| Security | CrowdSec on each board: the Traefik bouncer and the firewall bouncer, so every published service is covered, Jellyfin included |
+| Logs | Traefik access logs to Loki in the lab cluster (one firewall rule), not to the SD card |
+| Changes | A pull request changes the configuration; Ansible applies it to one board at a time |
 
-There is no second proxy in front of the cluster. If a node fails, the
-virtual IP moves and the proxy replicas on the other two nodes continue
-to receive traffic. The DMZ services share the nodes with the proxy, so
-give them memory limits that leave room for it (4 GB per board).
+There is no second proxy in front of the boards. Each board can carry all
+the traffic alone, so two can fail and the published services stay up.
 
 ### DNS for public services
 
