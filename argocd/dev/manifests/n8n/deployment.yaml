@@ -42,7 +42,7 @@ spec:
           type: RuntimeDefault
       initContainers:
         - name: import-workflows
-          image: docker.io/n8nio/n8n:3.6.0
+          image: docker.io/n8nio/n8n:3.6.1
           # Import every workflow (this deactivates them), then publish the
           # ones whose JSON says "active": true. (--activeState=fromJson
           # works only in queue mode, not in this single-instance setup.)
@@ -216,7 +216,7 @@ spec:
               drop: ["ALL"]
       containers:
         - name: n8n
-          image: docker.io/n8nio/n8n:3.6.0
+          image: docker.io/n8nio/n8n:3.6.1
           env: *env
           ports:
             - name: http
