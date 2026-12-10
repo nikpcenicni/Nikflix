@@ -53,8 +53,12 @@ controllers:
           # (PIA_REGION=ca_toronto). Names: /gluetun/servers/"private
           # internet access.json" in the gluetun container.
           SERVER_REGIONS: "CA Toronto"
-          # Opens the WebUI port on the VPN tunnel (tun0) side.
-          FIREWALL_VPN_INPUT_PORTS: "8080"
+          # Do NOT set FIREWALL_VPN_INPUT_PORTS to 8080 (the WebUI port on
+          # tun0). PIA port forwarding is off, so nothing reaches the WebUI
+          # through the tunnel. And when the VPN reconnects, gluetun
+          # removes "allowed port 8080" on both tun0 and eth0, then adds it
+          # back only on tun0: every in-cluster client lost qBittorrent
+          # until the pod restarted (found 2026-12-10).
           # Opens the WebUI/API port on the pod's own interface (eth0).
           # Without it gluetun's firewall dropped every in-cluster
           # connection - Sonarr/Radarr, Traefik and Homepage all timed out
