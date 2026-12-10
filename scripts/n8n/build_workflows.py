@@ -1298,11 +1298,42 @@ ERROR_JS = r"""
 const e = $input.first().json;
 const wf = (e.workflow || {}).name || 'unknown workflow';
 const ex = e.execution || {};
+const msg = (ex.error || {}).message || 'Unknown error';
+// One push per incident, not one per run: a scheduled workflow that fails
+// every 5 minutes for hours sent a push every 5 minutes (qBittorrent
+// unreachable, 2026-12-10). An incident is the same workflow failing with
+// the same message. A gap of more than NEW_AFTER_MIN since the last
+// failure means it recovered in between, so the next failure is a new
+// incident. During one incident a reminder goes out every REMIND_HOURS.
+// The state is the workflow's static data (saved for non-manual runs).
+const NEW_AFTER_MIN = 60;
+const REMIND_HOURS = 6;
+const now = Date.now();
+const state = $getWorkflowStaticData('global');
+state.incidents = state.incidents || {};
+for (const [k, v] of Object.entries(state.incidents)) {
+  if (now - v.lastSeen > NEW_AFTER_MIN * 60e3) delete state.incidents[k];
+}
+const key = `${(e.workflow || {}).id || wf}|${ex.lastNodeExecuted || ''}|${msg.slice(0, 200)}`;
+const inc = state.incidents[key];
+if (inc) {
+  inc.lastSeen = now;
+  inc.count += 1;
+  if (now - inc.lastSent < REMIND_HOURS * 3600e3) return [];
+  inc.lastSent = now;
+} else {
+  state.incidents[key] = { firstSeen: now, lastSeen: now, lastSent: now, count: 1 };
+}
+const cur = state.incidents[key];
 // Markdown, with the execution link in the text: not every Gotify client
 // opens the click URL (see notifyAdmins).
 const md = (s) => String(s ?? '').replace(/([\\`*_{}\[\]()<>#+!|~-])/g, '\\$1');
+const since = new Date(cur.firstSeen).toISOString().slice(0, 16).replace('T', ' ');
 const text = [
-  `${md((ex.error || {}).message || 'Unknown error')}  \nNode: ${md(ex.lastNodeExecuted || '?')}`,
+  `${md(msg)}  \nNode: ${md(ex.lastNodeExecuted || '?')}`,
+  cur.count > 1
+    ? `Still failing: ${cur.count} failed runs since ${since} UTC.`
+    : `Repeats of this error are silenced for ${REMIND_HOURS} hours.`,
   ex.url ? `[**Open the execution**](${ex.url})` : null,
 ].filter(Boolean).join('\n\n');
 await this.helpers.httpRequest({
