@@ -17,7 +17,7 @@ spec:
   sources:
     - repoURL: https://helm.erpnext.com
       chart: erpnext
-      targetRevision: 8.0.95
+      targetRevision: 8.0.96
       helm:
         valueFiles:
           - $values/argocd/dev/values/helpdesk-values.yaml
