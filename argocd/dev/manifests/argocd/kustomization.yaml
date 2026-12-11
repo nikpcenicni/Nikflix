@@ -13,7 +13,7 @@ resources:
 # upgrade ships the same or a newer Redis.
 images:
   - name: public.ecr.aws/docker/library/redis
-    newTag: 8.2.13-alpine
+    newTag: 8.12.2-alpine
 patches:
   # peak 964Mi
   - target:
