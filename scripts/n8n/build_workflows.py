@@ -67,6 +67,13 @@ ERROR_WORKFLOW = "nfErrorAlert0001"
 # configuration from $env (see argocd/dev/manifests/n8n/deployment.yaml).
 PRELUDE = r"""
 // --- helpers (scripts/n8n/build_workflows.py) ---
+// HTTP status of a failed this.helpers.httpRequest. Code nodes run in the
+// task runner, and the error comes back over RPC as a plain copy: httpCode
+// and statusCode are often gone. So also read status / response.status,
+// and at last the "Request failed with status code 404" message.
+const httpStatus = (e) => Number((e && (e.httpCode || e.statusCode || e.status
+  || (e.response && (e.response.status || e.response.statusCode))))
+  || (/status code (\d{3})/.exec(String((e && e.message) || '')) || [])[1] || 0);
 const AK = $env.AUTHENTIK_URL;
 const HD = $env.HELPDESK_URL;
 // AK is the in-cluster Service. Host and X-Forwarded-Proto make authentik
@@ -150,7 +157,7 @@ const notifyUser = async (username, msg) => {
     });
     return true;
   } catch (e) {
-    if ((e.httpCode || e.statusCode) == 404) return false;
+    if (httpStatus(e) === 404) return false;
     throw e;
   }
 };
@@ -192,8 +199,7 @@ const endIfNotApproved = async (r, what) => {
   return false;
 };
 const akError = (e) => {
-  const code = e.httpCode || e.statusCode || (e.response && e.response.status);
-  return code == 403
+  return httpStatus(e) === 403
     ? 'authentik refused (403): n8n has no permission for this (for example a family group it did not create, or a group without a self-service permission). Do it by hand.'
     : e.message;
 };
@@ -204,7 +210,7 @@ const ticketNote = (html) => { const p = plain(html); return p === 'No descripti
 const hdDoc = async (doctype, name) => {
   if (!name) return null;
   try { return (await hd('GET', `/api/resource/${encodeURIComponent(doctype)}/${encodeURIComponent(name)}`)).data; }
-  catch (e) { if ((e.httpCode || e.statusCode) == 404) return null; throw e; }
+  catch (e) { if (httpStatus(e) === 404) return null; throw e; }
 };
 // The requester's authentik account, found by the ticket's email address.
 const requesterUser = async (t) => {
@@ -1685,7 +1691,8 @@ const notify = (title, lines, priority) => this.helpers.httpRequest({
   headers: { Authorization: `Bearer ${$env.GOTIFY_MEDIA_TOKEN}` },
   body: { title, message: lines.join('\n'), priority },
 });
-const status = (e) => Number(e.httpCode || e.statusCode || (e.response && e.response.status) || 0);
+const status = (e) => Number(e.httpCode || e.statusCode || e.status || (e.response && e.response.status)
+  || (/status code (\d{3})/.exec(String(e.message || '')) || [])[1] || 0);
 const message = (e) => {
   const b = (e.response && e.response.body) || e.description || e.message;
   return typeof b === 'string' ? b : JSON.stringify(b);
@@ -1899,7 +1906,8 @@ const notify = (title, lines, priority) => this.helpers.httpRequest({
   headers: { Authorization: `Bearer ${$env.GOTIFY_MEDIA_TOKEN}` },
   body: { title, message: lines.join('\n'), priority },
 });
-const status = (e) => Number(e.httpCode || e.statusCode || (e.response && e.response.status) || 0);
+const status = (e) => Number(e.httpCode || e.statusCode || e.status || (e.response && e.response.status)
+  || (/status code (\d{3})/.exec(String(e.message || '')) || [])[1] || 0);
 const message = (e) => {
   const b = (e.response && e.response.body) || e.description || e.message;
   return typeof b === 'string' ? b : JSON.stringify(b);
