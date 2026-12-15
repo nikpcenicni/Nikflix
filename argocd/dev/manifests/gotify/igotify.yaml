@@ -41,7 +41,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: igotify
-          image: ghcr.io/androidseb25/igotify-notification-assist:v1.6.1.0
+          image: ghcr.io/androidseb25/igotify-notification-assist:v1.6.1.1
           env:
             # The Gotify URL users type in the app | the address the
             # assistant uses to check their tokens (inside the cluster).
