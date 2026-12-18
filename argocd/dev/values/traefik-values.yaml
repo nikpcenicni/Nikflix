@@ -68,3 +68,9 @@ resources:
     memory: 320Mi
   limits:
     memory: 768Mi
+
+# Security pin: chart 42.4.3 ships v3.7.20. v3.7.23 (2026-12-18) fixes
+# GHSA-7vpc-68c2-vjw4, GHSA-h7j7-gm2j-mq6j and GHSA-jh7r-pf92-7jp8.
+# Remove this pin when a chart release ships v3.7.23 or later.
+image:
+  tag: v3.7.23
