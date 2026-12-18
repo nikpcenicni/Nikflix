@@ -49,3 +49,4 @@ cluster with every app. Do the parts in order.
 | [Manage secrets](secrets.md) | Create, edit, and rotate SOPS-encrypted secrets | 10 min |
 | [Add a Proxmox node](add-a-node.md) | Cable, bootstrap, and join a new node to `noble` | 1 h |
 | [Upgrade Talos](upgrade-talos.md) | Upgrade Talos and Kubernetes one node at a time | 30 min |
+| [Add a machine to NetBird](add-a-machine-to-netbird.md) | Connect a laptop, a server or the family NAS to the NetBird mesh | 20 min |

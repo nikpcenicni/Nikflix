@@ -37,6 +37,7 @@ in front of the app.
 | harbor | `harbor` | `harbor` chart | `registry.` | OIDC |
 | headlamp | `headlamp` | `headlamp` chart | `headlamp.` | OIDC |
 | wireguard | `wireguard` | app-template (wg-easy); tunnel UDP 51820 on `192.168.10.244` | `wg.` | forward-auth |
+| netbird | `netbird` | `netbird` chart 2.0.1 (mesh VPN server); STUN UDP 3478 on `192.168.10.242` | public `netbird.nikflix.ca` | OIDC (embedded IdP with authentik) |
 
 ## Monitoring
 

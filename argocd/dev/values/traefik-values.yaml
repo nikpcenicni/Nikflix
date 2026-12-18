@@ -22,6 +22,18 @@ ports:
     forwardedHeaders:
       trustedIPs:
         - 192.168.60.20/32
+    # No read timeout on `web` (Traefik 3 defaults to 60s). NetBird
+    # (netbird.nikflix.ca, ../apps/netbird.yaml) keeps gRPC streams open
+    # from its clients to management and signal for hours, through NPM
+    # and this entrypoint; with the 60s default Traefik cuts each stream
+    # after a minute and clients log "disconnected from Signal" in a loop.
+    # NetBird's docs ask for readTimeout 0 for this reason.
+    # This affects EVERY app on `web` (all the public *.nikflix.ca names),
+    # not only NetBird: a client that sends a request body slowly is no
+    # longer cut off by Traefik. NPM in front still has its own timeouts.
+    transport:
+      respondingTimeouts:
+        readTimeout: "0s"
   websecure:
     forwardedHeaders:
       trustedIPs:
