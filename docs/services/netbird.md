@@ -383,11 +383,9 @@ jq -n --arg src "$ADMINS" --arg dst "$NAS" '{
 Do these steps in this order, one time.
 
 1. Do the [steps outside the repository](#steps-outside-the-repository).
-2. Sync the `secrets` Application in ArgoCD.
+2. Sync the `secrets` Application in ArgoCD. It creates the `netbird`
+   namespace first. See [Sync order](#sync-order).
 3. Sync the `netbird` Application.
-
-    NOTE: If `netbird-secrets` stays out of sync, sync `secrets` again.
-    See [Sync order](#sync-order).
 
 4. Check that the four pods run:
    `kubectl -n netbird get pods`.
@@ -568,11 +566,16 @@ Signal" again and again. The NetBird docs ask for a read timeout of 0.
 
 ## Sync order
 
-The `netbird` Application creates the `netbird` namespace
-(`CreateNamespace=true`). The `secrets` Application can try to create
-`netbird-secrets` before that namespace exists. Then that resource
-fails. If `secrets` does not try again, sync it again after the first
-`netbird` sync.
+The `secrets` Application creates the `netbird` namespace
+(`argocd/dev/manifests/secrets/netbird-namespace.yaml`, sync wave -1).
+Thus `netbird-secrets` always has a namespace, and the `secrets` sync
+does not fail before the `netbird` Application syncs. The `netbird`
+Application also has `CreateNamespace=true`. When the namespace exists,
+this option does nothing.
+
+The namespace has `Prune=false` and `Delete=false`. ArgoCD does not
+delete the namespace when you remove the file or the Application. This
+keeps the management PVC (peers, users and policies).
 
 The pods do not start without `netbird-secrets`. The authentik sign-in
 fails until the authentik blueprint has created the provider. The owner
