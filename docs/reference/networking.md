@@ -140,6 +140,10 @@ not, and the UniFi gateway answers NXDOMAIN (it has one lab record,
 | UniFi Teleport (WiFiman app) | `192.168.3.0/24`, "Vpn" zone (allowed to Internal) | The gateway | A gateway DNS record of type *Forward Domain*: `lab.pcenicni.dev` → `192.168.1.127` |
 | WireGuard (wg-easy, `wg.lab.pcenicni.dev`) | `10.8.0.0/24`, NAT to the node's address | The Pi-hole (`WG_DEFAULT_DNS`) | Nothing else. Download the config again after a DNS change. The port forward exists, and a peer connected on 2026-12-05 |
 
+NetBird (`netbird.nikflix.ca`) is not a third VPN to the lab LAN. It
+has no routing peer, so its peers reach only other peers (today, the
+family NAS). See [NetBird](../services/netbird.md).
+
 Port forwards on the gateway:
 
 | Name | Protocol | WAN port | To | State |
@@ -147,6 +151,7 @@ Port forwards on the gateway:
 | http | TCP | 80 | `192.168.60.20:80` (Nginx Proxy Manager) | On |
 | https | TCP | 443 | `192.168.60.20:443` (Nginx Proxy Manager) | On |
 | Wireguard | TCP/UDP | 51820 | `192.168.10.244:51820` (wg-easy) | On |
+| NetBird STUN | UDP | 3478 | `192.168.10.242:3478` (NetBird relay STUN) | To add, not checked. See [NetBird](../services/netbird.md#unifi) |
 
 ## VLAN layout
 
@@ -392,6 +397,7 @@ The production design reserves `192.168.10.101`-`.107`. See
 | `192.168.10.240`-`.245` | MetalLB pool for `LoadBalancer` services | `argocd/dev/manifests/metallb-pool/` |
 | `192.168.10.240` | Traefik ingress (every `*.lab.pcenicni.dev` host) | First address MetalLB assigns |
 | `192.168.10.244` | WireGuard VPN (`wg.lab.pcenicni.dev`) | `argocd/dev/values/wireguard-values.yaml` |
+| `192.168.10.242` | NetBird STUN (`netbird-relay-stun`, UDP 3478, `externalTrafficPolicy: Local`) | `argocd/dev/values/netbird-values.yaml` |
 | `192.168.10.241` | Dispatcharr tuner for Jellyfin Live TV (`dispatcharr-tuner`, port 9191, Mac mini only) | `argocd/dev/values/dispatcharr-values.yaml` |
 
 MetalLB answers ARP for its addresses from the node that holds them, so
@@ -703,6 +709,7 @@ comes back.
 |---|---|---|
 | TCP 80, 443 | `192.168.60.20` | Nginx Proxy Manager (a VM on `mercury`, DMZ VLAN 60). It publishes Jellyfin (`nikflix.ca`), the cluster apps on `nikflix.ca` (see [Published services](#published-services)), and the [legacy names](#legacy-names) on `pcenicni.ca` |
 | UDP 51820 | `192.168.10.244` | WireGuard VPN. Port forward `Wireguard` (TCP/UDP 51820) plus the `Wireguard` firewall policy. Checked 2026-12-06 |
+| UDP 3478 | `192.168.10.242` | NetBird STUN. Port forward to add (see [NetBird](../services/netbird.md#unifi)). Not checked |
 
 The DMZ network is in the same firewall zone as everything else, so the
 proxy can reach every internal network today. That is the gap
@@ -729,6 +736,7 @@ proxy can reach every internal network today. That is the gap
 | `budget.nikflix.ca` | Actual Budget | Traefik `192.168.10.240:80` → `actual:5006` | Through Nginx Proxy Manager. authentik only (OpenID). Published 2026-12-07 |
 | `gym.nikflix.ca` | OpenGym (workout tracker) | Traefik `192.168.10.240:80` → `opengym:80` | Through Nginx Proxy Manager. authentik only (OIDC; passkeys only for its admins), members of *Gym Users* and Lab Admins. Published 2026-12-08. `gym.lab.pcenicni.dev` redirects here |
 | `ai.nikflix.ca` | Open WebUI | Traefik `192.168.10.240:80` → `open-webui:8080` | Through Nginx Proxy Manager, WebSockets on. authentik only, group Open WebUI Users. Published 2026-12-07 |
+| `netbird.nikflix.ca` | NetBird server (dashboard, API, gRPC, relay) | Traefik `192.168.10.240:80` → `netbird-*` Services by path | Through Nginx Proxy Manager, WebSockets and HTTP/2 on, plus gRPC locations in the **Advanced** tab. Sign-in through NetBird's embedded IdP with authentik. STUN is UDP 3478 to `192.168.10.242`, not through NPM. The Ingresses are in the `netbird` chart. See [NetBird](../services/netbird.md) |
 | `pcenicni.ca` | Redirect to `https://request.nikflix.ca/` (302) | Traefik `192.168.10.240:80`, Middleware `media/pcenicni-ca-to-request` | Through Nginx Proxy Manager (its existing `pcenicni.ca` proxy host). The Ingress is in `public-nikflix-ca.yaml` |
 | `nikflix.ca` | Jellyfin | Mac mini (`192.168.50.155`), port `8096` | Through Nginx Proxy Manager. Jellyfin handles its own login (LDAP to the cluster authentik), so its apps keep working. The proxy does not add authentik forward-auth |
 
@@ -760,6 +768,11 @@ Proxy Manager:
    that use the gateway's DNS instead of Pi-hole still get the WAN IP
    and go through hairpin NAT. CoreDNS sends `auth.nikflix.ca` to
    `192.168.60.20` for pods (Helpdesk's OIDC token exchange).
+
+`netbird.nikflix.ca` uses the same path, with three differences: its
+Ingresses come from the `netbird` chart, its NPM proxy host also needs
+HTTP/2 and the gRPC locations, and STUN needs a UDP port forward. See
+[NetBird: steps outside the repository](../services/netbird.md#steps-outside-the-repository).
 
 Helpdesk's authentik login (its Social Login Key, in Frappe's database)
 uses `https://auth.nikflix.ca` as its base URL, and the site's `host_name`

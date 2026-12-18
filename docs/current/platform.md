@@ -48,6 +48,7 @@ which forwards to the same Traefik address. See
     | **Traefik** | Ingress controller and TLS termination |
     | **CoreDNS patch** | Pods resolve lab hostnames straight to Traefik |
     | **WireGuard** (wg-easy) | Remote access VPN on `192.168.10.244` UDP 51820 |
+    | **NetBird** | Mesh VPN server for remote access to the family NAS (`netbird.nikflix.ca`, STUN on `192.168.10.242` UDP 3478) |
 
 === "Identity and TLS"
 

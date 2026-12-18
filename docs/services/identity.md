@@ -73,7 +73,7 @@ other.
 App list groups: **Media** (arr apps, download clients, Profilarr,
 Maintainerr, Seerr's proxy app, `media-stack`), **Admin** (ArgoCD,
 Grafana, Harbor, Headlamp, `k8s-human-access`, WireGuard), **Apps**
-(Homepage, Vikunja, Helpdesk, Requests). Set in the blueprint
+(Homepage, Vikunja, Helpdesk, Requests, NetBird). Set in the blueprint
 (application `group`). *Requests* is a link-only tile (no provider, no
 binding) to the public Seerr at `https://request.nikflix.ca`, so every
 user sees it, on both logins. *Media stack* and *Kubernetes Human Access*
@@ -89,6 +89,7 @@ Who may sign in (on `auth.lab.pcenicni.dev`):
 | Harbor | the above, plus `Harbor Admins`, `Harbor Developers` | `Harbor Admins` is Harbor's admin group |
 | Headlamp, `k8s-human-access` | the above, plus `Headlamp Admins`, `Kubernetes Admins` | Kubernetes RBAC (`argocd/dev/manifests/oidc-rbac/`) |
 | Helpdesk | everyone (no binding, on purpose) | Helpdesk: new users are customers |
+| NetBird (on `auth.nikflix.ca`, no host check) | `authentik Admins`, `NetBird Admins`, `NetBird Users` (not `Lab Admins`) | NetBird: JWT group sync and the dashboard **Users** page. See [NetBird](netbird.md#who-can-sign-in) |
 
 - **`Lab Admins`** is the access group for the admin apps. Its members
   are managed by hand (UI), not in the blueprint: a blueprint sets a

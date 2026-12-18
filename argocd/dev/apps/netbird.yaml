@@ -1,0 +1,88 @@
+# NetBird - self-hosted WireGuard mesh VPN control plane (netbird.io).
+# Values in ../values/netbird-values.yaml.
+#
+# Official netbird Helm chart (https://netbirdio.github.io/helms), split
+# mode, four Deployments:
+#   - management: API, peer config, and the embedded IdP (Dex) at /oauth2.
+#     SQLite on a local-path PVC (1Gi, /var/lib/netbird), one replica,
+#     Recreate.
+#   - signal: brokers peer-to-peer connection setup.
+#   - relay: relays traffic when peers cannot connect directly, and answers
+#     STUN on UDP 3478.
+#   - dashboard: the web UI.
+#
+# Hostname: netbird.nikflix.ca, public. Internet -> Nginx Proxy Manager
+# (192.168.60.20, TLS) -> Traefik `web` entrypoint (plain HTTP and h2c) ->
+# chart Ingresses, all on that one host:
+#   /relay                            relay (WebSocket)
+#   /ws-proxy/signal                  signal (WebSocket)
+#   /ws-proxy/management              management (WebSocket)
+#   /signalexchange.SignalExchange    signal gRPC (h2c)
+#   /management.ManagementService     management gRPC (h2c)
+#   /api, /oauth2                     management HTTP
+#   /                                 dashboard
+# gRPC needs Traefik's `web` read timeout off (../values/traefik-values.yaml).
+#
+# STUN: LoadBalancer Service netbird-relay-stun on MetalLB 192.168.10.242,
+# UDP 3478, externalTrafficPolicy Local. Clients use
+# stun:netbird.nikflix.ca:3478 (the *.nikflix.ca wildcard points at the
+# WAN IP).
+#
+# Sign-in: NetBird's embedded IdP, with authentik as an upstream login
+# (connector `authentik`, OAuth2 provider slug `netbird` in
+# ../values/authentik-values.yaml). Only the authentik groups "NetBird
+# Users" and "NetBird Admins" may sign in through authentik. A local owner
+# account (owner@netbird.nikflix.ca) is created from netbird-secrets, so
+# the first-run setup page is never open to the internet.
+#
+# Secrets: netbird-secrets SopsSecret (../manifests/secrets/netbird.yaml) -
+# datastore key, IdP cookie key, relay secret, authentik client, owner
+# password hash. The authentik client id/secret are also in
+# authentik-oauth-clients.yaml (NETBIRD_OAUTH_CLIENT_ID/_SECRET).
+#
+# Depends on: sops-secrets-operator and the secrets Application (the pods
+# do not start without netbird-secrets), metallb + metallb-pool (STUN IP),
+# traefik, and authentik's blueprint for the provider (the authentik login
+# fails until it exists; the local owner login works without it).
+#
+# Pod Security: the cluster's baseline is enough (no NET_ADMIN, no host
+# network), so the namespace has no privileged label. NetworkPolicy:
+# ../manifests/network-policies/netbird.yaml.
+#
+# Outside this repo (by hand):
+#   - NPM: proxy host netbird.nikflix.ca -> http://192.168.10.240:80,
+#     WebSockets on, HTTP/2 on, Force SSL, HSTS, Let's Encrypt, plus the
+#     gRPC (grpc_pass) and long-timeout locations from the NetBird docs.
+#   - UniFi: port forward UDP 3478 WAN -> 192.168.10.242.
+#   - Pi-hole: netbird.nikflix.ca -> 192.168.60.20, like the other public
+#     names.
+#   - NetBird dashboard, after the first sign-in as the owner: JWT group
+#     sync (claim `groups`, allowed groups NetBird Users and NetBird
+#     Admins), peer groups and access policies, setup keys.
+#   - authentik: add people to NetBird Users / NetBird Admins.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: netbird
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://netbirdio.github.io/helms
+      chart: netbird
+      targetRevision: 2.0.1
+      helm:
+        valueFiles:
+          - $values/argocd/dev/values/netbird-values.yaml
+    - repoURL: https://github.com/nikpcenicni/Nikflix.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: netbird
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

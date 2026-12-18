@@ -1,0 +1,262 @@
+# NetBird - values for the official netbird Helm chart (split mode:
+# management, signal, relay with STUN, dashboard). See ../apps/netbird.yaml
+# for the routing, the STUN address and the steps outside this repo.
+#
+# No plaintext secrets here: every secret is a *Ref to the netbird-secrets
+# Secret (../manifests/secrets/netbird.yaml, SOPS). The chart turns each
+# one into an environment variable and management expands the
+# `{{ .VAR }}` placeholders in management.json when it starts. A missing
+# variable becomes the text `<no value>` without an error, so check the
+# management log if the authentik button does not work.
+#
+# Images are set here (not left to the chart default) so Renovate can bump
+# them. Keep management, signal and relay on the same version, inside the
+# chart's tested backend range (chart 2.0.1: 0.74.0 to 0.85.2).
+fullnameOverride: netbird
+
+dashboard:
+  image:
+    repository: netbirdio/dashboard
+    tag: v2.103.0
+  config:
+    api:
+      httpEndpoint: https://netbird.nikflix.ca
+      grpcEndpoint: https://netbird.nikflix.ca
+    auth:
+      # The embedded IdP (management's issuer below), not authentik: the
+      # dashboard signs in there, and the IdP offers the authentik button.
+      authority: https://netbird.nikflix.ca/oauth2
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+  ingress:
+    enabled: true
+    className: traefik
+    annotations:
+      # Plain HTTP from Nginx Proxy Manager, which holds the certificate
+      # (same as ../manifests/ingress-apps/public-nikflix-ca.yaml).
+      traefik.ingress.kubernetes.io/router.entrypoints: web
+    hosts:
+      - host: netbird.nikflix.ca
+        paths:
+          - path: /
+            pathType: Prefix
+    tls: []
+
+backend:
+  split:
+    management:
+      image:
+        repository: netbirdio/management
+        tag: "0.85.2"
+      container:
+        cmd:
+          # No usage reports to NetBird.
+          args:
+            - --disable-anonymous-metrics=true
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          memory: 512Mi
+      persistence:
+        enabled: true
+        storageClass: local-path
+        size: 1Gi
+      service:
+        # Traefik must speak HTTP/2 cleartext to the gRPC Service, or the
+        # clients' gRPC streams fail. The chart's gRPC Ingress points at
+        # netbird-management-grpc, which these annotations go on.
+        grpcAnnotations:
+          traefik.ingress.kubernetes.io/service.serversscheme: h2c
+      # Used in management.json below as {{ .AK_CLIENT_ID }} and
+      # {{ .AK_CLIENT_SECRET }}.
+      envFromSecret:
+        AK_CLIENT_ID: netbird-secrets/authentik-client-id
+        AK_CLIENT_SECRET: netbird-secrets/authentik-client-secret
+      config:
+        stuns:
+          - proto: udp
+            uri: stun:netbird.nikflix.ca:3478
+            username: ""
+            password: ""
+        relay:
+          addresses:
+            - rels://netbird.nikflix.ca:443
+          credentialsTTL: 24h
+        signal:
+          proto: https
+          uri: netbird.nikflix.ca:443
+        reverseProxy:
+          # Clients come in through NPM (192.168.60.20) and Traefik. Only
+          # connections from pods (Traefik) may set X-Forwarded-For, and
+          # NPM's own address in it is skipped, so management logs the
+          # client's address. Check the addresses on the Peers page after
+          # setup.
+          trustedPeers:
+            - 10.244.0.0/16
+          trustedHTTPProxies:
+            - 192.168.60.20/32
+        dataStoreEncryptionKeyRef:
+          name: netbird-secrets
+          key: datastore-encryption-key
+        # No "Default" (All <-> All) policy on a new account: access between
+        # peers is only what the policies made in the dashboard allow.
+        DisableDefaultPolicy: true
+        embeddedIdp:
+          enabled: true
+          issuer: https://netbird.nikflix.ca/oauth2
+          # Keep the local login on: the owner below signs in with it.
+          localAuthDisabled: false
+          sessionCookieEncryptionKeyRef:
+            name: netbird-secrets
+            key: idp-session-cookie-encryption-key
+          dashboardRedirectURIs:
+            - https://netbird.nikflix.ca/nb-auth
+            - https://netbird.nikflix.ca/nb-silent-auth
+          dashboardPostLogoutRedirectURIs:
+            - https://netbird.nikflix.ca/
+          # First user of the account (the Owner). passwordRef, not
+          # password: the chart would hash a password again at every render,
+          # and ArgoCD would always show a diff. The login name is not a
+          # mailbox. The password is in netbird-secrets (owner-password).
+          owner:
+            email: owner@netbird.nikflix.ca
+            username: NetBird owner
+            passwordRef:
+              name: netbird-secrets
+              key: owner-password-hash
+          # authentik as an upstream login of the embedded IdP. Management
+          # creates (or updates) this connector in its IdP database at every
+          # start. Type authentik = Dex OIDC with the groups claim on. The
+          # provider is in ../values/authentik-values.yaml (slug netbird).
+          # Not in the chart's values.yaml: the chart writes this key into
+          # management.json as it is, and NetBird reads it
+          # (EmbeddedIdPConfig.StaticConnectors).
+          StaticConnectors:
+            - type: authentik
+              name: authentik
+              id: authentik
+              config:
+                issuer: https://auth.nikflix.ca/application/o/netbird/
+                clientID: "{{ .AK_CLIENT_ID }}"
+                clientSecret: "{{ .AK_CLIENT_SECRET }}"
+                redirectURI: https://netbird.nikflix.ca/oauth2/callback
+      ingress:
+        # /api, /oauth2 and /ws-proxy/management over HTTP/1.1.
+        http:
+          enabled: true
+          className: traefik
+          annotations:
+            traefik.ingress.kubernetes.io/router.entrypoints: web
+          hosts:
+            - host: netbird.nikflix.ca
+              paths:
+                - path: /api
+                  pathType: Prefix
+                - path: /oauth2
+                  pathType: Prefix
+                - path: /ws-proxy/management
+                  pathType: Prefix
+          tls: []
+        # gRPC (h2c) to netbird-management-grpc.
+        grpc:
+          enabled: true
+          className: traefik
+          annotations:
+            traefik.ingress.kubernetes.io/router.entrypoints: web
+          hosts:
+            - host: netbird.nikflix.ca
+              paths:
+                - path: /management.ManagementService
+                  pathType: Prefix
+                - path: /management.ProxyService
+                  pathType: Prefix
+          tls: []
+
+    signal:
+      image:
+        repository: netbirdio/signal
+        tag: "0.85.2"
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 128Mi
+      service:
+        grpcAnnotations:
+          traefik.ingress.kubernetes.io/service.serversscheme: h2c
+      ingress:
+        # gRPC (h2c) to netbird-signal-grpc.
+        grpc:
+          enabled: true
+          className: traefik
+          annotations:
+            traefik.ingress.kubernetes.io/router.entrypoints: web
+          hosts:
+            - host: netbird.nikflix.ca
+              paths:
+                - path: /signalexchange.SignalExchange
+                  pathType: Prefix
+          tls: []
+        # The WebSocket proxy (browser clients) over HTTP/1.1.
+        http:
+          enabled: true
+          className: traefik
+          annotations:
+            traefik.ingress.kubernetes.io/router.entrypoints: web
+          hosts:
+            - host: netbird.nikflix.ca
+              paths:
+                - path: /ws-proxy/signal
+                  pathType: Prefix
+          tls: []
+
+    relay:
+      image:
+        repository: netbirdio/relay
+        tag: "0.85.2"
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 128Mi
+      config:
+        # Clients reach the relay over WebSocket at /relay on this address
+        # (through NPM and Traefik). No path here: see the chart's values.
+        exposedAddress: rels://netbird.nikflix.ca:443
+        authSecretRef:
+          name: netbird-secrets
+          key: relay-auth-secret
+        # The relay also answers STUN on UDP 3478 (stunService below).
+        stun:
+          enabled: true
+          ports:
+            - 3478
+      # STUN on its own LoadBalancer IP. UniFi forwards UDP 3478 from the
+      # WAN to this address. externalTrafficPolicy Local keeps the client's
+      # source address (no SNAT to a node IP), so STUN tells each client its
+      # real public address.
+      stunService:
+        enabled: true
+        type: LoadBalancer
+        annotations:
+          metallb.io/loadBalancerIPs: 192.168.10.242
+        externalTrafficPolicy: Local
+      ingress:
+        enabled: true
+        className: traefik
+        annotations:
+          traefik.ingress.kubernetes.io/router.entrypoints: web
+        hosts:
+          - host: netbird.nikflix.ca
+            paths:
+              - path: /relay
+                pathType: Prefix
+        tls: []

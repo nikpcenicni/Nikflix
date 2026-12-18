@@ -47,6 +47,7 @@ APPS = {
     "coredns": ("networking", "Resolves lab hostnames to Traefik inside the cluster"),
     "cilium": ("networking", "CNI and kube-proxy replacement (manual sync)"),
     "wireguard": ("networking", "Remote-access VPN (wg-easy)"),
+    "netbird": ("networking", "Mesh VPN control plane for remote access to devices (NetBird)"),
     "metrics-server": ("networking", "Kubernetes Metrics API"),
     "cf-ddns": ("networking", "Cloudflare dynamic DNS for the WAN IP records"),
     # identity and security

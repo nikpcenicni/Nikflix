@@ -229,6 +229,14 @@ serviceMonitor:
     additionalMetricsRelabels:
       service: wireguard
       tier: app
+  # Management's embedded IdP discovery document: 200 only when management
+  # and its IdP have started.
+  - name: netbird
+    url: http://netbird-management.netbird.svc.cluster.local:80/oauth2/.well-known/openid-configuration
+    module: http_up
+    additionalMetricsRelabels:
+      service: netbird
+      tier: app
   - name: ingress
     url: https://192.168.10.240/
     module: http_ingress

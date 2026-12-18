@@ -404,6 +404,13 @@ configMaps:
                 # wg-easy runs on the host network, so this Service points
                 # at a node IP - allowed by homepage's NetworkPolicy.
                 siteMonitor: http://wireguard-main.wireguard.svc.cluster.local:51821
+            - NetBird:
+                icon: netbird.png
+                href: https://netbird.nikflix.ca
+                description: Mesh VPN (remote access to devices)
+                # Reachability only: a NetBird widget would need a personal
+                # access token, which only exists after setup.
+                siteMonitor: http://netbird-dashboard.netbird.svc.cluster.local:80
             - Cloudflare DDNS:
                 icon: cloudflare.png
                 href: https://ddns.lab.pcenicni.dev

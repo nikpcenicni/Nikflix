@@ -18,6 +18,9 @@
 # ../gotify/ingress.yaml, and news.nikflix.ca (listmonk) in
 # ../listmonk/ingress.yaml, and books.nikflix.ca (BookOrbit) in
 # ../bookorbit/ingress.yaml - same path and the same NPM setup.
+# netbird.nikflix.ca (NetBird) has its Ingresses in the netbird chart
+# (../../values/netbird-values.yaml); its NPM proxy host also needs HTTP/2
+# and the gRPC locations listed in ../../apps/netbird.yaml.
 #
 # The *.lab.pcenicni.dev Ingresses stay as they are for LAN/admin use.
 # See docs/reference/networking.md#published-services.

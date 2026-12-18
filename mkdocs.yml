@@ -139,6 +139,7 @@ nav:
       - Media stack deployment: services/media-stack-deployment.md
       - Media stack settings: services/media-stack.md
       - Homepage: services/homepage.md
+      - Remote access (NetBird): services/netbird.md
   - Tutorials:
       - tutorials/index.md
       - Build the lab:
@@ -155,6 +156,7 @@ nav:
           - Manage secrets: tutorials/secrets.md
           - Add a Proxmox node: tutorials/add-a-node.md
           - Upgrade Talos: tutorials/upgrade-talos.md
+          - Add a machine to NetBird: tutorials/add-a-machine-to-netbird.md
   - Operations:
       - operations/index.md
       - Disaster recovery: operations/disaster-recovery.md

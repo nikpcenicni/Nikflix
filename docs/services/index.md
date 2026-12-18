@@ -44,7 +44,7 @@ flowchart LR
     U["User on the internet"] --> CF["Cloudflare DNS<br/>nikflix.ca names<br/>(cf-ddns keeps the WAN IP current)"]
     CF --> NPM["Nginx Proxy Manager<br/>DMZ, VLAN 60"]
     NPM -->|"nikflix.ca"| JF["Jellyfin<br/>Mac Mini"]
-    NPM -->|"auth, help, request,<br/>rewind, notify, inotify,<br/>news, books,<br/>adventure, shop,<br/>recipes, budget, ai"| T["Traefik<br/>192.168.10.240"]
+    NPM -->|"auth, help, request,<br/>rewind, notify, inotify,<br/>news, books,<br/>adventure, shop,<br/>recipes, budget, ai,<br/>netbird"| T["Traefik<br/>192.168.10.240"]
     T --> APPS["Cluster apps"]
     L["User on the LAN"] -->|"Pi-hole sends the same names<br/>to the DMZ proxy"| NPM
 ```
@@ -61,10 +61,17 @@ list and the firewall rules, see
 All other web apps are on `*.lab.pcenicni.dev`. They are LAN only (or
 through a VPN), and most need the **Lab Admins** group. The full
 list, with the sign-in method of each, is in
-[Apps](../current/apps.md). Two admin services have their own page:
-[Homepage](homepage.md) (the admin dashboard) and
+[Apps](../current/apps.md). Three admin services have their own page:
+[Homepage](homepage.md) (the admin dashboard),
 [Automation (n8n)](automation.md) (the workflows behind Help Desk
-requests, Seerr requests and personal notifications).
+requests, Seerr requests and personal notifications), and
+[Remote access (NetBird)](netbird.md).
+
+NetBird has a public name, `netbird.nikflix.ca`, but it is not a user
+service. Only members of the authentik groups *NetBird Users* and
+*NetBird Admins* can sign in. Admins use it for remote maintenance of the
+family NAS. To connect a device, see
+[Add a machine to NetBird](../tutorials/add-a-machine-to-netbird.md).
 
 ## Add a user service
 

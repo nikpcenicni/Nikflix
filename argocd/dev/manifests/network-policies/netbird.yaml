@@ -1,0 +1,150 @@
+# netbird namespace - NetBird server (../../apps/netbird.yaml). Deny by
+# default, then allow:
+#   in:  Traefik (netbird.nikflix.ca) to dashboard, management and signal
+#        (80) and the relay (33080); STUN (UDP 3478) to the relay from
+#        anywhere (the netbird-relay-stun LoadBalancer, 192.168.10.242);
+#        the SLA probe (monitoring) to management; Homepage to the
+#        dashboard
+#   out: DNS; management to Nginx Proxy Manager (auth.nikflix.ca, the
+#        authentik connector) and to HTTPS on the internet (GeoLite
+#        database download from pkgs.netbird.io)
+# The four components do not call each other: clients reach each one
+# through Traefik, and the relay checks tokens with the shared secret.
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: netbird
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns-egress
+  namespace: netbird
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - {port: 53, protocol: UDP}
+        - {port: 53, protocol: TCP}
+---
+# Dashboard, management (HTTP and gRPC on one port) and signal (gRPC and
+# WebSocket on one port) all listen on 80.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-traefik-ingress
+  namespace: netbird
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [netbird-dashboard, netbird-management, netbird-signal]
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+      ports:
+        - {port: 80, protocol: TCP}
+---
+# The relay's WebSocket (/relay) on 33080, and STUN on UDP 3478. STUN comes
+# from the internet through the LoadBalancer Service with
+# externalTrafficPolicy Local, so the source is the client's public
+# address - no `from`, any source may send STUN.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-relay-ingress
+  namespace: netbird
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: netbird-relay
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+      ports:
+        - {port: 33080, protocol: TCP}
+    - ports:
+        - {port: 3478, protocol: UDP}
+---
+# The SLA blackbox probe (../../values/blackbox-exporter-values.yaml) on
+# management's OIDC discovery document.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-monitoring-ingress
+  namespace: netbird
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: netbird-management
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - {port: 80, protocol: TCP}
+---
+# Homepage's siteMonitor check on the dashboard.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-homepage-ingress
+  namespace: netbird
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: netbird-dashboard
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: homepage
+      ports:
+        - {port: 80, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-management-egress
+  namespace: netbird
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: netbird-management
+  policyTypes: [Egress]
+  egress:
+    # auth.nikflix.ca: the embedded IdP's authentik connector (discovery,
+    # token exchange, JWKS). CoreDNS sends the name to Nginx Proxy Manager.
+    - to:
+        - ipBlock:
+            cidr: 192.168.60.20/32
+      ports:
+        - {port: 443, protocol: TCP}
+    # pkgs.netbird.io: the GeoLite2 databases, downloaded at the first
+    # start (then kept on the PVC).
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+      ports:
+        - {port: 443, protocol: TCP}
