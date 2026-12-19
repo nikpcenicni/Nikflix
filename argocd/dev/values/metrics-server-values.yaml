@@ -15,6 +15,11 @@
 args:
   - --kubelet-insecure-tls
 
+# Security pin: chart 3.14.0 ships v0.9.0; v0.9.2 has the Go/dependency
+# security rebuilds. Remove when the chart default is newer.
+image:
+  tag: v0.9.2
+
 # Resources trimmed down from the chart's own defaults (100m/200Mi request, no
 # limit), matching this repo's dev-cluster convention of scaling requests/
 # limits down for these VMs - see the comment at the top of

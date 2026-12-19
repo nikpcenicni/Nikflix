@@ -129,6 +129,10 @@ mariadb-sts:
 # (7 days to 2026-12-07): cache 12Mi, queue 9Mi.
 valkey-cache:
   enabled: true
+  # Security pin: chart default "7.2" floats; 7.2.17 fixes CVE-2026-125939/44/45.
+  image:
+    repository: valkey/valkey
+    tag: "7.2.17"
   resources:
     requests:
       memory: 32Mi
@@ -136,6 +140,10 @@ valkey-cache:
       memory: 128Mi
 valkey-queue:
   enabled: true
+  # Security pin: chart default "7.2" floats; 7.2.17 fixes CVE-2026-125939/44/45.
+  image:
+    repository: valkey/valkey
+    tag: "7.2.17"
   resources:
     requests:
       memory: 32Mi

@@ -34,6 +34,10 @@ prometheus:
               storage: 4Gi
 
 grafana:
+  # Security pin: 13.1.12 fixes about 33 CVEs in 13.1.1 (chart default).
+  # Remove when kube-prometheus-stack moves past it.
+  image:
+    tag: "13.1.12"
   # The SLA dashboard's probe data lives in a separate Prometheus with
   # 400-day retention - see ../apps/sla.yaml.
   additionalDataSources:

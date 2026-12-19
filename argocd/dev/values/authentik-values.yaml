@@ -498,6 +498,10 @@ worker:
 
 postgresql:
   enabled: true
+  # Security pin: chart 2026.11.1 ships 17.11. 17.12 fixes CVE-2026-6460.
+  # Remove when the chart default is 17.12 or later.
+  image:
+    tag: "17.12-trixie"
   auth:
     username: authentik
     database: authentik
