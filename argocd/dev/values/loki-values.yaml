@@ -2,6 +2,10 @@
 deploymentMode: SingleBinary
 
 loki:
+  # Security pin: chart 7.7.0 ships 3.6.11; 3.6.23 has the dependency
+  # security fixes. Remove when the chart default is newer.
+  image:
+    tag: "3.6.23"
   auth_enabled: false
   commonConfig:
     replication_factor: 1
