@@ -33,7 +33,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: postgres
-          image: docker.io/library/postgres:18.7-trixie@sha256:3eab16bcc9f03c3cda15c4195d98f241677556ca95ade20ead13fabb1c089ac9
+          image: docker.io/library/postgres:18.7-trixie@sha256:d1c808ec33bc29f4c3cc461e6fb551b6c3573efa740e807b65834d349df1959d
           env:
             - name: POSTGRES_USER
               value: forgejo
