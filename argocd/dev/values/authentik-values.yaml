@@ -3100,6 +3100,40 @@ additionalObjects:
         metadata:
           name: Nikflix - single-page login
         entries:
+          # Passkey sign-in (no username, no password): the browser offers
+          # the user's passkeys from the username field (WebAuthn
+          # conditional UI) and the identification stage below checks the
+          # answer with this stage. Passkeys only - and only with user
+          # verification (fingerprint, face or device PIN), so one passkey
+          # counts as two factors: something you have plus something you
+          # are or know.
+          #
+          # A passkey is bound to the host it was made on (authentik uses
+          # the request host as the WebAuthn RP ID): one made on
+          # auth.nikflix.ca does not work on auth.lab.pcenicni.dev, and the
+          # other way round. LDAP binds (Jellyfin, fedora-laptop) cannot
+          # use passkeys, so those users still need a password.
+          - model: authentik_stages_authenticator_validate.authenticatorvalidatestage
+            id: stage-nikflix-passkey-login
+            identifiers:
+              name: nikflix-passkey-login
+            attrs:
+              device_classes: [webauthn]
+              webauthn_user_verification: required
+              not_configured_action: deny
+          # Make every new WebAuthn device a real passkey: stored on the
+          # authenticator (discoverable, so it can sign in without a
+          # username) and always unlocked with user verification - the
+          # passkey login above refuses keys without it. Only these two
+          # fields: authentik's "Default - WebAuthn MFA setup flow"
+          # blueprint manages the stage's other fields and does not set
+          # these, so it does not change them back.
+          - model: authentik_stages_authenticator_webauthn.authenticatorwebauthnstage
+            identifiers:
+              name: default-authenticator-webauthn-setup
+            attrs:
+              resident_key_requirement: required
+              user_verification: required
           # Identification stage with the password stage embedded: one form,
           # one submit. It checks the password itself, so the flow has no
           # separate password step (it would ask a second time).
@@ -3113,8 +3147,23 @@ additionalObjects:
               pretend_user_exists: true
               show_matched_user: true
               password_stage: !Find [authentik_stages_password.passwordstage, [name, default-authentication-password]]
+              # Passkey sign-in from the username field (see above).
+              webauthn_stage: !KeyOf stage-nikflix-passkey-login
               # Shows "Forgot username or password?" (recovery-flow.yaml).
               recovery_flow: !Find [authentik_flows.flow, [slug, nikflix-recovery-flow]]
+          # Skip the MFA step after a passkey sign-in: the passkey (with
+          # user verification) already was both factors. The identification
+          # stage sets auth_method to auth_webauthn_pwl for a passkey
+          # sign-in; a password sign-in sets "password". The MFA bindings
+          # re-evaluate policies against the flow plan context
+          # (re_evaluate_policies: true), so this sees the value.
+          - model: authentik_policies_expression.expressionpolicy
+            id: policy-nikflix-skip-mfa-after-passkey
+            identifiers:
+              name: nikflix-skip-mfa-after-passkey
+            attrs:
+              expression: |
+                return request.context.get("auth_method") != "auth_webauthn_pwl"
           - model: authentik_flows.flow
             id: flow-nikflix-authentication
             identifiers:
@@ -3137,7 +3186,9 @@ additionalObjects:
               evaluate_on_plan: false
               re_evaluate_policies: true
           # The default flow's MFA check and login steps, reused as they are.
+          # MFA is skipped after a passkey sign-in (policy binding below).
           - model: authentik_flows.flowstagebinding
+            id: binding-nikflix-mfa
             identifiers:
               target: !KeyOf flow-nikflix-authentication
               stage: !Find [authentik_stages_authenticator_validate.authenticatorvalidatestage, [name, default-authentication-mfa-validation]]
@@ -3145,6 +3196,15 @@ additionalObjects:
             attrs:
               evaluate_on_plan: false
               re_evaluate_policies: true
+          - model: authentik_policies.policybinding
+            identifiers:
+              policy: !KeyOf policy-nikflix-skip-mfa-after-passkey
+              target: !KeyOf binding-nikflix-mfa
+              order: 0
+            attrs:
+              negate: false
+              enabled: true
+              timeout: 30
           - model: authentik_flows.flowstagebinding
             identifiers:
               target: !KeyOf flow-nikflix-authentication
@@ -3352,7 +3412,9 @@ additionalObjects:
             attrs:
               evaluate_on_plan: false
               re_evaluate_policies: true
+          # MFA, skipped after a passkey sign-in (same policy as above).
           - model: authentik_flows.flowstagebinding
+            id: binding-nikflix-ca-mfa
             identifiers:
               target: !KeyOf flow-nikflix-ca-authentication
               stage: !Find [authentik_stages_authenticator_validate.authenticatorvalidatestage, [name, default-authentication-mfa-validation]]
@@ -3360,6 +3422,15 @@ additionalObjects:
             attrs:
               evaluate_on_plan: false
               re_evaluate_policies: true
+          - model: authentik_policies.policybinding
+            identifiers:
+              policy: !KeyOf policy-nikflix-skip-mfa-after-passkey
+              target: !KeyOf binding-nikflix-ca-mfa
+              order: 0
+            attrs:
+              negate: false
+              enabled: true
+              timeout: 30
           - model: authentik_flows.flowstagebinding
             identifiers:
               target: !KeyOf flow-nikflix-ca-authentication
