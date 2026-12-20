@@ -11,7 +11,7 @@ the admin account.</p>
 | Application | `argocd/dev/apps/authentik.yaml`, values and blueprints in `argocd/dev/values/authentik-values.yaml` |
 | Outposts | Media stack forward-auth (`authentik-outpost`), Jellyfin LDAP. See [Sign-in: authentik forward-auth](media-stack-deployment.md#sign-in-authentik-forward-auth) and [Jellyfin LDAP](#jellyfin-ldap) |
 | Branding | `authentik-branding` ConfigMap (`argocd/dev/manifests/authentik-branding/`) |
-| User guides | Help Desk articles *Signing in to your account* and *Changing or resetting your password* |
+| User guides | Help Desk articles *Signing in to your account*, *Signing in with a passkey* and *Changing or resetting your password* |
 
 ## Blueprint and groups
 
@@ -35,6 +35,53 @@ own two-page `default-authentication-flow` is left untouched as a
 fallback: `https://auth.lab.pcenicni.dev/if/flow/default-authentication-flow/`.
 To go back, set the brand's authentication flow to it (*System → Brands*)
 and remove the brand entry from `login-flow.yaml`.
+
+### Passkey sign-in
+
+Since 2026-12-20, a user with a passkey can sign in with only the
+passkey: no username, no password, no MFA step. Password sign-in stays
+available. The user steps are in the Help Desk article *Signing in with a
+passkey*.
+
+How it works (all in `login-flow.yaml`):
+
+| Part | What it does |
+|---|---|
+| Stage `nikflix-passkey-login` | Validates the passkey. WebAuthn only, user verification `required` (fingerprint, face or device PIN), so one passkey is two factors |
+| `webauthn_stage` on `nikflix-authentication-identification` | Points to the stage above. The browser offers the passkeys from the username field (WebAuthn conditional mediation). There is no separate passkey button. Both brands use this identification stage |
+| Policy `nikflix-skip-mfa-after-passkey` | Bound to the MFA step of both login flows. It skips the step when `auth_method` is `auth_webauthn_pwl` (the value authentik sets for a passkey sign-in). The bindings use `re_evaluate_policies: true`, so the policy sees the flow plan context |
+| Stage `default-authenticator-webauthn-setup` | The blueprint sets only `resident_key_requirement: required` and `user_verification: required`. Every new device is then a discoverable passkey. The built-in WebAuthn setup blueprint does not set these two fields, so it does not change them back |
+
+Users add a passkey at *Settings → MFA Devices → Enroll → WebAuthn
+device* (the built-in name of the setup stage).
+
+Limits:
+
+- **One passkey for each domain.** authentik uses the request host as the
+  WebAuthn relying party ID (`get_rp_id`). A passkey added on
+  `auth.nikflix.ca` does not work on `auth.lab.pcenicni.dev`, and the
+  other way round. Household users use only `auth.nikflix.ca`. Admins
+  who sign in to the lab apps must add a second passkey on
+  `auth.lab.pcenicni.dev`.
+- **No passkeys through LDAP.** Jellyfin and `fedora-laptop` bind
+  through the LDAP outpost (`nikflix-ldap-bind-flow`: username and
+  password only). Seerr signs in with the Jellyfin account. So every
+  user who uses these still needs a password. Passwordless-only accounts
+  are not possible.
+- **A passkey is also an MFA device.** After a user adds a passkey, a
+  password sign-in asks for the passkey (or another MFA device) as the
+  second step. A user who loses the only passkey needs another MFA
+  device, or an admin removes the user's MFA devices (Help Desk request
+  *Remove my two-factor sign-in*).
+- **Password reset** asks for MFA (see `recovery-flow.yaml`). A passkey
+  passes that step.
+- **Devices made before 2026-12-20** were made with `preferred`
+  settings. They still work for passkey sign-in if the authenticator
+  stored the key (all synced passkeys do, for example Apple Passwords).
+  An older hardware key that did not store the key works only as a
+  second step. Remove it and add it again.
+- Passkeys from the legacy authentik (`auth.pcenicni.ca`) do not work.
+  See [Users migrated from the legacy authentik](#users-migrated-from-the-legacy-authentik).
 
 **Branding**, themed after `https://pcenicni.dev`: the brand entry in
 `login-flow.yaml` sets the title `pcenicni.dev`, the logo (the site's
