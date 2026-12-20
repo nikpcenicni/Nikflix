@@ -112,7 +112,8 @@ The knowledge base holds every guide for users. Rules:
 | Category | Article | Covers |
 |---|---|---|
 | Getting started | Welcome: what you can use | The dashboard (`dash.nikflix.ca`), each service and its address, with a link to its article (AdventureLog, the Switch shop, Recipes, Budget, AI chat and Gym included), the status page |
-| Getting started | Signing in to your account | One account; Help Desk, Jellyfin, Seerr, Books, AdventureLog and dashboard sign-in; MFA and passkeys |
+| Getting started | Signing in to your account | One account; Help Desk, Jellyfin, Seerr, Books, AdventureLog and dashboard sign-in; MFA and passkeys (links to *Signing in with a passkey*) |
+| Getting started | Signing in with a passkey | Add a passkey (*MFA Devices → Enroll → WebAuthn device*), sign in from the username field, where passkeys do not work (Jellyfin, Seerr, old passkeys), lost device. Article id `passkey` |
 | Getting started | Changing or resetting your password | Change, forgotten password, when an admin must help |
 | Getting started | Getting notifications on your phone | Gotify set-up page, Gotify and iGotify apps, test |
 | Watching with Jellyfin | Watching on Nikflix (Jellyfin) | Web and apps, old address, audio, subtitles, anime |
