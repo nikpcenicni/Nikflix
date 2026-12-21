@@ -3,8 +3,8 @@
 # ../values/ipa-store-values.yaml.
 #
 # The Helm chart comes from the ipa-store repository itself
-# (deploy/helm/ipa-store), pinned to a commit. Update targetRevision and the
-# image tags in the values file together.
+# (deploy/helm/ipa-store), pinned to a release tag. The images follow the
+# chart's appVersion, so changing targetRevision upgrades everything.
 #
 # Needs the ipa-store-secrets SopsSecret (../manifests/secrets/ipa-store.yaml:
 # session, OIDC client, .p12 password) and the Secret ipa-store-certs (App
@@ -27,7 +27,7 @@ spec:
   project: default
   sources:
     - repoURL: https://github.com/nikpcenicni/ipa-store.git
-      targetRevision: cd8b8de1f6a76a84cc7c5a55011406a0855e1af9
+      targetRevision: v0.1.0
       path: deploy/helm/ipa-store
       helm:
         releaseName: ipa-store

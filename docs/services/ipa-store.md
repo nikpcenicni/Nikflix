@@ -12,10 +12,10 @@ Its `docs/install/` folder has the full application guides.
 | Item | Value |
 |---|---|
 | Address | `ipa.nikflix.ca` (public, through Nginx Proxy Manager) |
-| Application | `argocd/dev/apps/ipa-store.yaml`. The Helm chart comes from the `ipa-store` repository (`deploy/helm/ipa-store`), pinned to a commit |
+| Application | `argocd/dev/apps/ipa-store.yaml`. The Helm chart comes from the `ipa-store` repository (`deploy/helm/ipa-store`), pinned to a release tag (`v0.1.0`) |
 | Values | `argocd/dev/values/ipa-store-values.yaml` |
 | Namespace | `ipa-store` |
-| Images | `ghcr.io/nikpcenicni/ipa-store-backend` and `-frontend`, tag `sha-<commit>` |
+| Images | `ghcr.io/nikpcenicni/ipa-store-backend` and `-frontend`. The tag is the chart's `appVersion` (for example `0.1.0`) |
 | Data | `ipa-store-data` (1 GiB: SQLite and the generated signing files in `/data/signing`), `ipa-store-storage` (20 GiB: IPAs), `local-path` |
 | Secrets | `argocd/dev/manifests/secrets/ipa-store.yaml`: `authentik-ipa-store` (OAuth2 client for the blueprint), `ipa-store-secrets` (session, OAuth2 client, `.p12` password) |
 | Apple API key | Secret `ipa-store/ipa-store-certs`, key `AuthKey.p8`. **Not in git**, not even encrypted. `scripts/ipa-store/set-apple-key.sh` makes it with `kubectl`. The other copy is in the password manager |
@@ -84,12 +84,11 @@ membership year. Disabled devices also use a slot.
 
 ## Update the store
 
-1. Find the commit to deploy in the `ipa-store` repository. Make sure
-   that the `images` workflow pushed `sha-<short commit>` for it.
-2. Set `targetRevision` in `argocd/dev/apps/ipa-store.yaml` to the full
-   commit, and `backend.image.tag` and `frontend.image.tag` in the values
-   file to `sha-<short commit>`.
-3. Commit and push.
+1. Make a release in the `ipa-store` repository (tag `vX.Y.Z`). Make sure
+   that its `release` workflow pushed the `X.Y.Z` images.
+2. Set `targetRevision` in `argocd/dev/apps/ipa-store.yaml` to `vX.Y.Z`.
+   The images follow the chart's `appVersion`.
+3. Open a pull request (`main` is protected) and merge it.
 
 ## Replace the Apple key
 
