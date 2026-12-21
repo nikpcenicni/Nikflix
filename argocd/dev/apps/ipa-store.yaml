@@ -27,7 +27,7 @@ spec:
   project: default
   sources:
     - repoURL: https://github.com/nikpcenicni/ipa-store.git
-      targetRevision: v0.2.0-rc.2
+      targetRevision: v0.3.0
       path: deploy/helm/ipa-store
       helm:
         releaseName: ipa-store
