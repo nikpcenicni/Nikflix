@@ -1609,6 +1609,27 @@ additionalObjects:
           # "IPA Store Users". The store makes members of "IPA Store Admins"
           # admins (OIDC_ADMIN_VALUE, from the groups claim of the profile
           # scope) at every sign-in.
+          #
+          # The store keeps a user's email (it links devices to accounts)
+          # only when email_verified is true; authentik's default email
+          # mapping says false. This mapping says true. That is safe only
+          # because users cannot change their own email here (System
+          # settings: "Allow users to change email" is off). Referenced by
+          # !KeyOf, not !Find by scope name, because several mappings share
+          # scope_name "email".
+          - model: authentik_providers_oauth2.scopemapping
+            id: scope-ipa-store-email-verified
+            identifiers:
+              name: "IPA Store: OpenID 'email' (verified)"
+            attrs:
+              name: "IPA Store: OpenID 'email' (verified)"
+              scope_name: email
+              description: "Email address (verified: users cannot change it)"
+              expression: |
+                return {
+                    "email": request.user.email,
+                    "email_verified": True,
+                }
           - model: authentik_providers_oauth2.oauth2provider
             id: provider-ipa-store
             identifiers:
@@ -1630,7 +1651,7 @@ additionalObjects:
               signing_key: !Find [authentik_crypto.certificatekeypair, [name, "authentik Self-signed Certificate"]]
               property_mappings:
                 - !Find [authentik_providers_oauth2.scopemapping, [scope_name, openid]]
-                - !Find [authentik_providers_oauth2.scopemapping, [scope_name, email]]
+                - !KeyOf scope-ipa-store-email-verified
                 - !Find [authentik_providers_oauth2.scopemapping, [scope_name, profile]]
           - model: authentik_core.application
             id: application-ipa-store
