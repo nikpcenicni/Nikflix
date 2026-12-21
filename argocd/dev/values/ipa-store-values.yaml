@@ -7,12 +7,13 @@
 baseUrl: https://ipa.nikflix.ca
 
 certs:
-  # ../manifests/secrets/ipa-store.yaml. Holds AuthKey.p8 only: with App
-  # Store Connect automation the store generates dist.p12 and the Ad Hoc
-  # profile itself (in /data/signing).
+  # Holds AuthKey.p8 only: with App Store Connect automation the store
+  # generates dist.p12 and the Ad Hoc profile itself (in /data/signing).
+  # Not in git, not even encrypted: scripts/ipa-store/set-apple-key.sh makes
+  # it with kubectl. The backend waits in ContainerCreating until it exists.
   existingSecret: ipa-store-certs
 secrets:
-  # SESSION_SECRET, OIDC_CLIENT_SECRET, P12_PASSWORD
+  # SESSION_SECRET, OIDC_CLIENT_SECRET, P12_PASSWORD (../manifests/secrets/ipa-store.yaml)
   existingSecret: ipa-store-secrets
 
 config:

@@ -6,9 +6,10 @@
 # (deploy/helm/ipa-store), pinned to a commit. Update targetRevision and the
 # image tags in the values file together.
 #
-# Needs the ipa-store SopsSecrets (../manifests/secrets/ipa-store.yaml):
-# ipa-store-secrets (session, OIDC client, .p12 password) and
-# ipa-store-certs (App Store Connect API key). The authentik blueprint
+# Needs the ipa-store-secrets SopsSecret (../manifests/secrets/ipa-store.yaml:
+# session, OIDC client, .p12 password) and the Secret ipa-store-certs (App
+# Store Connect API key), which is not in git: scripts/ipa-store/set-apple-key.sh
+# makes it with kubectl. ArgoCD does not track or prune it. The authentik blueprint
 # (../values/authentik-values.yaml) holds the "IPA Store" OIDC application
 # and the IPA Store Users / IPA Store Admins groups. Network policy:
 # ../manifests/network-policies/ipa-store.yaml.
