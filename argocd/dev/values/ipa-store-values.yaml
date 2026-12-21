@@ -37,14 +37,9 @@ config:
     # The wildcard App ID (Identifiers -> App IDs, Bundle ID "*").
     bundleId: "*"
 
-backend:
-  image:
-    # Built by the ipa-store repository's images workflow. Keep the tag on
-    # the same commit as targetRevision in ../apps/ipa-store.yaml.
-    tag: sha-cd8b8de
-frontend:
-  image:
-    tag: sha-cd8b8de
+# Images: no tag set, so the chart uses its appVersion - the release that
+# targetRevision in ../apps/ipa-store.yaml points at (ghcr.io/nikpcenicni/
+# ipa-store-backend and -frontend, built by the release workflow).
 
 persistence:
   data:
