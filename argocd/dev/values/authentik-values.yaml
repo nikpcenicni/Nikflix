@@ -318,6 +318,19 @@ global:
           name: authentik-open-webui
           key: OPENWEBUI_OAUTH_CLIENT_SECRET
           optional: true
+    # IPA Store (application "IPA Store", slug ipa-store) - ../manifests/secrets/ipa-store.yaml
+    - name: IPASTORE_OAUTH_CLIENT_ID
+      valueFrom:
+        secretKeyRef:
+          name: authentik-ipa-store
+          key: IPASTORE_OAUTH_CLIENT_ID
+          optional: true
+    - name: IPASTORE_OAUTH_CLIENT_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: authentik-ipa-store
+          key: IPASTORE_OAUTH_CLIENT_SECRET
+          optional: true
     # Aerofoil / Switch shop (application "Switch shop", slug aerofoil) -
     # ../manifests/secrets/aerofoil-oidc.yaml
     - name: AEROFOIL_OAUTH_CLIENT_ID
@@ -1582,6 +1595,91 @@ additionalObjects:
             identifiers:
               target: !KeyOf application-open-webui
               group: !KeyOf group-open-webui-admins
+            attrs:
+              order: 1
+              enabled: true
+              negate: false
+              timeout: 30
+          # --- IPA Store ---------------------------------------------------
+          # IPA Store (ipa.nikflix.ca, ../../apps/ipa-store.yaml): Ad Hoc iOS
+          # apps. Every approved iPhone uses one of the 100 Apple device
+          # slots a year, so only "IPA Store Users" and "IPA Store Admins"
+          # may sign in (policy bindings below). Users ask for access in
+          # Help Desk ("Access to an app", "iPhone apps"); n8n adds them to
+          # "IPA Store Users". The store makes members of "IPA Store Admins"
+          # admins (OIDC_ADMIN_VALUE, from the groups claim of the profile
+          # scope) at every sign-in.
+          - model: authentik_providers_oauth2.oauth2provider
+            id: provider-ipa-store
+            identifiers:
+              name: "IPA Store"
+            attrs:
+              name: "IPA Store"
+              authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+              invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+              client_type: confidential
+              grant_types:
+                - authorization_code
+                - refresh_token
+              client_id: !Env IPASTORE_OAUTH_CLIENT_ID
+              client_secret: !Env IPASTORE_OAUTH_CLIENT_SECRET
+              include_claims_in_id_token: true
+              redirect_uris:
+                - url: "https://ipa.nikflix.ca/auth/callback"
+                  matching_mode: strict
+              signing_key: !Find [authentik_crypto.certificatekeypair, [name, "authentik Self-signed Certificate"]]
+              property_mappings:
+                - !Find [authentik_providers_oauth2.scopemapping, [scope_name, openid]]
+                - !Find [authentik_providers_oauth2.scopemapping, [scope_name, email]]
+                - !Find [authentik_providers_oauth2.scopemapping, [scope_name, profile]]
+          - model: authentik_core.application
+            id: application-ipa-store
+            identifiers:
+              slug: ipa-store
+            attrs:
+              name: IPA Store
+              slug: ipa-store
+              group: Apps
+              provider: !KeyOf provider-ipa-store
+              policy_engine_mode: any
+              meta_launch_url: "https://ipa.nikflix.ca"
+              meta_description: "Install iPhone apps (Ad Hoc)"
+              open_in_new_tab: false
+          - model: authentik_core.group
+            id: group-ipa-store-users
+            identifiers:
+              name: IPA Store Users
+            attrs:
+              name: IPA Store Users
+              attributes:
+                self_service_app: iPhone apps
+                self_service_description: Install iPhone apps that are not in the App Store (IPA Store)
+            permissions:
+              - permission: authentik_core.add_user_to_group
+                role: !Find [authentik_rbac.role, [name, n8n automation]]
+          - model: authentik_core.group
+            id: group-ipa-store-admins
+            identifiers:
+              name: IPA Store Admins
+            attrs:
+              name: IPA Store Admins
+              # akadmin is seeded, like the other app admin groups. A blueprint
+              # sets this list exactly on every apply: add other admins here.
+              users:
+                - !Find [authentik_core.user, [username, akadmin]]
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !KeyOf application-ipa-store
+              group: !KeyOf group-ipa-store-users
+            attrs:
+              order: 0
+              enabled: true
+              negate: false
+              timeout: 30
+          - model: authentik_policies.policybinding
+            identifiers:
+              target: !KeyOf application-ipa-store
+              group: !KeyOf group-ipa-store-admins
             attrs:
               order: 1
               enabled: true
