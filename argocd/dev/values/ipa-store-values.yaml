@@ -38,8 +38,11 @@ config:
   # with the wildcard profile. Not a secret: it is in every signed app.
   signingTeamId: VSPG89DF28
   # Hosts that AltStore sources, IPA downloads and app icons may come from
-  # (the store caches icons itself). apolloreborn.app: Apollo Reborn's icon.
-  sourceAllowedHosts: github.com,objects.githubusercontent.com,release-assets.githubusercontent.com,raw.githubusercontent.com,apolloreborn.app
+  # (the store caches icons itself). api.github.com: GitHub release sources
+  # (owner/repo, unauthenticated: 60 API calls an hour; set
+  # secrets GITHUB_TOKEN if that runs out). apolloreborn.app: Apollo
+  # Reborn's icon.
+  sourceAllowedHosts: api.github.com,github.com,objects.githubusercontent.com,release-assets.githubusercontent.com,raw.githubusercontent.com,apolloreborn.app
   asc:
     enabled: true
     # Set by scripts/ipa-store/set-apple-key.sh from the App Store Connect
