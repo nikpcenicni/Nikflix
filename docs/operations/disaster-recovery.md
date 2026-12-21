@@ -25,6 +25,7 @@ uses.
 | Help Desk knowledge base: the Forgejo repository `nikflix/helpdesk-articles` | Forgejo, on the NAS (`/export/forgejo-disk`). Keep a clone on your workstation too | Every user guide must be written again. With the repository, `helpdesk-kb-sync` publishes them again. See [Where the articles live](../services/help-desk.md#where-the-articles-live) |
 | NAS data (media library) | NAS | Not recoverable from this repository |
 | Hand-set network records: Nginx Proxy Manager proxy hosts, Pi-hole local records and wildcard, UniFi DHCP reservations and port forwards | NPM, Pi-hole, UniFi | Set them again from [Networking](../reference/networking.md). Back up the NPM and Pi-hole settings (both have an export) |
+| IPA Store App Store Connect API key (`AuthKey_<KEYID>.p8`), the Secret `ipa-store/ipa-store-certs` | Password manager (not in git, not even encrypted) | Run `scripts/ipa-store/set-apple-key.sh` with the `.p8` again. If the key is lost, make a new one in App Store Connect. See [IPA Store](../services/ipa-store.md#after-a-cluster-rebuild) |
 | `~/.ssh/id_ed25519` (status VPS) | Workstation | Use the VPS provider's console to add a new key |
 
 !!! danger "Application data is not backed up by this repository"

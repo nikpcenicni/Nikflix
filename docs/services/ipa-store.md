@@ -17,7 +17,8 @@ Its `docs/install/` folder has the full application guides.
 | Namespace | `ipa-store` |
 | Images | `ghcr.io/nikpcenicni/ipa-store-backend` and `-frontend`, tag `sha-<commit>` |
 | Data | `ipa-store-data` (1 GiB: SQLite and the generated signing files in `/data/signing`), `ipa-store-storage` (20 GiB: IPAs), `local-path` |
-| Secrets | `argocd/dev/manifests/secrets/ipa-store.yaml`: `authentik-ipa-store` (OAuth2 client for the blueprint), `ipa-store-secrets` (session, OAuth2 client, `.p12` password), `ipa-store-certs` (App Store Connect API key) |
+| Secrets | `argocd/dev/manifests/secrets/ipa-store.yaml`: `authentik-ipa-store` (OAuth2 client for the blueprint), `ipa-store-secrets` (session, OAuth2 client, `.p12` password) |
+| Apple API key | Secret `ipa-store/ipa-store-certs`, key `AuthKey.p8`. **Not in git**, not even encrypted. `scripts/ipa-store/set-apple-key.sh` makes it with `kubectl`. The other copy is in the password manager |
 | Sign-in | authentik OIDC only. Members of **IPA Store Users** and **IPA Store Admins**. **IPA Store Admins** are store admins |
 | Network | `argocd/dev/manifests/network-policies/ipa-store.yaml`. In: Traefik only. Out (backend): `auth.nikflix.ca` through NPM, and HTTPS on the internet (Apple, GitHub) |
 
@@ -45,14 +46,16 @@ Do these steps one time.
    access to **Admin**. Record the **Issuer ID**. Download
    `AuthKey_<KEYID>.p8` (you can download it one time only) and keep a
    copy in the password manager.
-4. **Put the key in git.** From the repository root:
+4. **Put the key in the cluster.** From the repository root:
 
     ```bash
     scripts/ipa-store/set-apple-key.sh ~/Downloads/AuthKey_<KEYID>.p8 <issuer-id>
     ```
 
-    The script encrypts the key into `ipa-store-certs` with SOPS and sets
-    `keyId` and `issuerId` in the values file. Commit and push.
+    The script makes the Secret `ipa-store-certs` with `kubectl` (the key
+    does not go into git) and sets `keyId` and `issuerId` in the values
+    file. These two are identifiers, not credentials. Commit and push the
+    values file. Then delete the `.p8` from `~/Downloads`.
 5. **Public name.** In Nginx Proxy Manager, add a proxy host for
    `ipa.nikflix.ca` to `http://192.168.10.240:80` with Force SSL, HSTS
    and a Let's Encrypt certificate. In the **Advanced** tab, add
@@ -90,8 +93,15 @@ membership year. Disabled devices also use a slot.
 
 ## Replace the Apple key
 
-Run `scripts/ipa-store/set-apple-key.sh` again with the new `.p8` file,
-then commit and push. Revoke the old key in App Store Connect.
+Run `scripts/ipa-store/set-apple-key.sh` again with the new `.p8` file. If
+the key ID changed, commit and push the values file. Revoke the old key in
+App Store Connect.
+
+## After a cluster rebuild
+
+The Apple API key is not in git, so ArgoCD cannot restore it. The backend
+stays in `ContainerCreating` until the Secret exists. Get the `.p8` from the
+password manager and run `scripts/ipa-store/set-apple-key.sh` again.
 
 ## Yearly renewals
 

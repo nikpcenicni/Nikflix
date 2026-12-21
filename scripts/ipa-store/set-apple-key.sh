@@ -1,29 +1,32 @@
 #!/usr/bin/env bash
-# Puts the App Store Connect API key for the IPA Store into git:
-#   - the .p8 file into AuthKey.p8 of the ipa-store-certs SopsSecret
-#     (argocd/dev/manifests/secrets/ipa-store.yaml, SOPS-encrypted)
-#   - its key ID and issuer ID into argocd/dev/values/ipa-store-values.yaml
-# Then commit and push; ArgoCD does the rest.
+# Puts the App Store Connect API key for the IPA Store into the cluster:
+#   - the .p8 file into the Secret ipa-store/ipa-store-certs (key AuthKey.p8),
+#     made with kubectl. The key is never written to git, not even encrypted.
+#   - its key ID and issuer ID into argocd/dev/values/ipa-store-values.yaml.
+#     These are identifiers, not credentials: Apple puts them in every
+#     signed request, and they are of no use without the .p8.
+# Then commit and push the values file; ArgoCD does the rest.
 #
 # Usage:
 #   scripts/ipa-store/set-apple-key.sh AuthKey_ABC123DEFG.p8 <issuer-id>
 #   scripts/ipa-store/set-apple-key.sh AuthKey_ABC123DEFG.p8 ""   # individual key
 #
 # The key ID comes from the file name (AuthKey_<KEYID>.p8). Set KEY_ID to
-# override it. Run it again to replace the key.
+# override it. Run it again to replace the key, or after a cluster rebuild
+# (keep the .p8 in the password manager: the cluster has the only other copy).
 set -euo pipefail
 
-usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
 [[ $# -eq 2 ]] || usage
 
 p8=$1
 issuer=$2
 repo=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
-secret=argocd/dev/manifests/secrets/ipa-store.yaml
-values=argocd/dev/values/ipa-store-values.yaml
+values=$repo/argocd/dev/values/ipa-store-values.yaml
+ns=ipa-store
+secret=ipa-store-certs
 
 [[ -f $p8 ]] || { echo "no such file: $p8" >&2; exit 1; }
-p8=$(cd "$(dirname "$p8")" && pwd)/$(basename "$p8")
 grep -q -- '-----BEGIN PRIVATE KEY-----' "$p8" || { echo "$p8 is not an App Store Connect .p8 key" >&2; exit 1; }
 
 key_id=${KEY_ID:-$(basename "$p8" | sed -n 's/^AuthKey_\([A-Z0-9]\{10\}\)\.p8$/\1/p')}
@@ -32,45 +35,33 @@ if [[ -n $issuer && ! $issuer =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
   echo "issuer ID must be a UUID (or \"\" for an individual key)" >&2; exit 1
 fi
 
-# The repo's age key (sops' macOS default location holds a different key).
-export SOPS_AGE_KEY_FILE=${SOPS_AGE_KEY_FILE:-$HOME/.config/sops/age/keys.txt}
+# The dev cluster (the default kubeconfig points at another cluster).
+export KUBECONFIG=${KUBECONFIG:-$HOME/nikflix/development/talos/kubeconfig}
+kubectl version --request-timeout=5s >/dev/null 2>&1 || { echo "cannot reach the cluster (KUBECONFIG=$KUBECONFIG)" >&2; exit 1; }
 
-# sops decrypts to a temporary file, runs this "editor" on it, and encrypts
-# the result again, so the plaintext key never lands in the repository.
-editor=$(mktemp)
-trap 'rm -f "$editor"' EXIT
-cat >"$editor" <<'PY'
-#!/usr/bin/env python3
-import os, re, sys
-path = sys.argv[1]
-key = open(os.environ["IPA_P8"]).read().strip().splitlines()
-out, skip_indent = [], None
-for line in open(path).read().splitlines():
-    if skip_indent is not None:
-        if line.strip() and len(line) - len(line.lstrip()) > skip_indent:
-            continue                      # old block-scalar body
-        skip_indent = None
-    m = re.match(r"^(\s*)AuthKey\.p8:", line)
-    if m:
-        ind = m.group(1)
-        out.append(f"{ind}AuthKey.p8: |")
-        out += [f"{ind}    {k}" for k in key]
-        skip_indent = len(ind)
-        continue
-    out.append(line)
-open(path, "w").write("\n".join(out) + "\n")
-PY
-chmod +x "$editor"
+# A Secret that something else owns (for example a SopsSecret) would be
+# replaced or deleted by its owner: refuse rather than lose the key.
+owners=$(kubectl -n "$ns" get secret "$secret" -o jsonpath='{.metadata.ownerReferences[*].kind}' 2>/dev/null || true)
+[[ -z $owners ]] || { echo "$ns/$secret is owned by $owners; remove that first" >&2; exit 1; }
 
-cd "$repo"
-# sops exits 200 when the file did not change (same key again).
-rc=0; IPA_P8=$p8 EDITOR="$editor" sops "$secret" || rc=$?
-[[ $rc -eq 0 || $rc -eq 200 ]] || exit "$rc"
+# The namespace normally comes from ArgoCD (CreateNamespace); make it if the
+# key is added before the first sync.
+kubectl create namespace "$ns" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+
+# The key goes from the file to the API server through a pipe only.
+kubectl -n "$ns" create secret generic "$secret" \
+  --from-file=AuthKey.p8="$p8" --dry-run=client -o yaml \
+  | kubectl apply -f - >/dev/null
+echo "Secret $ns/$secret updated."
 
 sed -i.bak -E \
   -e "s/^(    keyId: ).*/\1\"$key_id\"/" \
   -e "s/^(    issuerId: ).*/\1\"$issuer\"/" \
   "$values" && rm -f "$values.bak"
 
-echo "Key $key_id stored. Check and push:"
-echo "  git diff --stat && git commit -am 'chore(ipa-store): App Store Connect key' && git push"
+if git -C "$repo" diff --quiet -- "$values"; then
+  echo "Key ID and issuer ID unchanged; nothing to commit."
+else
+  echo "Key ID $key_id set in the values file. Commit and push it:"
+  echo "  git commit -m 'chore(ipa-store): App Store Connect key ID' -- argocd/dev/values/ipa-store-values.yaml && git push"
+fi
