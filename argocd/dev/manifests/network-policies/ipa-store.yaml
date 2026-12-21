@@ -1,0 +1,76 @@
+# ipa-store namespace - IPA Store. Deny by default, then allow:
+#   in:  Traefik (ipa.nikflix.ca) to the backend (8000) and frontend (80)
+#   out: backend only - Nginx Proxy Manager (auth.nikflix.ca, OIDC), HTTPS
+#        on the internet (App Store Connect API, AltStore sources and IPA
+#        downloads from the hosts in SOURCE_ALLOWED_HOSTS)
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: ipa-store
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns-egress
+  namespace: ipa-store
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - {port: 53, protocol: UDP}
+        - {port: 53, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ipa-store-ingress
+  namespace: ipa-store
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: ipa-store
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: traefik
+      ports:
+        - {port: 8000, protocol: TCP}
+        - {port: 80, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ipa-store-backend-egress
+  namespace: ipa-store
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: ipa-store
+      app.kubernetes.io/component: backend
+  policyTypes: [Egress]
+  egress:
+    # auth.nikflix.ca: OIDC discovery, token exchange and JWKS (CoreDNS
+    # sends the name to Nginx Proxy Manager).
+    - to:
+        - ipBlock:
+            cidr: 192.168.60.20/32
+      ports:
+        - {port: 443, protocol: TCP}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+      ports:
+        - {port: 443, protocol: TCP}

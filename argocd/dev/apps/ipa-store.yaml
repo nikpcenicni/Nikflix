@@ -1,0 +1,46 @@
+# IPA Store - self-hosted Ad Hoc iOS app store for Nikflix users at
+# ipa.nikflix.ca (https://github.com/nikpcenicni/ipa-store). Values in
+# ../values/ipa-store-values.yaml.
+#
+# The Helm chart comes from the ipa-store repository itself
+# (deploy/helm/ipa-store), pinned to a commit. Update targetRevision and the
+# image tags in the values file together.
+#
+# Needs the ipa-store SopsSecrets (../manifests/secrets/ipa-store.yaml):
+# ipa-store-secrets (session, OIDC client, .p12 password) and
+# ipa-store-certs (App Store Connect API key). The authentik blueprint
+# (../values/authentik-values.yaml) holds the "IPA Store" OIDC application
+# and the IPA Store Users / IPA Store Admins groups. Network policy:
+# ../manifests/network-policies/ipa-store.yaml.
+#
+# Outside this repo (by hand): an NPM proxy host for ipa.nikflix.ca ->
+# http://192.168.10.240:80 and a Pi-hole local record -> 192.168.60.20, like
+# the other public names (../manifests/ingress-apps/public-nikflix-ca.yaml).
+# iOS installs apps over the air only from a publicly trusted HTTPS name.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ipa-store
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://github.com/nikpcenicni/ipa-store.git
+      targetRevision: cd8b8de1f6a76a84cc7c5a55011406a0855e1af9
+      path: deploy/helm/ipa-store
+      helm:
+        releaseName: ipa-store
+        valueFiles:
+          - $values/argocd/dev/values/ipa-store-values.yaml
+    - repoURL: https://github.com/nikpcenicni/Nikflix.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ipa-store
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

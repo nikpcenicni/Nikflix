@@ -1,0 +1,69 @@
+# IPA Store - values for the chart in github.com/nikpcenicni/ipa-store
+# (deploy/helm/ipa-store). See ../apps/ipa-store.yaml. Every option is in
+# the chart's values.yaml.
+
+# Public HTTPS origin: the mobileconfig callback and the itms-services
+# manifest and IPA URLs use it. NPM holds the Let's Encrypt certificate.
+baseUrl: https://ipa.nikflix.ca
+
+certs:
+  # ../manifests/secrets/ipa-store.yaml. Holds AuthKey.p8 only: with App
+  # Store Connect automation the store generates dist.p12 and the Ad Hoc
+  # profile itself (in /data/signing).
+  existingSecret: ipa-store-certs
+secrets:
+  # SESSION_SECRET, OIDC_CLIENT_SECRET, P12_PASSWORD
+  existingSecret: ipa-store-secrets
+
+config:
+  oidc:
+    issuer: https://auth.nikflix.ca/application/o/ipa-store/
+    # Not a secret (it is in every sign-in URL). Must match
+    # IPASTORE_OAUTH_CLIENT_ID in ../manifests/secrets/ipa-store.yaml.
+    clientId: "97d1b94ea07aba105ab1c106dc9ef07435cdc863"
+    # authentik's profile scope already carries the groups claim.
+    scopes: openid email profile
+    roleClaim: groups
+    adminValue: IPA Store Admins
+  # Hosts that AltStore sources and IPA downloads may come from.
+  sourceAllowedHosts: github.com,objects.githubusercontent.com,release-assets.githubusercontent.com,raw.githubusercontent.com
+  asc:
+    enabled: true
+    # Set by scripts/ipa-store/set-apple-key.sh from the App Store Connect
+    # API key (Users and Access -> Integrations -> App Store Connect API).
+    keyId: "REPLACE_ME"
+    issuerId: "REPLACE_ME"
+    # The wildcard App ID (Identifiers -> App IDs, Bundle ID "*").
+    bundleId: "*"
+
+backend:
+  image:
+    # Built by the ipa-store repository's images workflow. Keep the tag on
+    # the same commit as targetRevision in ../apps/ipa-store.yaml.
+    tag: sha-cd8b8de
+frontend:
+  image:
+    tag: sha-cd8b8de
+
+persistence:
+  data:
+    size: 1Gi        # SQLite database and the generated signing files
+  storage:
+    size: 20Gi       # raw and signed IPAs
+
+# Public through Nginx Proxy Manager, like the other *.nikflix.ca names
+# (../manifests/ingress-apps/public-nikflix-ca.yaml): NPM terminates TLS,
+# so this Ingress listens only on Traefik's web entrypoint (no read
+# timeout, so large IPA uploads are not cut off) and has no tls section.
+ingress:
+  enabled: true
+  className: traefik
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+  tls:
+    enabled: false
+
+# Network policies are in ../manifests/network-policies/ipa-store.yaml,
+# like every other namespace.
+networkPolicy:
+  enabled: false

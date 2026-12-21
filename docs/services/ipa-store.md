@@ -1,0 +1,101 @@
+# iPhone apps (IPA Store)
+
+<p class="lead">How the IPA Store (<code>ipa.nikflix.ca</code>) runs, how to
+set it up, and what to do after you approve devices. The IPA Store
+installs Ad Hoc signed iOS apps on registered iPhones. For admins.</p>
+
+Source: [nikpcenicni/ipa-store](https://github.com/nikpcenicni/ipa-store).
+Its `docs/install/` folder has the full application guides.
+
+## Overview
+
+| Item | Value |
+|---|---|
+| Address | `ipa.nikflix.ca` (public, through Nginx Proxy Manager) |
+| Application | `argocd/dev/apps/ipa-store.yaml`. The Helm chart comes from the `ipa-store` repository (`deploy/helm/ipa-store`), pinned to a commit |
+| Values | `argocd/dev/values/ipa-store-values.yaml` |
+| Namespace | `ipa-store` |
+| Images | `ghcr.io/nikpcenicni/ipa-store-backend` and `-frontend`, tag `sha-<commit>` |
+| Data | `ipa-store-data` (1 GiB: SQLite and the generated signing files in `/data/signing`), `ipa-store-storage` (20 GiB: IPAs), `local-path` |
+| Secrets | `argocd/dev/manifests/secrets/ipa-store.yaml`: `authentik-ipa-store` (OAuth2 client for the blueprint), `ipa-store-secrets` (session, OAuth2 client, `.p12` password), `ipa-store-certs` (App Store Connect API key) |
+| Sign-in | authentik OIDC only. Members of **IPA Store Users** and **IPA Store Admins**. **IPA Store Admins** are store admins |
+| Network | `argocd/dev/manifests/network-policies/ipa-store.yaml`. In: Traefik only. Out (backend): `auth.nikflix.ca` through NPM, and HTTPS on the internet (Apple, GitHub) |
+
+The backend uses SQLite. It always runs as one replica with the
+`Recreate` strategy.
+
+Apple signing uses the App Store Connect API (`config.asc.enabled`). After
+each device approval, the store registers the device with Apple, makes a
+new Ad Hoc profile and signs all apps again. You do not use the Apple
+Developer portal for each approval.
+
+## Set up
+
+Do these steps one time.
+
+1. **Images.** Make the GHCR packages `ipa-store-backend` and
+   `ipa-store-frontend` public (GitHub → Packages → Package settings →
+   Change visibility). The cluster has no pull secret for them.
+2. **Wildcard App ID.** In the Apple Developer portal, go to
+   **Identifiers** → **+** → **App IDs** → **App**. Set the description
+   to `ipa-store wildcard` and the Bundle ID to **Wildcard** `*`.
+3. **App Store Connect API key.** In App Store Connect, go to **Users and
+   Access** → **Integrations** → **App Store Connect API** → **Team
+   Keys** → **Generate API Key**. Set the name to `ipa-store` and the
+   access to **Admin**. Record the **Issuer ID**. Download
+   `AuthKey_<KEYID>.p8` (you can download it one time only) and keep a
+   copy in the password manager.
+4. **Put the key in git.** From the repository root:
+
+    ```bash
+    scripts/ipa-store/set-apple-key.sh ~/Downloads/AuthKey_<KEYID>.p8 <issuer-id>
+    ```
+
+    The script encrypts the key into `ipa-store-certs` with SOPS and sets
+    `keyId` and `issuerId` in the values file. Commit and push.
+5. **Public name.** In Nginx Proxy Manager, add a proxy host for
+   `ipa.nikflix.ca` to `http://192.168.10.240:80` with Force SSL, HSTS
+   and a Let's Encrypt certificate. In the **Advanced** tab, add
+   `client_max_body_size 0;` and `proxy_request_buffering off;` so large
+   IPA uploads go through. In Pi-hole, add a local record
+   `ipa.nikflix.ca` → `192.168.60.20`. The Cloudflare wildcard
+   `*.nikflix.ca` already covers the name.
+6. **Distribution certificate.** Sign in at `https://ipa.nikflix.ca` as a
+   member of **IPA Store Admins**. Go to **Admin** → **Devices** →
+   **Generate distribution certificate**. The store keeps the
+   certificate in `/data/signing/dist.p12`, encrypted with
+   `P12_PASSWORD`. If the Apple team already has two or three
+   distribution certificates, revoke an old one in the portal first.
+7. **First device.** Register your own iPhone at **Register**, then
+   approve it in **Admin** → **Devices**. The store registers it with
+   Apple, makes the Ad Hoc profile and signs the apps.
+8. **Apps.** Add AltStore sources (hosts in `sourceAllowedHosts` only) or
+   upload IPAs in **Admin** → **Sources**.
+
+## Give a user access
+
+Add the user to **IPA Store Users** in authentik, or let them ask in Help
+Desk (**Access to an app** → **iPhone apps**). n8n adds them to the group.
+Each approved iPhone uses one of the 100 Apple device slots for the
+membership year. Disabled devices also use a slot.
+
+## Update the store
+
+1. Find the commit to deploy in the `ipa-store` repository. Make sure
+   that the `images` workflow pushed `sha-<short commit>` for it.
+2. Set `targetRevision` in `argocd/dev/apps/ipa-store.yaml` to the full
+   commit, and `backend.image.tag` and `frontend.image.tag` in the values
+   file to `sha-<short commit>`.
+3. Commit and push.
+
+## Replace the Apple key
+
+Run `scripts/ipa-store/set-apple-key.sh` again with the new `.p8` file,
+then commit and push. Revoke the old key in App Store Connect.
+
+## Yearly renewals
+
+The distribution certificate expires after one year. The Ad Hoc profile
+expires with it. Generate a new certificate in **Admin** → **Devices**
+before the old one expires. Apple resets the device slots at the start of
+each membership year.
