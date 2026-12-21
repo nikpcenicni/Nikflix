@@ -26,8 +26,20 @@ config:
     scopes: openid email profile
     roleClaim: groups
     adminValue: IPA Store Admins
-  # Hosts that AltStore sources and IPA downloads may come from.
-  sourceAllowedHosts: github.com,objects.githubusercontent.com,release-assets.githubusercontent.com,raw.githubusercontent.com
+    # The store keeps a user's email (it links devices to accounts) only when
+    # email_verified is true. authentik's default email mapping says false,
+    # so the IPA Store provider uses its own mapping that says true
+    # (authentik-values.yaml). That is safe only because users cannot change
+    # their own email in authentik (System settings: "Allow users to change
+    # email" is off).
+    requireEmailVerified: true
+  # Apple team ID (Membership details; also the prefix in the Ad Hoc profile).
+  # The store builds each app's entitlements for this team, so apps launch
+  # with the wildcard profile. Not a secret: it is in every signed app.
+  signingTeamId: VSPG89DF28
+  # Hosts that AltStore sources, IPA downloads and app icons may come from
+  # (the store caches icons itself). apolloreborn.app: Apollo Reborn's icon.
+  sourceAllowedHosts: github.com,objects.githubusercontent.com,release-assets.githubusercontent.com,raw.githubusercontent.com,apolloreborn.app
   asc:
     enabled: true
     # Set by scripts/ipa-store/set-apple-key.sh from the App Store Connect
