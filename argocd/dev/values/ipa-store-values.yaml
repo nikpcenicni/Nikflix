@@ -32,8 +32,8 @@ config:
     enabled: true
     # Set by scripts/ipa-store/set-apple-key.sh from the App Store Connect
     # API key (Users and Access -> Integrations -> App Store Connect API).
-    keyId: "REPLACE_ME"
-    issuerId: "REPLACE_ME"
+    keyId: "8SGCB829UK"
+    issuerId: "9bf844cc-3c66-4216-a7c2-7d760f5ed76f"
     # The wildcard App ID (Identifiers -> App IDs, Bundle ID "*").
     bundleId: "*"
 
