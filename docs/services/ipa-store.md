@@ -19,6 +19,7 @@ Its `docs/install/` folder has the full application guides.
 | Data | `ipa-store-data` (1 GiB: SQLite and the generated signing files in `/data/signing`), `ipa-store-storage` (20 GiB: IPAs), `local-path` |
 | Secrets | `argocd/dev/manifests/secrets/ipa-store.yaml`: `authentik-ipa-store` (OAuth2 client for the blueprint), `ipa-store-secrets` (session, OAuth2 client, `.p12` password) |
 | Apple API key | Secret `ipa-store/ipa-store-certs`, key `AuthKey.p8`. **Not in git**, not even encrypted. `scripts/ipa-store/set-apple-key.sh` makes it with `kubectl`. The other copy is in the password manager |
+| App sync | MDM push certificate in the same Secret, keys `mdm-push.pem` and `mdm-push.key`. **Not in git**. `scripts/ipa-store/set-mdm-cert.sh` adds them. The other copy is in the password manager. Expires 2027-12-22 |
 | Sign-in | authentik OIDC only. Members of **IPA Store Users** and **IPA Store Admins**. **IPA Store Admins** are store admins |
 | Network | `argocd/dev/manifests/network-policies/ipa-store.yaml`. In: Traefik only. Out (backend): `auth.nikflix.ca` through NPM, and HTTPS on the internet (Apple, GitHub) |
 
@@ -96,11 +97,38 @@ Run `scripts/ipa-store/set-apple-key.sh` again with the new `.p8` file. If
 the key ID changed, commit and push the values file. Revoke the old key in
 App Store Connect.
 
+## App sync
+
+App sync is on (`config.mdm.enabled`). Users can install a management
+profile that lets the store read which versions of the store's apps are on
+the device. The profile can only read installed apps. It cannot see other
+apps or change the device. A user installs it in Safari on an approved
+device: **My devices** → **App sync** → **Get the app sync profile**, then
+**Settings** → **Profile Downloaded** → **Install**. A device that already
+has a management profile (for example, from work or school) cannot use it.
+The application guide is `docs/install/11-app-sync.md` in the `ipa-store`
+repository.
+
+The push certificate comes from <https://identity.apple.com/pushcert/>.
+The request is signed by <https://mdmcert.download/>. To put the files in
+the cluster:
+
+```bash
+scripts/ipa-store/set-mdm-cert.sh ~/Downloads/mdm-push.pem ~/Downloads/mdm-push.key
+```
+
+The script checks that the certificate is an MDM certificate and that it
+agrees with the key. Then it adds the two files to `ipa-store-certs` and
+restarts the backend. Keep a copy of the two files in the password
+manager. Then delete them from `~/Downloads`.
+
 ## After a cluster rebuild
 
-The Apple API key is not in git, so ArgoCD cannot restore it. The backend
-stays in `ContainerCreating` until the Secret exists. Get the `.p8` from the
-password manager and run `scripts/ipa-store/set-apple-key.sh` again.
+The Apple API key and the MDM push certificate are not in git, so ArgoCD
+cannot restore them. The backend stays in `ContainerCreating` until the
+Secret exists. Get the `.p8` and the two MDM files from the password
+manager. Run `scripts/ipa-store/set-apple-key.sh` first, then
+`scripts/ipa-store/set-mdm-cert.sh`.
 
 ## Yearly renewals
 
@@ -108,3 +136,10 @@ The distribution certificate expires after one year. The Ad Hoc profile
 expires with it. Generate a new certificate in **Admin** → **Devices**
 before the old one expires. Apple resets the device slots at the start of
 each membership year.
+
+The MDM push certificate expires on 2027-12-22. Before then, make a new
+signed request at mdmcert.download. At identity.apple.com, select **Renew**
+next to the existing certificate. Use the same Apple Account. Do not
+select **Create a Certificate**: a new certificate has a different
+identity, and each user must then remove the profile and install it
+again. Run `scripts/ipa-store/set-mdm-cert.sh` with the renewed file.
