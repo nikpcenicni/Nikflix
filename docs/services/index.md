@@ -73,6 +73,12 @@ service. Only members of the authentik groups *NetBird Users* and
 family NAS. To connect a device, see
 [Add a machine to NetBird](../tutorials/add-a-machine-to-netbird.md).
 
+## Background services
+
+Some services have no web UI and no sign-in. Users do not open them.
+[YouTube SponsorBlock (iSponsorBlockTV)](isponsorblocktv.md) skips
+SponsorBlock segments and ads in the YouTube app on the paired TVs.
+
 ## Add a user service
 
 When you make a service available to users:

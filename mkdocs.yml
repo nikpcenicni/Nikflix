@@ -133,6 +133,7 @@ nav:
       - AdventureLog: services/adventurelog.md
       - Switch shop (Aerofoil): services/aerofoil.md
       - iPhone apps (IPA Store): services/ipa-store.md
+      - YouTube SponsorBlock (iSponsorBlockTV): services/isponsorblocktv.md
       - Recipes, budget, AI chat, IT-Tools: services/household-apps.md
       - Status page (Gatus): services/status.md
       - Dashboard: services/dashboard.md
