@@ -33,6 +33,12 @@ config:
     # their own email in authentik (System settings: "Allow users to change
     # email" is off).
     requireEmailVerified: true
+  # Sign-in and registration rate limit (0.4.0+), per client IP. Off: the
+  # store takes the client IP from the LAST X-Forwarded-For entry, and here
+  # that is always Nginx Proxy Manager (192.168.60.20, appended by Traefik),
+  # so every user would share one limit. authentik's own brute-force
+  # protection still covers logins; registration tokens are single-use.
+  rateLimitPerMinute: 0
   # Apple team ID (Membership details; also the prefix in the Ad Hoc profile).
   # The store builds each app's entitlements for this team, so apps launch
   # with the wildcard profile. Not a secret: it is in every signed app.
