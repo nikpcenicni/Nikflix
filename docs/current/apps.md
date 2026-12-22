@@ -88,6 +88,7 @@ Jellyfin runs on the Mac Mini, outside the cluster.
 | dashboard | `dashboard` | Users' dashboard (Homepage): links to every public Nikflix app | public `dash.nikflix.ca` | forward-auth (Nikflix outpost) |
 | bookorbit | `bookorbit` | Books (ebooks, comics, audiobooks); own PostgreSQL; read-only NFS library `media/books` | public `books.nikflix.ca` | OIDC |
 | ipa-store | `ipa-store` | IPA Store: Ad Hoc iOS apps for registered iPhones (chart from `nikpcenicni/ipa-store`); SQLite; App Store Connect API registers devices and makes the profile | public `ipa.nikflix.ca` | OIDC only (IPA Store Users, IPA Store Admins) |
+| isponsorblocktv | `isponsorblocktv` | Skips SponsorBlock segments and mutes and skips ads in the YouTube app on the paired TVs, through the YouTube Lounge API. No Service or Ingress. See [YouTube SponsorBlock](../services/isponsorblocktv.md) | - | - |
 | listmonk | `listmonk` | Email announcements to users; own PostgreSQL. CronJob `listmonk-sync` copies authentik accounts and family groups into its lists | public `news.nikflix.ca` | OIDC (Lab Admins) |
 | n8n | `n8n` | Carries out approved Help Desk requests; routes and approves Seerr requests (anime or not, 1080p or 4K); fixes blocked Sonarr/Radarr imports; sends ticket and request updates to Gotify | `n8n.` | forward-auth + own login |
 | opengym | `opengym` | Workout tracker | public `gym.nikflix.ca` (`gym.` redirects) | OIDC only (Gym Users, Lab Admins; passkeys for its admins) |

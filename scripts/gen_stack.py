@@ -104,6 +104,7 @@ APPS = {
     "actual": ("apps", "Personal budgets (Actual Budget)"),
     "open-webui": ("apps", "AI chat"),
     "it-tools": ("apps", "Developer and admin utilities"),
+    "isponsorblocktv": ("apps", "Skips SponsorBlock segments and ads in the YouTube app on the TVs"),
 }
 
 CATEGORIES = {
