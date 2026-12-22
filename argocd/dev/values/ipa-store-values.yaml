@@ -57,6 +57,13 @@ config:
     issuerId: "9bf844cc-3c66-4216-a7c2-7d760f5ed76f"
     # The wildcard App ID (Identifiers -> App IDs, Bundle ID "*").
     bundleId: "*"
+  # App sync: an optional management (MDM) profile that lets the store read
+  # which of its own apps are on a device. Needs mdm-push.pem and
+  # mdm-push.key in the Secret ipa-store-certs (not in git; made by
+  # scripts/ipa-store/set-mdm-cert.sh). The backend reaches
+  # api.push.apple.com:443, which the network policy allows.
+  mdm:
+    enabled: true
 
 # Images: no tag set, so the chart uses its appVersion - the release that
 # targetRevision in ../apps/ipa-store.yaml points at (ghcr.io/nikpcenicni/
