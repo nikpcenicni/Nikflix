@@ -1648,6 +1648,12 @@ additionalObjects:
               redirect_uris:
                 - url: "https://ipa.nikflix.ca/auth/callback"
                   matching_mode: strict
+                # Log out (store 0.4.0+) also ends the authentik session and
+                # comes back here. authentik only redirects to registered
+                # logout URIs; without one, users stay on authentik's page.
+                - url: "https://ipa.nikflix.ca/"
+                  matching_mode: strict
+                  redirect_uri_type: logout
               signing_key: !Find [authentik_crypto.certificatekeypair, [name, "authentik Self-signed Certificate"]]
               property_mappings:
                 - !Find [authentik_providers_oauth2.scopemapping, [scope_name, openid]]
