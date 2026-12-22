@@ -1,0 +1,81 @@
+# iSponsorBlockTV - values for the bjw-s/app-template Helm chart. See
+# ../apps/isponsorblocktv.yaml.
+#
+# All state is /app/data/config.json on the PVC: the paired TVs (screen
+# IDs), skip categories and options. It is written by the interactive
+# setup, not kept in git.
+#
+# The app exits when config.json has no devices, so the container waits
+# until config.json exists before it starts the app. First pairing:
+#   1. On the TV: YouTube > Settings > Link with TV code.
+#   2. kubectl -n isponsorblocktv exec -it deploy/isponsorblocktv -- \
+#        python3 -u main.pyc --setup-cli
+#      Enter the code, answer the prompts. The app starts by itself when
+#      the setup saves config.json.
+# To add a TV or change options later, run the same command, then
+#   kubectl -n isponsorblocktv rollout restart deploy/isponsorblocktv
+# (the running app reads config.json only at start).
+#
+# Auto-discovery of TVs on the LAN (DIAL/SSDP) does not work from the pod
+# network. Use the TV code.
+
+controllers:
+  main:
+    replicas: 1
+    strategy: Recreate
+    containers:
+      main:
+        image:
+          repository: ghcr.io/dmunozv04/isponsorblocktv
+          tag: v2.11.0@sha256:d1e876636754fb2b54490feebe3af4a321f7f2a932a2d57b67b2a667eea40823
+        command: ["/bin/sh", "-c"]
+        args:
+          - |
+            until [ -s /app/data/config.json ]; do
+              echo "Waiting for /app/data/config.json - run the setup (see the values file)"
+              sleep 30
+            done
+            exec python3 -u main.pyc
+        env:
+          TZ: "Canada/Eastern"
+        # No port to probe; the default probes are off.
+        probes:
+          liveness:
+            enabled: false
+          readiness:
+            enabled: false
+          startup:
+            enabled: false
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000
+          runAsGroup: 1000
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        resources:
+          requests:
+            cpu: 10m
+            memory: 64Mi
+          limits:
+            memory: 256Mi
+    pod:
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+
+persistence:
+  data:
+    enabled: true
+    type: persistentVolumeClaim
+    accessMode: ReadWriteOnce
+    size: 100Mi
+    storageClass: local-path
+    globalMounts:
+      - path: /app/data
+  tmp:
+    enabled: true
+    type: emptyDir
+    globalMounts:
+      - path: /tmp

@@ -1,0 +1,35 @@
+# iSponsorBlockTV - skips SponsorBlock segments (sponsors, intros, ...) and
+# mutes/skips ads in the YouTube app on the TVs (dmunozv04/iSponsorBlockTV).
+# Values in ../values/isponsorblocktv-values.yaml.
+#
+# No web UI, no Service, no Ingress. It joins each paired TV over the
+# YouTube Lounge API (cloud, HTTPS), so it needs no LAN access and no
+# hostNetwork. Network policy: ../manifests/network-policies/isponsorblocktv.yaml.
+#
+# Pairing (once, and again to add a TV) - see the values file.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: isponsorblocktv
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: https://bjw-s-labs.github.io/helm-charts
+      chart: app-template
+      targetRevision: 5.4.0
+      helm:
+        valueFiles:
+          - $values/argocd/dev/values/isponsorblocktv-values.yaml
+    - repoURL: https://github.com/nikpcenicni/Nikflix.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: isponsorblocktv
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
