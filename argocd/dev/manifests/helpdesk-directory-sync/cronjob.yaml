@@ -38,7 +38,7 @@ spec:
           containers:
             - name: sync
               # Same image and tag as Helpdesk (../../values/helpdesk-values.yaml).
-              image: ghcr.io/frappe/helpdesk:v16.3.0
+              image: ghcr.io/frappe/helpdesk:v16.4.0
               # sync.py fills the pickers; n8n_link.py keeps Helpdesk
               # connected to n8n (API user, ticket webhooks). Both always
               # run; the Job fails if either fails.

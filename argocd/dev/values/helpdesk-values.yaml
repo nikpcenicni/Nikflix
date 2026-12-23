@@ -91,7 +91,7 @@ securityContext:
 
 image:
   repository: ghcr.io/frappe/helpdesk
-  tag: v16.3.0
+  tag: v16.4.0
   pullPolicy: IfNotPresent
 
 # The chart's own MariaDB StatefulSet (official mariadb image), not the

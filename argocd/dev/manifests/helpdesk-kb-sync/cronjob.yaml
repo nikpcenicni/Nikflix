@@ -41,7 +41,7 @@ spec:
           containers:
             - name: sync
               # Same image and tag as Helpdesk (../../values/helpdesk-values.yaml).
-              image: ghcr.io/frappe/helpdesk:v16.3.0
+              image: ghcr.io/frappe/helpdesk:v16.4.0
               command:
                 - /home/frappe/frappe-bench/env/bin/python
                 - -I
