@@ -163,6 +163,36 @@ The default category *General* holds only Frappe's sample draft
 *Introduction*. Users cannot see drafts. Frappe does not let you delete
 the *General* category or its last article, so leave the draft there.
 
+## Upgrades
+
+Renovate updates the image tag in `argocd/dev/values/helpdesk-values.yaml`
+and in `argocd/dev/manifests/helpdesk/migrate-hook.yaml` in one PR.
+After the sync, the `helpdesk-migrate` hook Job compares the app versions
+in the image with the versions in the site. If they are different, it
+puts the site in maintenance mode, runs `bench migrate`, and turns
+maintenance mode off.
+
+To check the versions by hand:
+
+```bash
+kubectl -n helpdesk exec deploy/helpdesk-gunicorn -- bench version --format plain
+kubectl -n helpdesk exec deploy/helpdesk-gunicorn -- bench --site helpdesk.lab.pcenicni.dev list-apps
+```
+
+The two lists must be the same. To see the result of the last migration:
+`kubectl -n helpdesk logs job/helpdesk-migrate`.
+
+Make a backup before a manual migration:
+`bench --site helpdesk.lab.pcenicni.dev backup --with-files`. The files go to
+`sites/helpdesk.lab.pcenicni.dev/private/backups/` on the `sites` volume.
+
+!!! note "socketio needs webserver_host and webserver_port"
+    Since v16.4.0, the socketio container stops at start if
+    `common_site_config.json` has no `webserver_host` and
+    `webserver_port` for the gunicorn backend. The configure Job sets
+    them to `helpdesk-gunicorn` and `8000` on a new install. On
+    2026-12-23 they were set by hand on the existing site.
+
 ## Related pages
 
 - [Help Desk requests](help-desk-requests.md): the self-service request

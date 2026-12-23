@@ -1,0 +1,76 @@
+# bench migrate after a Help Desk image upgrade. ArgoCD PostSync hook: it
+# runs after every sync of the helpdesk Application, once all pods are
+# healthy. It compares the app versions in the image (bench version) with
+# the versions recorded in the site (list-apps) and migrates only when
+# they differ, with the site in maintenance mode during the migration.
+#
+# Keep the image tag the same as in ../../values/helpdesk-values.yaml.
+# Renovate updates both in one PR (renovate.json, group frappe-helpdesk).
+#
+# Mirrors the chart's own migrate Job (jobs.migrate), which cannot be an
+# ArgoCD hook because the chart does not render annotations on it.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: helpdesk-migrate
+  namespace: helpdesk
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      serviceAccountName: helpdesk
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        supplementalGroups: [1000]
+        seccompProfile:
+          type: RuntimeDefault
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: ghcr.io/frappe/helpdesk:v16.4.0
+          command: ["bash", "-c"]
+          args:
+            - |
+              set -uo pipefail
+              code=$(bench version --format plain | awk '{print $1, $2}' | sort)
+              site=$(bench --site "$SITE_NAME" list-apps | awk 'NF {print $1, $2}' | sort)
+              echo "Image: $code"; echo "Site:  $site"
+              if [ -z "$site" ]; then
+                echo "Cannot read the site's apps - not migrating"; exit 1
+              fi
+              if [ "$code" = "$site" ]; then
+                echo "Versions match - nothing to migrate"; exit 0
+              fi
+              bench --site "$SITE_NAME" set-maintenance-mode on
+              bench --site "$SITE_NAME" migrate; rc=$?
+              bench --site "$SITE_NAME" set-maintenance-mode off
+              exit $rc
+          env:
+            - name: SITE_NAME
+              value: helpdesk.lab.pcenicni.dev
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          volumeMounts:
+            - name: sites-dir
+              mountPath: /home/frappe/frappe-bench/sites
+            - name: logs
+              mountPath: /home/frappe/frappe-bench/logs
+      volumes:
+        - name: sites-dir
+          persistentVolumeClaim:
+            claimName: helpdesk
+        - name: logs
+          emptyDir: {}

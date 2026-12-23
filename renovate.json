@@ -37,6 +37,11 @@
       "matchDepNames": ["cilium", "traefik", "kyverno", "authentik", "harbor", "metallb", "cert-manager", "kube-prometheus-stack", "sops-secrets-operator"],
       "matchUpdateTypes": ["minor"],
       "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Help Desk: the image tag in the values file and in the migrate hook Job (argocd/dev/manifests/helpdesk/) must move in one PR, or bench migrate runs with other code than the pods.",
+      "matchDepNames": ["ghcr.io/frappe/helpdesk"],
+      "groupName": "frappe-helpdesk"
     }
   ]
 }

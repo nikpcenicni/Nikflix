@@ -89,6 +89,10 @@ securityContext:
     add: []
     drop: ["ALL"]
 
+# Renovate updates this tag and the one in
+# ../manifests/helpdesk/migrate-hook.yaml in the same PR (renovate.json,
+# group "frappe-helpdesk"). After an image upgrade, that hook runs
+# bench migrate.
 image:
   repository: ghcr.io/frappe/helpdesk
   tag: v16.4.0
@@ -264,9 +268,29 @@ ingress:
 
 jobs:
   # Fixed job names: the chart otherwise appends a timestamp, so ArgoCD
-  # would see a new Job on every render and re-run them.
+  # would see a new Job on every render and re-run them. A Job's pod
+  # template cannot change, so ../apps/helpdesk.yaml tells ArgoCD to
+  # ignore it (ignoreDifferences); these Jobs keep the spec they were
+  # created with and run only on a fresh install. Migrations after an
+  # upgrade: ../manifests/helpdesk/migrate-hook.yaml.
   configure:
     jobName: helpdesk-configure
+    # The chart's default script, plus webserver_host/webserver_port.
+    # Since frappe_docker 2026-12-14 (first in helpdesk v16.4.0) the
+    # socketio container exits at start unless these point at the
+    # gunicorn backend ("Run the updated configurator first").
+    args:
+      - >
+        ls -1 apps > sites/apps.txt;
+        [[ -f sites/common_site_config.json ]] || echo "{}" > sites/common_site_config.json;
+        bench set-config -gp db_port $DB_PORT;
+        bench set-config -g db_host $DB_HOST;
+        bench set-config -g redis_cache $REDIS_CACHE;
+        bench set-config -g redis_queue $REDIS_QUEUE;
+        bench set-config -g redis_socketio $REDIS_QUEUE;
+        bench set-config -gp socketio_port $SOCKETIO_PORT;
+        bench set-config -g webserver_host helpdesk-gunicorn;
+        bench set-config -gp webserver_port 8000;
   createSite:
     enabled: true
     jobName: helpdesk-create-site
