@@ -24,6 +24,10 @@ spec:
     - repoURL: https://github.com/nikpcenicni/Nikflix.git
       targetRevision: main
       ref: values
+    # The PostSync hook that runs bench migrate after each sync.
+    - repoURL: https://github.com/nikpcenicni/Nikflix.git
+      targetRevision: main
+      path: argocd/dev/manifests/helpdesk
   destination:
     server: https://kubernetes.default.svc
     namespace: helpdesk
@@ -33,3 +37,17 @@ spec:
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
+      - RespectIgnoreDifferences=true
+  # The chart's configure and create-site Jobs have fixed names, and a
+  # Job's pod template is immutable. Without this, every image upgrade
+  # fails the sync ("Job.batch helpdesk-configure is invalid"), as on
+  # 2026-12-23 (v16.3.0 -> v16.4.0).
+  ignoreDifferences:
+    - group: batch
+      kind: Job
+      name: helpdesk-configure
+      jsonPointers: [/spec/template]
+    - group: batch
+      kind: Job
+      name: helpdesk-create-site
+      jsonPointers: [/spec/template]

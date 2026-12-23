@@ -169,14 +169,19 @@ grafana:
               labels:
                 severity: warning
               annotations:
-                summary: "{{`{{ $labels.namespace }}`}}/{{`{{ $labels.pod }}`}} restarted more than 3 times in 15 minutes"
+                summary: "{{`{{ $labels.namespace }}`}}/{{`{{ $labels.pod }}`}} restarted more than 3 times in 30 minutes"
               data:
                 - refId: A
-                  relativeTimeRange: {from: 900, to: 0}
+                  # 30m, not 15m: at the 5-minute CrashLoopBackOff
+                  # maximum a pod restarts exactly 3 times per 15
+                  # minutes, so a 15m window made one crash loop resolve
+                  # and fire again every 5 minutes (2026-12-23,
+                  # helpdesk-socketio: about 40 notifications).
+                  relativeTimeRange: {from: 1800, to: 0}
                   datasourceUid: prometheus
                   model:
                     refId: A
-                    expr: sum by (namespace, pod) (increase(kube_pod_container_status_restarts_total[15m]))
+                    expr: sum by (namespace, pod) (increase(kube_pod_container_status_restarts_total[30m]))
                     instant: true
                 - refId: C
                   datasourceUid: __expr__
