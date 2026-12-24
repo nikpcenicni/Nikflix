@@ -181,7 +181,7 @@ backend:
     signal:
       image:
         repository: netbirdio/signal
-        tag: "0.85.2"
+        tag: "0.86.0"
       resources:
         requests:
           cpu: 10m
