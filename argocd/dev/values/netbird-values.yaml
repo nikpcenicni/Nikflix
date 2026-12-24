@@ -17,7 +17,7 @@ fullnameOverride: netbird
 dashboard:
   image:
     repository: netbirdio/dashboard
-    tag: v2.103.1
+    tag: v2.104.0
   config:
     api:
       httpEndpoint: https://netbird.nikflix.ca
