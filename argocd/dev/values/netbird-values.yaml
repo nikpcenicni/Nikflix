@@ -220,7 +220,7 @@ backend:
     relay:
       image:
         repository: netbirdio/relay
-        tag: "0.85.2"
+        tag: "0.86.0"
       resources:
         requests:
           cpu: 10m
