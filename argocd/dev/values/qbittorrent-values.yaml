@@ -42,7 +42,7 @@ controllers:
           # The newest stable release, v3.41.3 (July 2026), failed the PIA
           # OpenVPN TLS handshake on every attempt - test a stable tag
           # again before moving off this digest.
-          tag: latest@sha256:7743465f7013c15b2a52accdd777ff35dbe2c258b327c9e27245be9b569f9f35
+          tag: latest@sha256:b043245a3e2d7b343db5f8fb217637d4679ad5f25df3902acd43bd2a3d310db5
         envFrom:
           - secretRef:
               name: qbittorrent-vpn-credentials
