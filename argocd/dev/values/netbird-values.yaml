@@ -51,7 +51,7 @@ backend:
     management:
       image:
         repository: netbirdio/management
-        tag: "0.86.0"
+        tag: "0.86.1"
       container:
         cmd:
           # No usage reports to NetBird.
